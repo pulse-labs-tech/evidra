@@ -5,8 +5,11 @@
 // other way at 0.22×. An arrival doesn't restart the swing, it ADDS an impulse
 // to the current velocity, so a burst reads as one wilder swing that damps out.
 // The badge squashes on each arrival; the loop stops itself at rest.
+// Evidra: styled as an icon-only ghost Button (buttonClass), so hover, focus
+// ring, press and size match the rest of the kit.
 
 import { useEffect, useRef } from 'react';
+import { buttonClass } from './button';
 import { tooltipProps } from './tooltip';
 import { reducedMotion } from '../lib/motion';
 import { cn } from '../lib/cn';
@@ -91,16 +94,13 @@ export function NotificationBell({
       aria-label={count > 0 ? `${label}, ${count} unread` : label}
       {...tooltipProps(label)}
       onClick={onClick}
-      className={cn(
-        `relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-subtle hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus`,
-        className,
-      )}
+      className={cn(buttonClass(), 'relative w-11 px-0', className)}
     >
       <svg
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.75"
+        strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"

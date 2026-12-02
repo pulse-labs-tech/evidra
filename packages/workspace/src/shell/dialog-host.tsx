@@ -1,6 +1,7 @@
 // Renders the open dialog (one at a time) inside the shared Modal.
 
 import { Modal } from '@evidra/ui';
+import { useState } from 'react';
 import { EndMeetingDialog } from '../dialogs/end-meeting';
 import { NewMeetingDialog } from '../dialogs/new-meeting';
 import { NotificationsDialog } from '../dialogs/notifications';
@@ -30,19 +31,25 @@ const permissionTitle = (dialog: Extract<Dialog, { id: 'permission' }>) =>
 export function DialogHost() {
   const dialog = useOpenDialog();
   const { closeDialog } = useUiActions();
-  if (!dialog) return null;
+  // the last dialog stays rendered while the Modal plays its close; adjusted
+  // during render (not in an effect) so a new dialog shows on its first paint
+  const [last, setLast] = useState(dialog);
+  if (dialog && dialog !== last) setLast(dialog);
+  const shown = dialog ?? last;
+  if (!shown) return null;
   return (
     <Modal
-      title={dialog.id === 'permission' ? permissionTitle(dialog) : TITLES[dialog.id]}
+      open={dialog !== null}
+      title={shown.id === 'permission' ? permissionTitle(shown) : TITLES[shown.id]}
       close={closeDialog}
     >
-      {dialog.id === 'new-meeting' && <NewMeetingDialog {...dialog} />}
-      {dialog.id === 'search' && <SearchDialog />}
-      {dialog.id === 'end-meeting' && <EndMeetingDialog />}
-      {dialog.id === 'share-meeting' && <ShareMeetingDialog meetingId={dialog.meetingId} />}
-      {dialog.id === 'notifications' && <NotificationsDialog />}
-      {dialog.id === 'reset-local-data' && <ResetLocalDataDialog />}
-      {dialog.id === 'permission' && <PermissionDialog action={dialog.action} />}
+      {shown.id === 'new-meeting' && <NewMeetingDialog {...shown} />}
+      {shown.id === 'search' && <SearchDialog />}
+      {shown.id === 'end-meeting' && <EndMeetingDialog />}
+      {shown.id === 'share-meeting' && <ShareMeetingDialog meetingId={shown.meetingId} />}
+      {shown.id === 'notifications' && <NotificationsDialog />}
+      {shown.id === 'reset-local-data' && <ResetLocalDataDialog />}
+      {shown.id === 'permission' && <PermissionDialog action={shown.action} />}
     </Modal>
   );
 }

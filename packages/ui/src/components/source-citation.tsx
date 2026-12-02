@@ -7,11 +7,14 @@
 // above when there is no room and clamped to the viewport, so overflow-hidden
 // ancestors never clip it. Focus moves into the card; ←/→ page, Esc closes and
 // returns focus; each step is announced ("Source 2 of 3").
+// Motion: opens with opacity + scale 0.96 → 1 over 160ms ease-out-expo from the
+// pill edge, started before the first paint (a layout effect) so it never
+// flashes its final state first; closes with the reverse over 120ms on the
+// live card (usePresence), click-through while it fades.
 
 import {
   type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
-  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -20,6 +23,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Icon } from './icon';
 import { EASE_OUT_EXPO, reducedMotion } from '../lib/motion';
+import { usePresence } from '../lib/presence';
 
 export type CitationSource = { id: string; title: string; excerpt: string };
 
@@ -44,6 +48,16 @@ export function SourceCitation({
   const [dark, setDark] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  const present = usePresence(open, card, (c) => {
+    c.style.pointerEvents = 'none';
+    return c.animate(
+      [
+        { opacity: 1, transform: 'none' },
+        { opacity: 0, transform: 'scale(0.96)' },
+      ],
+      { duration: 120, easing: 'ease-out', fill: 'forwards' },
+    );
+  });
   const id = useId();
   const count = sources.length;
   const source = sources[Math.min(index, count - 1)];
@@ -81,10 +95,10 @@ export function SourceCitation({
       window.removeEventListener('scroll', place, true);
       window.removeEventListener('resize', place);
     };
-  }, [open, index]);
+  }, [open, index, card]);
 
-  // entrance, focus into the card, close on an outside press
-  useEffect(() => {
+  // entrance (before paint), focus into the card, close on an outside press
+  useLayoutEffect(() => {
     const t = trigger.current;
     const c = card.current;
     if (!open || !t || !c) return;
@@ -105,7 +119,7 @@ export function SourceCitation({
     };
     document.addEventListener('pointerdown', away, true);
     return () => document.removeEventListener('pointerdown', away, true);
-  }, [open]);
+  }, [open, card]);
 
   const onKey = (e: ReactKeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -139,7 +153,7 @@ export function SourceCitation({
         {label}
         {count > 1 && <span className="opacity-60">·{count}</span>}
       </button>
-      {open &&
+      {present &&
         createPortal(
           <div
             ref={card}

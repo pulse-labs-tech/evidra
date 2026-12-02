@@ -11,6 +11,7 @@ import {
   type Glyph,
   Icon,
   NotificationBell,
+  ThemeSwitch,
   Toast,
 } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
@@ -55,7 +56,7 @@ export function AppShell() {
   const { data: profile } = useSuspenseQuery(queries.profile(services));
   const { data: actionItems } = useSuspenseQuery(queries.actionItems(services));
   const { data: automation } = useSuspenseQuery(queries.automation(services));
-  const { dark, toggle } = useTheme();
+  const { dark, setTheme } = useTheme();
   const { openDialog } = useUiActions();
   const capture = useCaptureStatus();
   const online = useOnline();
@@ -139,8 +140,13 @@ export function AppShell() {
                 NAV_ACTIVE,
               )}
             >
-              <Icon name={n.icon} />
-              {!rail && n.label}
+              {/* the current page's icon turns duotone, alongside its tint */}
+              {({ isActive }) => (
+                <>
+                  <Icon name={n.icon} weight={isActive ? 'duotone' : 'regular'} />
+                  {!rail && n.label}
+                </>
+              )}
             </Link>
           ))}
         </nav>
@@ -166,8 +172,12 @@ export function AppShell() {
               NAV_ACTIVE,
             )}
           >
-            <Icon name="settings" />
-            {!rail && 'Settings'}
+            {({ isActive }) => (
+              <>
+                <Icon name="settings" weight={isActive ? 'duotone' : 'regular'} />
+                {!rail && 'Settings'}
+              </>
+            )}
           </Link>
           <div className="mt-3 flex items-center gap-2 border-t border-line px-1 pt-4">
             <Avatar name={profile.name} />
@@ -224,23 +234,37 @@ export function AppShell() {
               {modKey()} K
             </kbd>
           </Button>
-          <Button
-            icon={dark ? 'sun' : 'moon'}
-            aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-            onClick={toggle}
-            className="sm:ml-auto"
-          />
-          <NotificationBell
-            count={notificationsRead ? 0 : notificationCount}
-            onClick={() => {
-              setNotificationsRead(true);
-              openDialog({ id: 'notifications' });
-            }}
-            className="hidden sm:inline-flex"
-          />
-          <Button variant="primary" icon="plus" onClick={() => openDialog({ id: 'new-meeting' })}>
-            <span className="hidden sm:inline">New meeting</span>
-          </Button>
+          {/* one action cluster: the two quiet controls sit 4px apart (their
+              44px hit boxes already carry the breathing room) and the primary
+              action steps 8px further out, so the glyph-to-glyph rhythm is even */}
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            <ThemeSwitch dark={dark} onDarkChange={(next) => setTheme(next ? 'dark' : 'light')} />
+            <NotificationBell
+              count={notificationsRead ? 0 : notificationCount}
+              onClick={() => {
+                setNotificationsRead(true);
+                openDialog({ id: 'notifications' });
+              }}
+              className="hidden sm:inline-flex"
+            />
+            <Button
+              variant="primary"
+              aria-label="New meeting"
+              aria-keyshortcuts={modKey() === '⌘' ? 'Meta+N' : 'Control+N'}
+              onClick={() => openDialog({ id: 'new-meeting' })}
+              className="group/cta ml-2 max-sm:w-11 max-sm:px-0"
+            >
+              {/* the plus turns a quarter on hover: 300ms ease-out-expo */}
+              <Icon
+                name="plus"
+                className="transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/cta:rotate-90 motion-reduce:transition-none"
+              />
+              <span className="hidden sm:inline">New meeting</span>
+              <kbd className="hidden rounded border border-on-action/25 px-1.5 py-0.5 font-mono text-[11px] text-on-action/80 xl:inline">
+                {modKey()} N
+              </kbd>
+            </Button>
+          </div>
         </header>
 
         {!online && (
@@ -292,8 +316,12 @@ export function AppShell() {
               'flex-col gap-1 py-2 text-xs hover:bg-transparent data-[status=active]:text-action data-[status=active]:hover:text-action',
             )}
           >
-            <Icon name={n.icon} />
-            {n.label}
+            {({ isActive }) => (
+              <>
+                <Icon name={n.icon} weight={isActive ? 'duotone' : 'regular'} />
+                {n.label}
+              </>
+            )}
           </Link>
         ))}
       </nav>
@@ -308,11 +336,17 @@ export function AppShell() {
 function ToastHost() {
   const toast = useToastMessage();
   const { dismissToast } = useUiActions();
-  if (!toast) return null;
+  // the last message stays mounted while the toast plays its exit; adjusted
+  // during render so a new toast shows on its first paint
+  const [last, setLast] = useState(toast);
+  if (toast && toast !== last) setLast(toast);
+  const shown = toast || last;
+  if (!shown) return null;
   return (
     <Toast
-      key={toast}
-      message={toast}
+      key={shown}
+      open={toast !== ''}
+      message={shown}
       onDismiss={dismissToast}
       className="fixed bottom-24 left-1/2 z-[70] w-11/12 max-w-lg -translate-x-1/2 md:bottom-8"
     />

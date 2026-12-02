@@ -22,6 +22,9 @@ const tooltip = (() => {
     if (root) return root;
     root = document.createElement('div');
     root.setAttribute('aria-hidden', 'true');
+    // parked off-flow and hidden until the first reveal styles it
+    root.className = 'pointer-events-none fixed left-0 top-0';
+    root.style.visibility = 'hidden';
     root.innerHTML =
       `<span class="absolute inset-0 bg-surface shadow-md shadow-slate-950/10"></span>` +
       `<span class="absolute inset-x-0 top-0 h-px bg-line-strong"></span><span class="absolute inset-x-0 bottom-0 h-px bg-line-strong"></span>` +
@@ -37,11 +40,15 @@ const tooltip = (() => {
     document.addEventListener('keydown', (e) => e.key === 'Escape' && dismiss());
     return root;
   };
+  // the tooltip takes its trigger's colour scheme (it is portalled to <body>)
+  const skin = (el: HTMLElement, target: HTMLElement, text: string) => {
+    el.className = `${getComputedStyle(target).colorScheme.includes('dark') ? 'scheme-dark' : 'scheme-light'} pointer-events-none fixed left-0 top-0 z-[110] whitespace-nowrap px-2 py-1 font-sans text-xs font-medium text-ink`;
+    label!.textContent = text;
+  };
   const reveal = (target: HTMLElement, text: string) => {
     const el = build();
     owner = target;
-    el.className = `${getComputedStyle(target).colorScheme.includes('dark') ? 'scheme-dark' : 'scheme-light'} pointer-events-none fixed left-0 top-0 z-[110] whitespace-nowrap px-2 py-1 font-sans text-xs font-medium text-ink`;
-    label!.textContent = text;
+    skin(el, target, text);
     el.style.visibility = 'visible';
     // below the trigger, flipped above when there is no room; clamped to the viewport
     const r = target.getBoundingClientRect();
@@ -111,6 +118,10 @@ const tooltip = (() => {
   };
   return {
     show(target: HTMLElement, text: string) {
+      // build (and wire the press/scroll/Escape dismissers) before the delay
+      // starts: a press during the very first cold delay must cancel it, or
+      // the tooltip opens late with a label the press already made stale
+      build();
       window.clearTimeout(timer);
       if (owner === target) return;
       const warm = owner !== null || performance.now() - lastClose < 300;
@@ -120,8 +131,18 @@ const tooltip = (() => {
     hide(target: HTMLElement) {
       if (owner === target || owner === null) hide();
     },
+    /** re-label (and re-skin) the open tooltip if `target` owns it */
+    retitle(target: HTMLElement, text: string) {
+      if (owner === target && root) skin(root, target, text);
+    },
   };
 })();
+
+/** Keeps an open tooltip current when its trigger changes what it does (a
+ *  toggle pressed from the keyboard stays focused, so its tip stays open). */
+export const retitleTooltip = (target: HTMLElement | null, text: string) => {
+  if (target) tooltip.retitle(target, text);
+};
 
 /** Spread onto any icon-only control to give it the shared tooltip. */
 export function tooltipProps(

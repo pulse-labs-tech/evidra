@@ -4,7 +4,9 @@
 // there is no room below, and opens with the ns-ui `select-caustic` motion:
 // opacity + 4px slide + scale 0.97 → 1 over 160ms ease-out-expo from the
 // trigger edge. (The caustic light layer itself was dropped in design review:
-// it muddied the surface colour.) Keyboard: ↑/↓, Home/End, type-ahead,
+// it muddied the surface colour.) It closes with the same move reversed over
+// 120ms on the live panel (usePresence), click-through while it fades.
+// Keyboard: ↑/↓, Home/End, type-ahead,
 // Enter/Space to pick, Esc/Tab to close; the trigger keeps focus throughout
 // (aria-activedescendant).
 
@@ -22,7 +24,11 @@ import {
 import { createPortal } from 'react-dom';
 import { cn } from '../lib/cn';
 import { EASE_OUT_EXPO, reducedMotion } from '../lib/motion';
+import { usePresence } from '../lib/presence';
 import { Icon } from './icon';
+
+/** The panel's resting offset toward its trigger edge (above or below). */
+const tucked = (up: boolean) => `translateY(${up ? 4 : -4}px) scale(0.97)`;
 
 export type SelectChange = { target: { value: string } };
 
@@ -64,7 +70,18 @@ export function Select({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(selected);
   const trigger = useRef<HTMLButtonElement>(null);
+  const placedUp = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
+  const present = usePresence(open, panel, (p) => {
+    p.style.pointerEvents = 'none';
+    return p.animate(
+      [
+        { opacity: 1, transform: 'none' },
+        { opacity: 0, transform: tucked(placedUp.current) },
+      ],
+      { duration: 120, easing: 'ease-out', fill: 'forwards' },
+    );
+  });
   const id = useId();
 
   const show = (i = selected) => {
@@ -94,12 +111,13 @@ export function Select({
       p.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - p.offsetWidth - 8))}px`;
       p.style.top = `${up ? r.top - h - 6 : r.bottom + 6}px`;
       p.style.transformOrigin = up ? 'bottom' : 'top';
+      placedUp.current = up;
     };
     place();
     if (!reducedMotion()) {
       p.animate(
         [
-          { opacity: 0, transform: `translateY(${up ? 4 : -4}px) scale(0.97)` },
+          { opacity: 0, transform: tucked(up) },
           { opacity: 1, transform: 'none' },
         ],
         { duration: 160, easing: EASE_OUT_EXPO },
@@ -116,7 +134,7 @@ export function Select({
       window.removeEventListener('resize', place);
       document.removeEventListener('pointerdown', away, true);
     };
-  }, [open]);
+  }, [open, panel]);
 
   useEffect(() => {
     if (open) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: 'nearest' });
@@ -190,7 +208,7 @@ export function Select({
           )}
         />
       </button>
-      {open &&
+      {present &&
         createPortal(
           <div
             ref={panel}

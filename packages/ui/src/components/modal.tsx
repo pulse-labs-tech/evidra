@@ -1,66 +1,109 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { Button } from './button';
 import { Heading } from './heading';
 import { EASE_OUT_EXPO, reducedMotion } from '../lib/motion';
+import { usePresence } from '../lib/presence';
 
 // Modal — ns-ui `dialog-emerge`: the panel grows out of the control that opened
-// it (FLIP from the trigger rect measured at open), content fades in slightly
-// late, page scroll is locked with scrollbar-width compensation. The mobile
-// variant rises as a bottom sheet.
+// it (FLIP from the trigger rect, 440ms ease-out-expo, opacity 0.4 → 1) while
+// the shade fades in over 240ms and the content fades in 120ms late; on close
+// it returns into that control. Page scroll is locked with scrollbar-width
+// compensation. The mobile variant rises as a bottom sheet.
+//
+// Smoothness rules (why it is built this way):
+// - The enter starts in a layout effect, so the first painted frame is already
+//   the first frame of the animation (an effect would paint the final state
+//   once, then jump back to the trigger).
+// - The scroll lock lands before anything is measured, so the page reflows
+//   once, before the animation's first frame, never during it.
+// - Only transform and opacity animate (compositor-only), on WAAPI.
+// - The close plays on the live dialog (usePresence), not a cloned copy, so
+//   typed values and drawn pixels stay put and nothing heavy runs as it starts.
+//   It is short and front-loaded (240ms ease-out-expo, content gone in 90ms),
+//   the page is clickable at once and focus returns at once.
+// - Reopening mid-close cancels the close and plays the enter again.
+
+const SHEET_IN_MS = 420;
+const ENTER_MS = 440;
+const SHADE_IN_MS = 240;
+const EXIT_MS = 240;
+const SHADE_OUT_MS = 200;
+
+/** The transform that maps the panel onto a trigger rect (or a small drop). */
+const fromTrigger = (panel: DOMRect, trigger: Element | null) => {
+  const t =
+    trigger && trigger.isConnected && trigger !== document.body
+      ? trigger.getBoundingClientRect()
+      : null;
+  return t && t.width > 0
+    ? `translate(${t.left + t.width / 2 - (panel.left + panel.width / 2)}px, ${t.top + t.height / 2 - (panel.top + panel.height / 2)}px) scale(${Math.max(0.12, t.width / panel.width)}, ${Math.max(0.08, t.height / panel.height)})`
+    : 'translateY(10px) scale(0.96)';
+};
+
 export function Modal({
+  open = true,
   title,
   close,
   children,
   mobile = false,
 }: {
+  /** false plays the close and then unmounts; true (re)opens */
+  open?: boolean;
   title: string;
   close: () => void;
   children: ReactNode;
   mobile?: boolean;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const panel = ref.current;
-    if (!panel) return;
-    const previous = document.activeElement as HTMLElement | null;
-    const list = () =>
-      panel.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), input, select, textarea, a[href]',
-      );
-    const firstField = panel.querySelector<HTMLElement>(
-      'input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea',
+  const panelRef = useRef<HTMLDivElement>(null);
+  // the control that opened the dialog: the enter grows out of it, the exit
+  // returns into it, and focus goes back to it
+  const opener = useRef<HTMLElement | null>(null);
+  // read when Escape arrives, so a new `close` each render never replays the enter
+  const closeRef = useRef(close);
+  useLayoutEffect(() => {
+    closeRef.current = close;
+  });
+
+  const shadeRef = useRef<HTMLDivElement>(null);
+  const present = usePresence(open, shadeRef, (shade) => {
+    const panel = panelRef.current;
+    const fade = shade.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: SHADE_OUT_MS,
+      easing: 'ease-out',
+      fill: 'forwards',
+    });
+    if (!panel) return fade;
+    if (mobile)
+      return panel.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], {
+        duration: EXIT_MS,
+        easing: EASE_OUT_EXPO,
+        fill: 'forwards',
+      });
+    for (const child of Array.from(panel.children))
+      child.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 90,
+        easing: 'ease-out',
+        fill: 'forwards',
+      });
+    return panel.animate(
+      [
+        { transform: 'none', opacity: 1 },
+        { transform: fromTrigger(panel.getBoundingClientRect(), opener.current), opacity: 0 },
+      ],
+      { duration: EXIT_MS, easing: EASE_OUT_EXPO, fill: 'forwards' },
     );
-    (firstField ?? list()[0])?.focus({ preventScroll: true });
-    if (!reducedMotion()) {
-      if (mobile)
-        panel.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], {
-          duration: 420,
-          easing: EASE_OUT_EXPO,
-        });
-      else {
-        const d = panel.getBoundingClientRect();
-        const t = previous && previous !== document.body ? previous.getBoundingClientRect() : null;
-        const from =
-          t && t.width > 0
-            ? `translate(${t.left + t.width / 2 - (d.left + d.width / 2)}px, ${t.top + t.height / 2 - (d.top + d.height / 2)}px) scale(${Math.max(0.12, t.width / d.width)}, ${Math.max(0.08, t.height / d.height)})`
-            : 'translateY(10px) scale(0.96)';
-        panel.animate(
-          [
-            { transform: from, opacity: 0.4 },
-            { transform: 'none', opacity: 1 },
-          ],
-          { duration: 440, easing: EASE_OUT_EXPO },
-        );
-        Array.from(panel.children).forEach((c) =>
-          (c as HTMLElement).animate([{ opacity: 0 }, { opacity: 1 }], {
-            duration: 240,
-            delay: 120,
-            easing: EASE_OUT_EXPO,
-            fill: 'backwards',
-          }),
-        );
-      }
-    }
+  });
+
+  // open (first mount, or reopened mid-close): lock, measure, animate, focus
+  useLayoutEffect(() => {
+    const shade = shadeRef.current;
+    const panel = panelRef.current;
+    if (!open || !shade || !panel) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && !panel.contains(active)) opener.current = active;
+    shade.inert = false;
+    shade.style.pointerEvents = '';
+
     let unlock = () => {};
     if (!mobile) {
       const b = document.body;
@@ -73,8 +116,46 @@ export function Modal({
         b.style.paddingRight = before.padding;
       };
     }
+
+    if (!reducedMotion()) {
+      shade.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: SHADE_IN_MS,
+        easing: 'ease-out',
+      });
+      if (mobile)
+        panel.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], {
+          duration: SHEET_IN_MS,
+          easing: EASE_OUT_EXPO,
+        });
+      else {
+        panel.animate(
+          [
+            { transform: fromTrigger(panel.getBoundingClientRect(), opener.current), opacity: 0.4 },
+            { transform: 'none', opacity: 1 },
+          ],
+          { duration: ENTER_MS, easing: EASE_OUT_EXPO },
+        );
+        for (const child of Array.from(panel.children))
+          child.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: 240,
+            delay: 120,
+            easing: EASE_OUT_EXPO,
+            fill: 'backwards',
+          });
+      }
+    }
+
+    const list = () =>
+      panel.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input, select, textarea, a[href]',
+      );
+    const firstField = panel.querySelector<HTMLElement>(
+      'input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea',
+    );
+    (firstField ?? list()[0])?.focus({ preventScroll: true });
+
     const handle = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
+      if (e.key === 'Escape') closeRef.current();
       const nodes = list();
       if (e.key !== 'Tab' || !nodes.length) return;
       if (e.shiftKey && document.activeElement === nodes[0]) {
@@ -87,75 +168,28 @@ export function Modal({
       }
     };
     document.addEventListener('keydown', handle);
-    // Exit — the dialog returns into the control that opened it. React has
-    // already removed the real nodes when this cleanup runs, so a detached
-    // clone plays the close; the close is timer-driven (a throttled tab can't
-    // strand it) and inert, so it never catches a click or a focus.
-    const shade = panel.parentElement;
-    const host = shade?.parentElement;
-    const playExit = () => {
-      if (panel.isConnected || !shade || !host?.isConnected || reducedMotion()) return; // StrictMode re-run, or the whole app went away
-      const ghost = shade.cloneNode(true) as HTMLElement;
-      ghost.classList.remove('animate-overlay-in');
-      ghost.inert = true;
-      ghost.setAttribute('aria-hidden', 'true');
-      host.appendChild(ghost);
-      const p = ghost.firstElementChild as HTMLElement;
-      p.scrollTop = panel.scrollTop;
-      const dur = 300;
-      const easeIn = 'cubic-bezier(0.7, 0, 0.84, 0)';
-      ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: dur,
-        easing: 'ease-in',
-        fill: 'forwards',
-      });
-      if (mobile)
-        p.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], {
-          duration: dur,
-          easing: easeIn,
-          fill: 'forwards',
-        });
-      else {
-        const d = p.getBoundingClientRect();
-        const t =
-          previous?.isConnected && previous !== document.body
-            ? previous.getBoundingClientRect()
-            : null;
-        const to =
-          t && t.width > 0
-            ? `translate(${t.left + t.width / 2 - (d.left + d.width / 2)}px, ${t.top + t.height / 2 - (d.top + d.height / 2)}px) scale(${Math.max(0.12, t.width / d.width)}, ${Math.max(0.08, t.height / d.height)})`
-            : 'translateY(10px) scale(0.96)';
-        Array.from(p.children).forEach((c) =>
-          (c as HTMLElement).animate([{ opacity: 1 }, { opacity: 0 }], {
-            duration: 110,
-            easing: 'ease-in',
-            fill: 'forwards',
-          }),
-        );
-        p.animate(
-          [
-            { transform: 'none', opacity: 1 },
-            { transform: to, opacity: 0.3 },
-          ],
-          { duration: dur, easing: easeIn, fill: 'forwards' },
-        );
-      }
-      window.setTimeout(() => ghost.remove(), dur + 40);
-    };
+
     return () => {
       document.removeEventListener('keydown', handle);
+      // an enter cut short hands over to the exit
+      for (const a of shade.getAnimations({ subtree: true })) a.cancel();
       unlock();
-      playExit();
-      previous?.focus({ preventScroll: true });
+      // closing: the page under the fading shade takes input at once
+      shade.inert = true;
+      shade.style.pointerEvents = 'none';
+      opener.current?.focus({ preventScroll: true });
     };
-  }, []);
+  }, [open, mobile, shadeRef]);
+
+  if (!present) return null;
   return (
     <div
-      className={`${mobile ? 'absolute items-end' : 'fixed items-center p-4'} inset-0 z-50 flex justify-center bg-overlay animate-overlay-in motion-reduce:animate-none`}
+      ref={shadeRef}
+      className={`${mobile ? 'absolute items-end' : 'fixed items-center p-4'} inset-0 z-50 flex justify-center bg-overlay`}
       onMouseDown={(e) => e.currentTarget === e.target && close()}
     >
       <div
-        ref={ref}
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="dialog-title"
