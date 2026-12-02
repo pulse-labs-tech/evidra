@@ -1,9 +1,9 @@
 import { Button, field, Input, Select } from '@evidra/ui';
 import { useLogActivity } from '../data/queries';
-import { useUiState } from '../shell/ui-state';
+import { useUiActions } from '../shell/ui-state';
 
 export function ShareMeetingDialog({ meetingId }: { meetingId: string }) {
-  const { closeDialog, notify } = useUiState();
+  const { closeDialog, notify } = useUiActions();
   const logActivity = useLogActivity();
   return (
     <form

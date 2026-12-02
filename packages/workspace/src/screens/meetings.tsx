@@ -2,7 +2,18 @@
 // reloads and can be shared.
 
 import { formatMeetingDate } from '@evidra/core';
-import { Badge, Button, buttonClass, cn, Heading, Icon, Input, Panel, Tabs } from '@evidra/ui';
+import {
+  Badge,
+  Button,
+  cardLink,
+  chevronNudge,
+  cn,
+  Heading,
+  Icon,
+  Input,
+  Panel,
+  Tabs,
+} from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute, stripSearchParams, Link } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
@@ -89,26 +100,27 @@ function MeetingsScreen() {
       ) : (
         <div className="space-y-3">
           {results.map((m) => (
-            <Panel key={m.id}>
-              <Link
-                to="/meetings/$meetingId"
-                params={{ meetingId: m.id }}
-                className={cn(buttonClass(), 'min-h-24 w-full justify-start gap-4 p-5 text-left')}
-              >
+            <Link
+              key={m.id}
+              to="/meetings/$meetingId"
+              params={{ meetingId: m.id }}
+              className={cn(cardLink, 'group flex min-h-24 items-center gap-4 p-5 text-sm')}
+            >
+              <span className="rounded-lg border border-line p-2.5 text-secondary transition-colors duration-150 group-hover:border-line-strong group-hover:text-ink">
                 <Icon name="file" />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold text-ink">{m.title}</span>
-                  <span className="mt-2 block text-sm font-normal text-secondary">
-                    {formatMeetingDate(m.startedAt)} · {m.durationMinutes} min ·{' '}
-                    {m.participants.length} participants
-                  </span>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-ink">{m.title}</span>
+                <span className="mt-2 block text-sm font-normal text-secondary">
+                  {formatMeetingDate(m.startedAt)} · {m.durationMinutes} min ·{' '}
+                  {m.participants.length} participants
                 </span>
-                <Badge tone="success" icon="check">
-                  Ready
-                </Badge>
-                <Icon name="chevron" />
-              </Link>
-            </Panel>
+              </span>
+              <Badge tone="success" icon="check">
+                Ready
+              </Badge>
+              <Icon name="chevron" className={chevronNudge} />
+            </Link>
           ))}
           {!results.length && (
             <p className="p-10 text-center text-sm text-secondary">

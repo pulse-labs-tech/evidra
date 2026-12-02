@@ -1,7 +1,7 @@
 // Capture screens: the live recording and post-meeting processing. Both read
 // the shared capture actor; with no active session they point back home.
 
-import { formatTime } from '@evidra/core';
+import { formatTime, type Segment } from '@evidra/core';
 import {
   Badge,
   Button,
@@ -14,12 +14,18 @@ import {
 } from '@evidra/ui';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute, Link } from '@tanstack/react-router';
-import { useCapture } from '../capture/capture-context';
+import { CaptureClock, useReadElapsed } from '../capture/capture-clock';
+import {
+  CaptureContext,
+  useCaptureProgress,
+  useCaptureSend,
+  useCaptureStatus,
+} from '../capture/capture-context';
 import { queries, useSaveNotes } from '../data/queries';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { PageTitle } from '../shell/page-title';
-import { useUiState } from '../shell/ui-state';
+import { useUiActions } from '../shell/ui-state';
 import { useOnline } from '../shell/use-online';
 
 // notes taken while recording, before the meeting exists
@@ -50,9 +56,11 @@ function NoSession({ text }: { text: string }) {
 
 function LiveScreen() {
   const services = useServices();
-  const capture = useCapture();
+  const capture = useCaptureStatus();
+  const send = useCaptureSend();
+  const readElapsed = useReadElapsed();
   const online = useOnline();
-  const { openDialog, notify } = useUiState();
+  const { openDialog, notify } = useUiActions();
   const { data: notes = '' } = useQuery(queries.notes(services, DRAFT_NOTES));
   const { data: segments } = useSuspenseQuery(queries.segments(services, 'product'));
   const saveNotes = useSaveNotes(DRAFT_NOTES);
@@ -80,9 +88,7 @@ function LiveScreen() {
             )}
             {capture.paused ? 'Paused' : 'Recording'}
           </span>
-          <span className="font-mono text-sm" role="timer">
-            {formatTime(capture.elapsed)}
-          </span>
+          <CaptureClock className="font-mono text-sm tabular-nums" />
           <Badge icon="shield" tone={online ? 'neutral' : 'warning'}>
             {online ? 'On this device' : 'Offline · Will sync'}
           </Badge>
@@ -90,7 +96,7 @@ function LiveScreen() {
         <Button
           icon={capture.paused ? 'play' : 'pause'}
           variant="secondary"
-          onClick={() => capture.send({ type: capture.paused ? 'RESUME' : 'PAUSE' })}
+          onClick={() => send({ type: capture.paused ? 'RESUME' : 'PAUSE' })}
         >
           {capture.paused ? 'Resume' : 'Pause'}
         </Button>
@@ -99,21 +105,7 @@ function LiveScreen() {
         <Panel className="p-6">
           <Heading>Live transcript</Heading>
           <p className="mt-2 text-sm text-secondary">Updated in calm, readable chunks</p>
-          <div aria-live="polite">
-            {segments
-              .slice(0, Math.min(segments.length, 1 + Math.floor(capture.elapsed / 8)))
-              .map((s) => (
-                <article className="mt-7" key={s.startSeconds}>
-                  <div className="mb-2 flex items-center gap-3">
-                    <span className="text-sm font-semibold">{s.speaker}</span>
-                    <span className="font-mono text-xs text-secondary">
-                      {formatTime(s.startSeconds)}
-                    </span>
-                  </div>
-                  <p className="max-w-prose text-base leading-7">{s.text}</p>
-                </article>
-              ))}
-          </div>
+          <LiveTranscript segments={segments} />
         </Panel>
         <Panel className="p-5">
           <div className="flex items-center gap-2">
@@ -144,9 +136,10 @@ function LiveScreen() {
           icon="bookmark"
           variant="secondary"
           onClick={() => {
-            const mark = `Bookmark at ${formatTime(capture.elapsed)}`;
+            const at = formatTime(readElapsed());
+            const mark = `Bookmark at ${at}`;
             saveNotes.mutate(notes ? `${notes}\n${mark}` : mark);
-            notify(`Bookmark saved at ${formatTime(capture.elapsed)}`);
+            notify(`Bookmark saved at ${at}`);
           }}
         >
           Bookmark
@@ -156,6 +149,24 @@ function LiveScreen() {
         </Button>
       </Panel>
     </>
+  );
+}
+
+// A new chunk every 8 recorded seconds; re-renders only when one arrives.
+function LiveTranscript({ segments }: { segments: Segment[] }) {
+  const chunks = CaptureContext.useSelector((s) => 1 + Math.floor(s.context.elapsed / 8));
+  return (
+    <div aria-live="polite">
+      {segments.slice(0, Math.min(segments.length, chunks)).map((s) => (
+        <article className="mt-7" key={s.startSeconds}>
+          <div className="mb-2 flex items-center gap-3">
+            <span className="text-sm font-semibold">{s.speaker}</span>
+            <span className="font-mono text-xs text-secondary">{formatTime(s.startSeconds)}</span>
+          </div>
+          <p className="max-w-prose text-base leading-7">{s.text}</p>
+        </article>
+      ))}
+    </div>
   );
 }
 
@@ -169,7 +180,8 @@ const STAGES = [
 ];
 
 function ProcessingScreen() {
-  const { processing, progress, title } = useCapture();
+  const { processing, title } = useCaptureStatus();
+  const progress = useCaptureProgress();
   if (!processing) return <NoSession text="Nothing is processing" />;
   const done = progress >= 100;
 

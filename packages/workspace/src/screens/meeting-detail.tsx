@@ -3,7 +3,7 @@
 // opened from, so "Back to Overview" survives a reload or a shared link.
 
 import { exportFileName, meetingToMarkdown, formatMeetingDate } from '@evidra/core';
-import { Avatar, Badge, Button, Heading, Icon, Panel, Tabs } from '@evidra/ui';
+import { Avatar, Badge, Button, buttonClass, cn, Heading, Icon, Panel, Tabs } from '@evidra/ui';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute, stripSearchParams, Link, notFound } from '@tanstack/react-router';
 import { z } from 'zod';
@@ -19,7 +19,7 @@ import { TranscriptTab } from '../meeting/transcript-tab';
 import { usePlayback } from '../meeting/use-playback';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
-import { useUiState } from '../shell/ui-state';
+import { useUiActions } from '../shell/ui-state';
 
 export const meetingRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -44,7 +44,7 @@ function MeetingDetailScreen() {
   const { meetingId } = meetingRoute.useParams();
   const { tab, t, from } = meetingRoute.useSearch();
   const navigate = meetingRoute.useNavigate();
-  const { openDialog, notify } = useUiState();
+  const { openDialog, notify } = useUiActions();
   const { data: m } = useSuspenseQuery(queries.meeting(services, meetingId));
   const { data: segments } = useSuspenseQuery(queries.segments(services, meetingId));
   const { data: automation } = useSuspenseQuery(queries.automation(services));
@@ -71,11 +71,12 @@ function MeetingDetailScreen() {
 
   return (
     <>
-      <Link
-        to="/meetings"
-        className="-ml-3 mb-3 inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-secondary hover:bg-subtle"
-      >
-        ← Meetings
+      <Link to="/meetings" className={cn(buttonClass(), 'group -ml-3 mb-3')}>
+        <Icon
+          name="chevron"
+          className="h-4 w-4 rotate-180 transition-transform duration-150 group-hover:-translate-x-0.5"
+        />
+        Meetings
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -113,7 +114,6 @@ function MeetingDetailScreen() {
             <TranscriptTab
               meetingId={meetingId}
               segments={segments}
-              durationSeconds={playback.durationSeconds}
               playback={playback}
               citedAt={t}
               returnTo={from}
@@ -172,7 +172,7 @@ function MeetingDetailScreen() {
                 <Link
                   to="/automations"
                   search={{ tab: 'history' }}
-                  className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-medium hover:bg-subtle"
+                  className={cn(buttonClass('secondary'), 'mt-3')}
                 >
                   Review failed step
                 </Link>

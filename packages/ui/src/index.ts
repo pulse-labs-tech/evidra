@@ -7,6 +7,7 @@ export * from './components/badge';
 export * from './components/button';
 export * from './components/heading';
 export * from './components/hero-dipole-field';
+export * from './components/activity-spark';
 export * from './components/activity-heatmap';
 export * from './components/hold-to-confirm';
 export * from './components/icon';

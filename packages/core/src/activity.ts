@@ -46,6 +46,31 @@ export function dailyActivity(
   });
 }
 
+/** Totals per calendar week from `dailyActivity` output; `date` is the Monday. */
+export function weeklyActivity(days: DayActivity[]): DayActivity[] {
+  const weeks: DayActivity[] = [];
+  for (let i = 0; i < days.length; i += 7) {
+    const week = days.slice(i, i + 7);
+    weeks.push({ date: week[0]!.date, value: week.reduce((sum, d) => sum + d.value, 0) });
+  }
+  return weeks;
+}
+
+/**
+ * This week so far against the same weekdays of last week, so a week in
+ * progress is never compared with a finished one.
+ */
+export function weekToDate(days: DayActivity[], now = new Date()) {
+  const today = isoDate(now);
+  const week = days.slice(-7);
+  const elapsed = week.filter((d) => d.date <= today).length;
+  const sum = (ds: DayActivity[]) => ds.reduce((total, d) => total + d.value, 0);
+  return {
+    current: sum(week.slice(0, elapsed)),
+    previous: sum(days.slice(-14, -7).slice(0, elapsed)),
+  };
+}
+
 /**
  * Deterministic sample history for the demo workspace: a few meetings on
  * weekdays, rarely on weekends, the same on every reload.

@@ -1,10 +1,10 @@
 // Workspace keyboard shortcuts: Mod+K search, Mod+N new meeting.
 
 import { useEffect } from 'react';
-import { useUiState } from './ui-state';
+import { useUiActions } from './ui-state';
 
 export function useGlobalShortcuts() {
-  const { openDialog } = useUiState();
+  const { openDialog } = useUiActions();
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyActivity, sampleHistory } from './activity';
+import { dailyActivity, sampleHistory, weeklyActivity, weekToDate } from './activity';
 
 // Wednesday
 const NOW = new Date('2026-12-02T15:00:00');
@@ -22,6 +22,25 @@ describe('dailyActivity', () => {
     expect(byDate['2026-12-01']).toBe(2);
     expect(byDate['2026-12-02']).toBe(3);
     expect(byDate['2026-12-03']).toBe(0);
+  });
+
+  it('sums each Monday→Sunday week', () => {
+    const days = dailyActivity([], { weeks: 2, now: NOW, history: () => 1 });
+    expect(weeklyActivity(days)).toEqual([
+      { date: '2026-11-23', value: 7 },
+      // Thu–Sun are still ahead of NOW
+      { date: '2026-11-30', value: 3 },
+    ]);
+  });
+
+  it('compares this week so far with the same weekdays last week', () => {
+    const days = dailyActivity([], {
+      weeks: 2,
+      now: NOW,
+      history: (d) => (d < '2026-11-30' ? 2 : 1),
+    });
+    // Mon–Wed of each week
+    expect(weekToDate(days, NOW)).toEqual({ current: 3, previous: 6 });
   });
 
   it('keeps the sample history stable and quiet on weekends', () => {

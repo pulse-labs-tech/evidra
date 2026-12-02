@@ -4,10 +4,10 @@
 
 import { Badge, Button, Panel } from '@evidra/ui';
 import { useLogActivity, useSetConnected, useUpdateAutomation } from '../data/queries';
-import { type PermissionAction, useUiState } from '../shell/ui-state';
+import { type PermissionAction, useUiActions } from '../shell/ui-state';
 
 export function PermissionDialog({ action }: { action: PermissionAction }) {
-  const { closeDialog, notify } = useUiState();
+  const { closeDialog, notify } = useUiActions();
   const setConnected = useSetConnected();
   const updateAutomation = useUpdateAutomation();
   const logActivity = useLogActivity();

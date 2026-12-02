@@ -4,12 +4,12 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { queries } from '../data/queries';
 import { useServices } from '../services';
-import { useUiState } from '../shell/ui-state';
+import { useUiActions } from '../shell/ui-state';
 
 export function NotificationsDialog() {
   const services = useServices();
   const navigate = useNavigate();
-  const { closeDialog } = useUiState();
+  const { closeDialog } = useUiActions();
   const { data: actionItems } = useSuspenseQuery(queries.actionItems(services));
   const { data: automation } = useSuspenseQuery(queries.automation(services));
   const open = needsAttention(actionItems);
@@ -48,7 +48,7 @@ export function NotificationsDialog() {
         <Button
           key={n.text}
           icon={n.icon}
-          className="min-h-16 w-full justify-start border border-line p-4 text-left"
+          className="min-h-16 w-full justify-start border border-line p-4 text-left text-ink hover:border-line-strong active:scale-100"
           onClick={() => {
             closeDialog();
             void n.go();

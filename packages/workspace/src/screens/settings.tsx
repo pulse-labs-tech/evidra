@@ -9,7 +9,7 @@ import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { PageTitle } from '../shell/page-title';
 import { useTheme } from '../shell/theme';
-import { useUiState } from '../shell/ui-state';
+import { useUiActions } from '../shell/ui-state';
 
 const LANGUAGES: Record<TranscriptLanguage, string> = {
   auto: 'Auto detect',
@@ -26,7 +26,7 @@ export const settingsRoute = createRoute({
 function SettingsScreen() {
   const services = useServices();
   const { dark, toggle } = useTheme();
-  const { openDialog, notify } = useUiState();
+  const { openDialog, notify } = useUiActions();
   const { data: saved } = useSuspenseQuery(queries.profile(services));
   const saveProfile = useSaveProfile();
   const [profile, setProfile] = useState<Profile>(saved);

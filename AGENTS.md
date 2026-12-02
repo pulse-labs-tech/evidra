@@ -37,3 +37,7 @@ rules.
 - WXT auto-imports are excluded from `packages/` (see `apps/extension/wxt.config.ts`); import
   explicitly.
 - Speech-to-text work: follow `.claude/skills/desktop-stt-phowhisper/SKILL.md` exactly.
+- Any UI change: follow `.claude/skills/ui-quality/SKILL.md` — every interactive element has
+  hover, keyboard focus, active, disabled and selected states from the kit (`buttonClass`,
+  `field`, `cardLink`, `listRow`), and anything on a timer or under the pointer re-renders only
+  its own leaf. Verify states in the running app, light and dark.

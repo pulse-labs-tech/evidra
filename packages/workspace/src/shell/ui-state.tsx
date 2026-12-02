@@ -1,11 +1,16 @@
 // Client-only UI state shared across the shell: the open dialog and the toast.
 // Server data lives in TanStack Query, navigation in the URL; this is the rest.
+//
+// Actions and state are separate contexts: most components only *open* a
+// dialog or *show* a toast, and the stable actions object never re-renders
+// them. Only the dialog host and the toast read the state.
 
 import { createContext, type ReactNode, use, useMemo, useState } from 'react';
+import type { IntegrationId } from '@evidra/core';
 import type { CaptureMethod } from '../capture/capture-machine';
 
 export type PermissionAction =
-  | { kind: 'connect'; integration: import('@evidra/core').IntegrationId; name: string }
+  | { kind: 'connect'; integration: IntegrationId; name: string }
   | { kind: 'reconnect-jira' }
   | { kind: 'enable-workflow' };
 
@@ -18,36 +23,44 @@ export type Dialog =
   | { id: 'reset-local-data' }
   | { id: 'permission'; action: PermissionAction };
 
-type UiState = {
-  dialog: Dialog | null;
+type UiActions = {
   openDialog: (dialog: Dialog) => void;
   closeDialog: () => void;
-  toast: string;
   notify: (message: string) => void;
   dismissToast: () => void;
 };
 
-const UiStateContext = createContext<UiState | null>(null);
+const ActionsContext = createContext<UiActions | null>(null);
+const DialogContext = createContext<Dialog | null>(null);
+const ToastContext = createContext('');
 
 export function UiStateProvider({ children }: { children: ReactNode }) {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [toast, setToast] = useState('');
-  const value = useMemo<UiState>(
+  // setters are stable, so this object is created once
+  const actions = useMemo<UiActions>(
     () => ({
-      dialog,
       openDialog: setDialog,
       closeDialog: () => setDialog(null),
-      toast,
       notify: setToast,
       dismissToast: () => setToast(''),
     }),
-    [dialog, toast],
+    [],
   );
-  return <UiStateContext value={value}>{children}</UiStateContext>;
+  return (
+    <ActionsContext value={actions}>
+      <DialogContext value={dialog}>
+        <ToastContext value={toast}>{children}</ToastContext>
+      </DialogContext>
+    </ActionsContext>
+  );
 }
 
-export function useUiState() {
-  const state = use(UiStateContext);
-  if (!state) throw new Error('useUiState must be used inside <UiStateProvider>');
-  return state;
+export function useUiActions() {
+  const actions = use(ActionsContext);
+  if (!actions) throw new Error('useUiActions must be used inside <UiStateProvider>');
+  return actions;
 }
+
+export const useOpenDialog = () => use(DialogContext);
+export const useToastMessage = () => use(ToastContext);

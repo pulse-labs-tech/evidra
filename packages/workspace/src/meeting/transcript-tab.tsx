@@ -7,9 +7,9 @@ import { useEffect, useState } from 'react';
 import { useLogActivity, useSaveNotes, queries } from '../data/queries';
 import { useQuery } from '@tanstack/react-query';
 import { useServices } from '../services';
-import { useUiState } from '../shell/ui-state';
+import { useUiActions } from '../shell/ui-state';
 import { DETAIL_TABS, type DetailTab } from './tabs';
-import type { Playback } from './use-playback';
+import { type Playback, usePlaybackValue } from './use-playback';
 
 const ALL_SPEAKERS = 'All speakers';
 const ALL_TOPICS = 'All topics';
@@ -31,7 +31,6 @@ function Highlighted({ text, query }: { text: string; query: string }) {
 export function TranscriptTab({
   meetingId,
   segments,
-  durationSeconds,
   playback,
   citedAt,
   returnTo,
@@ -39,14 +38,13 @@ export function TranscriptTab({
 }: {
   meetingId: string;
   segments: Segment[];
-  durationSeconds: number;
   playback: Playback;
   citedAt: number | undefined;
   returnTo: DetailTab | undefined;
   onReturn: () => void;
 }) {
   const services = useServices();
-  const { notify } = useUiState();
+  const { notify } = useUiActions();
   const [query, setQuery] = useState('');
   const [speaker, setSpeaker] = useState(ALL_SPEAKERS);
   const [topic, setTopic] = useState(ALL_TOPICS);
@@ -78,7 +76,14 @@ export function TranscriptTab({
       (topic === ALL_TOPICS || s.topic === topic) &&
       `${s.text} ${s.speaker}`.toLowerCase().includes(query.toLowerCase()),
   );
-  const endOf = (s: Segment) => segments[segments.indexOf(s) + 1]?.startSeconds ?? durationSeconds;
+  // the segment under the playhead; changes a few times a minute, not every tick
+  const activeStart = usePlaybackValue(playback, ({ position }) => {
+    for (let i = segments.length - 1; i >= 0; i--) {
+      const start = segments[i]!.startSeconds;
+      if (position >= start) return start;
+    }
+    return -1;
+  });
 
   return (
     <>
@@ -122,7 +127,7 @@ export function TranscriptTab({
         </div>
       )}
       {visible.map((s, i) => {
-        const active = playback.position >= s.startSeconds && playback.position < endOf(s);
+        const active = s.startSeconds === activeStart;
         return (
           <article
             id={`segment-${s.startSeconds}`}
@@ -130,7 +135,7 @@ export function TranscriptTab({
             aria-label={`${s.speaker}, ${formatTime(s.startSeconds)}`}
             aria-current={active ? 'true' : undefined}
             key={s.startSeconds}
-            className={`mb-3 rounded-lg border p-4 outline-none focus:ring-2 focus:ring-focus ${active ? 'border-action/30 bg-action-subtle' : 'border-transparent'}`}
+            className={`mb-3 rounded-lg border p-4 outline-none transition-[background-color,border-color,box-shadow] duration-300 focus:ring-2 focus:ring-focus/50 motion-reduce:transition-none ${active ? 'border-action/30 bg-action-subtle' : 'border-transparent'}`}
           >
             <div className="mb-3 flex items-center gap-2.5">
               <Avatar name={s.speaker} index={i} />

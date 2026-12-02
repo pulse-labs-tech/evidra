@@ -5,9 +5,11 @@
 // nothing is border-coloured "slack", never step 0. No ambient motion: the
 // hovered/focused cell lifts ×1.35 over 150ms ease-out with a two-ring
 // highlight. Roving tabindex; arrows move by a week (←/→) or a day (↑/↓).
-// Evidra addition: the number of weeks fits the container (up to `maxWeeks`).
+// Evidra changes: the number of weeks fits the container (up to `maxWeeks`),
+// and the highlight is pure CSS with one delegated listener on the grid, so
+// moving the pointer re-renders only the caption, never the 182 cells.
 
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '../lib/cn';
 
 export type ActivityDay = { date: string; value: number };
@@ -18,6 +20,14 @@ const depth = (step: number) =>
   `color-mix(in oklab, var(--color-action) ${STEPS[step]}%, var(--color-surface))`;
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_LABEL_WIDTH = 16;
+const ARROWS: Record<string, number> = { ArrowRight: 7, ArrowLeft: -7, ArrowDown: 1, ArrowUp: -1 };
+const defaultDescribe = (day: ActivityDay) => `${day.date} · ${day.value}`;
+
+/** The day index a pointer/focus event landed on, from the cell's data-i. */
+const indexOf = (target: EventTarget) => {
+  const i = (target as HTMLElement).dataset?.['i'];
+  return i === undefined ? null : Number(i);
+};
 
 export function ActivityHeatmap({
   data,
@@ -26,7 +36,7 @@ export function ActivityHeatmap({
   cell = 13,
   gap = 3,
   label = 'Activity',
-  describe = (day) => `${day.date} · ${day.value}`,
+  describe = defaultDescribe,
   onSelect,
   className = '',
 }: {
@@ -68,23 +78,14 @@ export function ActivityHeatmap({
   // column-major (week * 7 + weekday) — the DOM order — so arrows are arithmetic
   const cells = useMemo(() => data.slice(-(weeks * 7)), [data, weeks]);
   const max = useMemo(() => Math.max(1, ...cells.map((c) => c.value)), [cells]);
-  const stepOf = (value: number) =>
-    value <= 0 ? -1 : Math.min(STEPS.length - 1, Math.floor((value / max) * STEPS.length));
-  const focusIndex = cursor ?? cells.length - 1;
-
-  const move = (delta: number) => {
-    const next = Math.min(cells.length - 1, Math.max(0, focusIndex + delta));
-    setCursor(next);
-    setActive(next);
-    (gridRef.current?.children[next] as HTMLElement | undefined)?.focus();
-  };
+  const focusIndex = Math.min(cursor ?? cells.length - 1, cells.length - 1);
   const shown = active !== null ? cells[active] : null;
 
   return (
     <figure ref={rootRef} className={cn('inline-flex flex-col gap-3', className)}>
       <figcaption className="flex items-baseline justify-between gap-6 font-mono text-[11px] uppercase tracking-[0.18em] text-secondary">
         <span>{label}</span>
-        <span className="text-ink/80" aria-live="polite">
+        <span className="tabular-nums text-ink/80" aria-live="polite">
           {shown ? describe(shown) : `peak ${max}`}
         </span>
       </figcaption>
@@ -117,51 +118,28 @@ export function ActivityHeatmap({
             gridAutoColumns: `${cell}px`,
             gap,
           }}
+          onPointerOver={(e) => setActive(indexOf(e.target))}
+          onPointerLeave={() => setActive(null)}
+          onFocus={(e) => {
+            const i = indexOf(e.target);
+            setCursor(i);
+            setActive(i);
+          }}
+          onBlur={() => setActive(null)}
+          onClick={(e) => {
+            const i = indexOf(e.target);
+            const day = i === null ? undefined : cells[i];
+            if (day) onSelect?.(day);
+          }}
           onKeyDown={(e) => {
-            const delta =
-              e.key === 'ArrowRight'
-                ? 7
-                : e.key === 'ArrowLeft'
-                  ? -7
-                  : e.key === 'ArrowDown'
-                    ? 1
-                    : e.key === 'ArrowUp'
-                      ? -1
-                      : 0;
+            const delta = ARROWS[e.key];
             if (!delta) return;
             e.preventDefault();
-            move(delta);
+            const next = Math.min(cells.length - 1, Math.max(0, focusIndex + delta));
+            (gridRef.current?.children[next] as HTMLElement | undefined)?.focus();
           }}
-          onMouseLeave={() => setActive(null)}
         >
-          {cells.map((c, i) => {
-            const step = stepOf(c.value);
-            return (
-              <button
-                key={c.date}
-                type="button"
-                role="gridcell"
-                tabIndex={i === focusIndex ? 0 : -1}
-                aria-label={describe(c)}
-                onMouseEnter={() => setActive(i)}
-                onFocus={() => {
-                  setCursor(i);
-                  setActive(i);
-                }}
-                onBlur={() => setActive(null)}
-                onClick={() => onSelect?.(c)}
-                className="rounded-[2px] transition-[transform,box-shadow] duration-150 ease-out hover:scale-[1.35] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action motion-reduce:transition-none motion-reduce:hover:scale-100"
-                style={{
-                  background: step < 0 ? SLACK : depth(step),
-                  // surface ring so neighbouring depths never bleed together
-                  boxShadow:
-                    active === i
-                      ? '0 0 0 2px var(--color-surface), 0 0 0 3px var(--color-action)'
-                      : 'none',
-                }}
-              />
-            );
-          })}
+          <Cells cells={cells} max={max} focusIndex={focusIndex} describe={describe} />
         </div>
       </div>
 
@@ -183,3 +161,34 @@ export function ActivityHeatmap({
     </figure>
   );
 }
+
+// The cells only re-render when the data, the scale or the tab stop change.
+const Cells = memo(function Cells({
+  cells,
+  max,
+  focusIndex,
+  describe,
+}: {
+  cells: ActivityDay[];
+  max: number;
+  focusIndex: number;
+  describe: (day: ActivityDay) => string;
+}) {
+  const stepOf = (value: number) =>
+    value <= 0 ? -1 : Math.min(STEPS.length - 1, Math.floor((value / max) * STEPS.length));
+  return cells.map((c, i) => {
+    const step = stepOf(c.value);
+    return (
+      <button
+        key={c.date}
+        type="button"
+        role="gridcell"
+        data-i={i}
+        tabIndex={i === focusIndex ? 0 : -1}
+        aria-label={describe(c)}
+        className="rounded-[2px] outline-none transition-[scale,box-shadow] duration-150 ease-out hover:scale-[1.35] hover:shadow-[0_0_0_2px_var(--color-surface),0_0_0_3px_var(--color-action)] focus-visible:scale-[1.35] focus-visible:shadow-[0_0_0_2px_var(--color-surface),0_0_0_3px_var(--color-action)] motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:focus-visible:scale-100"
+        style={{ background: step < 0 ? SLACK : depth(step) }}
+      />
+    );
+  });
+});

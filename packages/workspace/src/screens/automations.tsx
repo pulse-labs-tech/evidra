@@ -9,7 +9,7 @@ import { queries, useLogActivity, useUpdateAutomation } from '../data/queries';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { PageTitle } from '../shell/page-title';
-import { useUiState } from '../shell/ui-state';
+import { useUiActions } from '../shell/ui-state';
 
 const TABS = { workflows: 'Workflows', skills: 'Skills', history: 'Execution history' } as const;
 type Tab = keyof typeof TABS;
@@ -29,7 +29,7 @@ function AutomationsScreen() {
   const services = useServices();
   const { tab } = automationsRoute.useSearch();
   const navigate = automationsRoute.useNavigate();
-  const { openDialog, notify } = useUiState();
+  const { openDialog, notify } = useUiActions();
   const { data: automation } = useSuspenseQuery(queries.automation(services));
   const updateAutomation = useUpdateAutomation();
   const logActivity = useLogActivity();

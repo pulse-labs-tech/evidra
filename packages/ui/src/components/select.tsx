@@ -1,3 +1,13 @@
+// Select — a styled listbox that drops in for <select>: it reads its <option>
+// children and calls onChange({ target: { value } }). The panel is portaled
+// (scroll containers and dialogs never clip it), flips above the trigger when
+// there is no room below, and opens with the ns-ui `select-caustic` motion:
+// opacity + 4px slide + scale 0.97 → 1 over 160ms ease-out-expo from the
+// trigger edge. (The caustic light layer itself was dropped in design review:
+// it muddied the surface colour.) Keyboard: ↑/↓, Home/End, type-ahead,
+// Enter/Space to pick, Esc/Tab to close; the trigger keeps focus throughout
+// (aria-activedescendant).
+
 import {
   Children,
   isValidElement,
@@ -10,26 +20,14 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon } from './icon';
-import { createCaustics } from '../lib/caustics';
-import { EASE_OUT_EXPO, reducedMotion } from '../lib/motion';
 import { cn } from '../lib/cn';
+import { EASE_OUT_EXPO, reducedMotion } from '../lib/motion';
+import { Icon } from './icon';
 
-// Select — ns-ui `select-caustic`: a trigger button plus a listbox panel, each
-// layered as surface → caustic light canvas → content. (ns-ui frosts the
-// canvas with a backdrop-blur; that re-blurs every animation frame and lagged,
-// so the surface sits underneath instead — visually near-identical.)
-// The panel scales 0.96 → 1 over 180ms on ease-out-expo from the trigger edge;
-// its caustics simmer only while open, and the closed trigger keeps one static
-// frame. Drop-in for <select>: reads its <option> children and calls
-// onChange({ target: { value } }). The panel is portaled so scroll containers,
-// modals and the phone frame never clip it.
 export type SelectChange = { target: { value: string } };
 
 const textOf = (n: ReactNode): string =>
   Array.isArray(n) ? n.map(textOf).join('') : n == null || typeof n === 'boolean' ? '' : String(n);
-
-let causticSeed = 1;
 
 export function Select({
   value,
@@ -65,20 +63,12 @@ export function Select({
   );
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(selected);
-  const [dark, setDark] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const triggerCanvas = useRef<HTMLCanvasElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const panelCanvas = useRef<HTMLCanvasElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const activeRef = useRef(active);
-  activeRef.current = active;
-  const seed = useRef(0);
-  if (!seed.current) seed.current = causticSeed++ * 7919;
   const id = useId();
+
   const show = (i = selected) => {
-    if (disabled || !trigger.current) return;
-    setDark(getComputedStyle(trigger.current).colorScheme.includes('dark'));
+    if (disabled) return;
     setActive(i);
     setOpen(true);
   };
@@ -89,38 +79,11 @@ export function Select({
     if (next !== current) onChange?.({ target: { value: next } });
     setOpen(false);
   };
-  // trigger: one static caustic frame — redrawn on resize, hover (cheap theme catch-up) and close
-  const painted = useRef<{ engine: ReturnType<typeof createCaustics>; key: string } | null>(null);
-  const paintTrigger = () => {
-    const c = triggerCanvas.current,
-      t = trigger.current;
-    if (!c || !t) return;
-    const r = c.getBoundingClientRect();
-    const key = `${Math.round(r.width)}x${Math.round(r.height)}:${getComputedStyle(t).colorScheme}`;
-    if (painted.current?.key === key) return;
-    const engine = painted.current?.engine ?? createCaustics(c, 6, seed.current);
-    painted.current = { engine, key };
-    engine.readInk();
-    if (engine.resize()) {
-      engine.layout(r.height);
-      engine.draw(0, null);
-    }
-  };
-  useEffect(() => {
-    const t = trigger.current;
-    if (!t) return;
-    const ro = new ResizeObserver(paintTrigger);
-    ro.observe(t);
-    return () => ro.disconnect();
-  }, []);
-  useEffect(() => {
-    if (!open) paintTrigger();
-  }, [open, dark]);
+
   useLayoutEffect(() => {
-    const t = trigger.current,
-      p = panel.current,
-      c = panelCanvas.current;
-    if (!open || !t || !p || !c) return;
+    const t = trigger.current;
+    const p = panel.current;
+    if (!open || !t || !p) return;
     let up = false;
     const place = () => {
       const r = t.getBoundingClientRect();
@@ -133,44 +96,14 @@ export function Select({
       p.style.transformOrigin = up ? 'bottom' : 'top';
     };
     place();
-    const still = reducedMotion();
-    if (!still)
+    if (!reducedMotion()) {
       p.animate(
         [
-          { opacity: 0, transform: `translateY(${up ? 4 : -4}px) scale(0.96)` },
+          { opacity: 0, transform: `translateY(${up ? 4 : -4}px) scale(0.97)` },
           { opacity: 1, transform: 'none' },
         ],
-        { duration: 180, easing: EASE_OUT_EXPO },
+        { duration: 160, easing: EASE_OUT_EXPO },
       );
-    // panel caustics: clustered at the trigger edge, spring out down the list, simmer while open
-    const k = createCaustics(c, 8, seed.current + 1);
-    k.readInk();
-    k.resize();
-    const rows = list.current?.querySelectorAll<HTMLElement>('[role=option]');
-    const lens = () => {
-      const l = list.current;
-      const row = rows?.[activeRef.current];
-      return l && row
-        ? { x: c.clientWidth / 2, y: row.offsetTop - l.scrollTop + row.offsetHeight / 2 }
-        : null;
-    };
-    let raf = 0,
-      last = 0;
-    if (still) {
-      k.layout(c.clientHeight);
-      k.draw(0, lens());
-    } else {
-      k.layout(c.clientHeight, { x: c.clientWidth / 2, y: up ? c.clientHeight : 0 });
-      // the drift is slow (6–10px/s), so 30fps reads identically to 60 at half the cost
-      const frame = (now: number) => {
-        raf = requestAnimationFrame(frame);
-        if (last && now - last < 32) return;
-        const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 30;
-        last = now;
-        k.step(dt);
-        k.draw(now / 1000, lens());
-      };
-      raf = requestAnimationFrame(frame);
     }
     const away = (e: PointerEvent) => {
       if (!t.contains(e.target as Node) && !p.contains(e.target as Node)) setOpen(false);
@@ -179,15 +112,16 @@ export function Select({
     window.addEventListener('resize', place);
     document.addEventListener('pointerdown', away, true);
     return () => {
-      cancelAnimationFrame(raf);
       window.removeEventListener('scroll', place, true);
       window.removeEventListener('resize', place);
       document.removeEventListener('pointerdown', away, true);
     };
   }, [open]);
+
   useEffect(() => {
     if (open) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: 'nearest' });
-  }, [open, active]);
+  }, [open, active, id]);
+
   const onKey = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
     const n = options.length;
     if (!open) {
@@ -199,6 +133,7 @@ export function Select({
     }
     if (e.key === 'Escape') {
       e.preventDefault();
+      // close the listbox only, not the dialog around it
       e.nativeEvent.stopPropagation();
       setOpen(false);
     } else if (e.key === 'Tab') setOpen(false);
@@ -225,6 +160,7 @@ export function Select({
       if (hit !== undefined) setActive(hit);
     }
   };
+
   return (
     <>
       {name && <input type="hidden" name={name} value={current} />}
@@ -240,52 +176,31 @@ export function Select({
         {...rest}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKey}
-        onPointerEnter={paintTrigger}
         className={cn(
-          `relative isolate inline-flex cursor-pointer items-center justify-between gap-2 overflow-hidden text-left transition-[border-color,box-shadow,background-color] duration-150 hover:border-line-strong aria-expanded:border-action aria-expanded:ring-2 aria-expanded:ring-focus/20 disabled:cursor-not-allowed disabled:opacity-60`,
+          'inline-flex min-h-11 items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm text-ink transition-[border-color,box-shadow] duration-150 outline-none hover:border-line-strong focus-visible:border-action focus-visible:ring-3 focus-visible:ring-action/15 aria-expanded:border-action aria-expanded:ring-3 aria-expanded:ring-action/15 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line',
           className,
         )}
       >
-        <canvas
-          ref={triggerCanvas}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 h-full w-full"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-surface/40"
-        />
         <span className="min-w-0 flex-1 truncate">{options[selected]?.label}</span>
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          className={`h-4 w-4 shrink-0 text-secondary transition-transform duration-200 ease-out-expo ${open ? 'rotate-180' : ''}`}
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <Icon
+          name="chevron"
+          className={cn(
+            'h-4 w-4 shrink-0 rotate-90 text-secondary transition-transform duration-200 ease-out-expo motion-reduce:transition-none',
+            open && '-rotate-90',
+          )}
+        />
       </button>
       {open &&
         createPortal(
           <div
             ref={panel}
-            className={`${dark ? 'scheme-dark' : 'scheme-light'} fixed z-[100] isolate max-w-[calc(100vw-16px)] overflow-hidden rounded-xl border border-line bg-surface font-sans text-sm text-ink shadow-xl shadow-slate-950/15`}
+            className="fixed z-[100] max-w-[calc(100vw-16px)] overflow-hidden rounded-xl border border-line bg-surface p-1 font-sans text-sm text-ink shadow-lg shadow-slate-950/10"
           >
-            <canvas
-              ref={panelCanvas}
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 -z-10 h-full w-full"
-            />
             <div
-              ref={list}
               id={`${id}-list`}
               role="listbox"
               aria-label={rest['aria-label']}
-              className="max-h-72 overflow-y-auto overscroll-contain p-1"
+              className="max-h-72 overflow-y-auto overscroll-contain"
             >
               {options.map((o, i) => (
                 <div
@@ -293,15 +208,16 @@ export function Select({
                   id={`${id}-${i}`}
                   role="option"
                   aria-selected={i === selected}
-                  onPointerMove={() => setActive(i)}
+                  data-active={i === active || undefined}
+                  onPointerEnter={() => setActive(i)}
                   onPointerDown={(e) => e.preventDefault()}
                   onClick={() => commit(i)}
-                  className={`flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2.5 transition-colors duration-100 ${i === active ? 'bg-ink/[0.04] text-ink' : 'text-secondary'} ${i === selected ? 'font-medium text-ink' : ''}`}
+                  className="flex min-h-9 cursor-pointer items-center gap-3 rounded-lg px-2.5 text-ink data-active:bg-subtle aria-selected:font-medium"
                 >
                   <span className="min-w-0 flex-1 truncate whitespace-nowrap">{o.label}</span>
                   <Icon
                     name="check"
-                    className={`h-4 w-4 text-action transition-opacity ${i === selected ? 'opacity-100' : 'opacity-0'}`}
+                    className={cn('h-4 w-4 text-action', i !== selected && 'invisible')}
                   />
                 </div>
               ))}

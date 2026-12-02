@@ -1,9 +1,9 @@
 import { Badge, Button, Heading, Icon, Panel } from '@evidra/ui';
-import { useUiState } from '../shell/ui-state';
+import { useUiActions } from '../shell/ui-state';
 
 /** The next calendar event, with one click to join and record it. */
 export function UpcomingMeeting({ onDismiss }: { onDismiss?: () => void }) {
-  const { openDialog } = useUiState();
+  const { openDialog } = useUiActions();
   return (
     <Panel className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-6 p-6">

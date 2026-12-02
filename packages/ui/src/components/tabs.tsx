@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Button } from './button';
+import { cn } from '../lib/cn';
 import { reducedMotion } from '../lib/motion';
+import { Button } from './button';
 
 // Tabs — ns-ui `tabs-carriage`: the active underline is a carriage on the
 // tablist's bottom rail, driven by underdamped springs (k=380, zeta=0.72) on a
@@ -118,7 +119,7 @@ export function Tabs({
       ref={listRef}
       role="tablist"
       aria-label="Content views"
-      className="relative flex gap-4 overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="relative flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       onKeyDown={(e) => {
         if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
         e.preventDefault();
@@ -136,7 +137,12 @@ export function Tabs({
           aria-selected={value === v}
           tabIndex={value === v ? 0 : -1}
           onClick={() => change(v)}
-          className={`rounded-none px-1 active:scale-100 ${value === v ? 'text-action' : 'hover:text-ink'}`}
+          // tabs are text on a rail: no fill on hover or press (the carriage is
+          // the selection), an inset rounded ring for keyboard focus
+          className={cn(
+            'mb-px rounded-md px-2.5 hover:bg-transparent focus-visible:ring-inset focus-visible:ring-offset-0 active:scale-100',
+            value === v ? 'text-action hover:text-action' : 'hover:text-ink',
+          )}
         >
           {v}
         </Button>

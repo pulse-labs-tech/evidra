@@ -2,7 +2,7 @@
 // theme, notifications and "New meeting", status banners, the routed page,
 // the mobile tab bar, the toast and the dialog host.
 
-import { needsAttention, formatTime, modKey } from '@evidra/core';
+import { needsAttention, modKey } from '@evidra/core';
 import {
   Avatar,
   Button,
@@ -16,12 +16,13 @@ import {
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { useLayoutEffect, useState } from 'react';
-import { useCapture } from '../capture/capture-context';
+import { CaptureClock } from '../capture/capture-clock';
+import { useCaptureStatus } from '../capture/capture-context';
 import { queries } from '../data/queries';
 import { useServices } from '../services';
 import { DialogHost } from './dialog-host';
 import { useTheme } from './theme';
-import { useUiState } from './ui-state';
+import { useToastMessage, useUiActions } from './ui-state';
 import { useOnline } from './use-online';
 import { useGlobalShortcuts } from './use-shortcuts';
 
@@ -38,6 +39,12 @@ const NAV: NavItem[] = [
   { to: '/automations', label: 'Automations', icon: 'workflow' },
   { to: '/integrations', label: 'Integrations', icon: 'integrations' },
 ];
+// TanStack Link marks the current route with data-status="active"; styling that
+// attribute (rather than activeProps, which concatenates classes without
+// tailwind-merge) makes the active colours win over the base hover reliably.
+const NAV_ACTIVE =
+  'data-[status=active]:bg-action-subtle data-[status=active]:text-action data-[status=active]:hover:bg-action-subtle data-[status=active]:hover:text-action';
+
 const MOBILE_NAV: NavItem[] = [
   ...NAV.slice(0, 3),
   { to: '/settings', label: 'Settings', icon: 'settings' },
@@ -49,8 +56,8 @@ export function AppShell() {
   const { data: actionItems } = useSuspenseQuery(queries.actionItems(services));
   const { data: automation } = useSuspenseQuery(queries.automation(services));
   const { dark, toggle } = useTheme();
-  const { openDialog, toast, dismissToast } = useUiState();
-  const capture = useCapture();
+  const { openDialog } = useUiActions();
+  const capture = useCaptureStatus();
   const online = useOnline();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [rail, setRail] = useState(false);
@@ -94,12 +101,21 @@ export function AppShell() {
         </div>
         {!rail && (
           <div className="px-3 pb-6 pt-3">
-            <Link to="/settings" className={cn(buttonClass('secondary'), 'w-full justify-start')}>
+            <Link
+              to="/settings"
+              className={cn(
+                buttonClass('secondary'),
+                'group w-full justify-start px-2 active:scale-100',
+              )}
+            >
               <span className="flex h-7 w-7 items-center justify-center rounded-md bg-subtle text-xs font-semibold">
                 {profile.workspace.slice(0, 1).toUpperCase()}
               </span>
               <span className="flex-1 truncate text-left">{profile.workspace}</span>
-              <Icon name="chevron" className="h-4 w-4 rotate-90 text-secondary" />
+              <Icon
+                name="chevron"
+                className="h-4 w-4 text-secondary transition-[translate,color] duration-150 group-hover:translate-x-0.5 group-hover:text-ink"
+              />
             </Link>
             <p className="ml-3 mt-5 text-xs font-medium tracking-widest text-secondary">
               WORKSPACE
@@ -114,8 +130,12 @@ export function AppShell() {
               aria-label={rail ? n.label : undefined}
               title={rail ? n.label : undefined}
               activeOptions={{ exact: n.to === '/' }}
-              className={cn(buttonClass(), 'w-full', rail ? 'px-0' : 'justify-start px-3')}
-              activeProps={{ className: 'bg-action-subtle text-action hover:bg-action-subtle' }}
+              className={cn(
+                buttonClass(),
+                'w-full active:scale-100',
+                rail ? 'px-0' : 'justify-start px-3',
+                NAV_ACTIVE,
+              )}
             >
               <Icon name={n.icon} />
               {!rail && n.label}
@@ -137,8 +157,12 @@ export function AppShell() {
           <Link
             to="/settings"
             aria-label={rail ? 'Settings' : undefined}
-            className={cn(buttonClass(), 'w-full', rail ? 'px-0' : 'justify-start')}
-            activeProps={{ className: 'bg-action-subtle text-action hover:bg-action-subtle' }}
+            className={cn(
+              buttonClass(),
+              'w-full active:scale-100',
+              rail ? 'px-0' : 'justify-start px-3',
+              NAV_ACTIVE,
+            )}
           >
             <Icon name="settings" />
             {!rail && 'Settings'}
@@ -165,7 +189,7 @@ export function AppShell() {
             <Icon name="file" className="h-4 w-4" />
           </span>
           <Button
-            className="hidden px-1 md:inline-flex"
+            className="hidden md:inline-flex"
             icon="panel"
             aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
             onClick={() => setRail(!rail)}
@@ -173,12 +197,12 @@ export function AppShell() {
           <div className="hidden h-5 border-l border-line md:block" />
           <Button
             icon="search"
-            aria-label="Search workspace"
+            aria-label="Search meetings, people, or evidence"
             onClick={() => openDialog({ id: 'search' })}
-            className="min-w-0 flex-1 justify-start px-0"
+            className="-ml-1 min-w-0 flex-1 justify-start px-2 active:scale-100 sm:max-w-md"
           >
             <span className="hidden truncate sm:inline">Search meetings, people, or evidence</span>
-            <kbd className="ml-2 hidden rounded border border-line px-1.5 py-0.5 font-mono text-xs lg:inline">
+            <kbd className="ml-auto hidden rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-secondary lg:inline">
               {modKey()} K
             </kbd>
           </Button>
@@ -186,7 +210,7 @@ export function AppShell() {
             icon={dark ? 'sun' : 'moon'}
             aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
             onClick={toggle}
-            className="px-2"
+            className="sm:ml-auto"
           />
           <NotificationBell
             count={notificationsRead ? 0 : notificationCount}
@@ -216,9 +240,9 @@ export function AppShell() {
           <div className="flex items-center justify-between gap-3 border-b border-line bg-danger-subtle px-6 py-2">
             <span className="flex items-center gap-2 text-sm">
               <span className="h-2 w-2 rounded-full bg-danger" />
-              {capture.paused ? 'Paused' : 'Recording'} · {formatTime(capture.elapsed)}
+              {capture.paused ? 'Paused' : 'Recording'} · <CaptureClock className="tabular-nums" />
             </span>
-            <Link to="/capture/live" className={buttonClass()}>
+            <Link to="/capture/live" className={cn(buttonClass(), 'text-ink hover:bg-surface/60')}>
               Return to recording <Icon name="arrow" />
             </Link>
           </div>
@@ -245,8 +269,10 @@ export function AppShell() {
             key={n.to}
             to={n.to}
             activeOptions={{ exact: n.to === '/' }}
-            className={cn(buttonClass(), 'flex-col gap-1 py-2 text-xs')}
-            activeProps={{ className: 'text-action' }}
+            className={cn(
+              buttonClass(),
+              'flex-col gap-1 py-2 text-xs hover:bg-transparent data-[status=active]:text-action data-[status=active]:hover:text-action',
+            )}
           >
             <Icon name={n.icon} />
             {n.label}
@@ -254,15 +280,23 @@ export function AppShell() {
         ))}
       </nav>
 
-      {toast && (
-        <Toast
-          key={toast}
-          message={toast}
-          onDismiss={dismissToast}
-          className="fixed bottom-24 left-1/2 z-[70] w-11/12 max-w-lg -translate-x-1/2 md:bottom-8"
-        />
-      )}
+      <ToastHost />
       <DialogHost />
     </div>
+  );
+}
+
+// Reads the toast itself, so showing one never re-renders the shell.
+function ToastHost() {
+  const toast = useToastMessage();
+  const { dismissToast } = useUiActions();
+  if (!toast) return null;
+  return (
+    <Toast
+      key={toast}
+      message={toast}
+      onDismiss={dismissToast}
+      className="fixed bottom-24 left-1/2 z-[70] w-11/12 max-w-lg -translate-x-1/2 md:bottom-8"
+    />
   );
 }

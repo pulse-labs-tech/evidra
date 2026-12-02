@@ -6,7 +6,7 @@ import { queries, useSetConnected } from '../data/queries';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { PageTitle } from '../shell/page-title';
-import { useUiState } from '../shell/ui-state';
+import { useUiActions } from '../shell/ui-state';
 
 const INTEGRATIONS: { id: IntegrationId; name: string }[] = [
   { id: 'google-calendar', name: 'Google Calendar' },
@@ -27,7 +27,7 @@ export const integrationsRoute = createRoute({
 
 function IntegrationsScreen() {
   const services = useServices();
-  const { openDialog, notify } = useUiState();
+  const { openDialog, notify } = useUiActions();
   const { data: connections } = useSuspenseQuery(queries.connections(services));
   const setConnected = useSetConnected();
 

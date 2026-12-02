@@ -8,7 +8,7 @@ import { PermissionDialog } from '../dialogs/permission';
 import { ResetLocalDataDialog } from '../dialogs/reset-local-data';
 import { SearchDialog } from '../dialogs/search';
 import { ShareMeetingDialog } from '../dialogs/share-meeting';
-import { type Dialog, useUiState } from './ui-state';
+import { type Dialog, useOpenDialog, useUiActions } from './ui-state';
 
 const TITLES: Record<Dialog['id'], string> = {
   'new-meeting': 'New meeting',
@@ -28,7 +28,8 @@ const permissionTitle = (dialog: Extract<Dialog, { id: 'permission' }>) =>
       : 'Enable workflow?';
 
 export function DialogHost() {
-  const { dialog, closeDialog } = useUiState();
+  const dialog = useOpenDialog();
+  const { closeDialog } = useUiActions();
   if (!dialog) return null;
   return (
     <Modal

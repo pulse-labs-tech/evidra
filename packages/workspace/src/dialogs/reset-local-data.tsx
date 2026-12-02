@@ -1,9 +1,9 @@
 import { Button, HoldToConfirm } from '@evidra/ui';
 import { useResetLocalData } from '../data/queries';
-import { useUiState } from '../shell/ui-state';
+import { useUiActions } from '../shell/ui-state';
 
 export function ResetLocalDataDialog() {
-  const { closeDialog, notify } = useUiState();
+  const { closeDialog, notify } = useUiActions();
   const reset = useResetLocalData();
   return (
     <>

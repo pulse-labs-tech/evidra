@@ -52,10 +52,12 @@ export function LetterpressHeadline({
   const glyphRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const text = lines.join('\n');
 
-  // per-glyph rail params, seeded off the text so repeat mounts agree
+  // per-glyph rail params, seeded off the text so repeat mounts agree. Keyed
+  // on the string, not the `lines` array: a parent re-render passes a new
+  // array, and re-keying would restart the animation.
   const rails = useMemo<Rail[]>(() => {
     const rand = mulberry32(text.length * 977 + 0x51a1);
-    return Array.from(lines.join('')).map((ch) => {
+    return Array.from(text.replaceAll('\n', '')).map((ch) => {
       const animate = ch.trim().length > 0;
       const sign = rand() < 0.5 ? -1 : 1;
       const mag = 40 + rand() * 80;
@@ -67,7 +69,7 @@ export function LetterpressHeadline({
         animate,
       };
     });
-  }, [text, lines]);
+  }, [text]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -215,7 +217,7 @@ export function LetterpressHeadline({
           className="relative z-10 block font-semibold leading-[1.08] text-ink"
           style={{ fontSize: 'clamp(2rem, 4.6vw, 3.25rem)', letterSpacing: `${BASE_TRACKING}em` }}
         >
-          {lines.map((line, l) => (
+          {text.split('\n').map((line, l) => (
             <span key={l} className="block whitespace-pre">
               {Array.from(line).map((ch) => {
                 const i = glyph++;

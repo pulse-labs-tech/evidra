@@ -1,11 +1,12 @@
 import { Button } from '@evidra/ui';
 import { useNavigate } from '@tanstack/react-router';
-import { useCapture } from '../capture/capture-context';
-import { useUiState } from '../shell/ui-state';
+import { useCaptureSend, useCaptureStatus } from '../capture/capture-context';
+import { useUiActions } from '../shell/ui-state';
 
 export function EndMeetingDialog() {
-  const { title, send } = useCapture();
-  const { closeDialog } = useUiState();
+  const { title } = useCaptureStatus();
+  const send = useCaptureSend();
+  const { closeDialog } = useUiActions();
   const navigate = useNavigate();
   return (
     <>

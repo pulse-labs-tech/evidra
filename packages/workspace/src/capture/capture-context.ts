@@ -1,26 +1,50 @@
 // One capture actor for the whole workspace, so the recording banner, the
 // live screen and the processing screen all read the same session.
+//
+// Subscriptions are narrow on purpose: the clock ticks every second while
+// recording, and only the few elements that print the time may re-render on
+// it. Read status with useCaptureStatus (changes on transitions only), and
+// the clock / progress with their own hooks in the smallest component that
+// shows them.
 
 import { createActorContext } from '@xstate/react';
 import { createCaptureMachine } from './capture-machine';
 
 export const CaptureContext = createActorContext(createCaptureMachine());
 
-const shallowEqual = <T extends Record<string, unknown>>(a: T, b: T) =>
-  Object.keys(a).every((k) => Object.is(a[k], b[k]));
+type Status = {
+  recording: boolean;
+  paused: boolean;
+  /** processing, or finished and not yet dismissed */
+  processing: boolean;
+  ready: boolean;
+  title: string;
+};
 
-export const useCapture = () => {
-  const state = CaptureContext.useSelector(
-    (s) => ({
+const sameStatus = (a: Status, b: Status) =>
+  a.recording === b.recording &&
+  a.paused === b.paused &&
+  a.processing === b.processing &&
+  a.ready === b.ready &&
+  a.title === b.title;
+
+export const useCaptureStatus = () =>
+  CaptureContext.useSelector(
+    (s): Status => ({
       recording: s.matches('recording'),
       paused: s.matches({ recording: 'paused' }),
-      /** processing, or finished and not yet dismissed */
       processing: s.matches('processing') || s.matches('ready'),
       ready: s.matches('ready'),
-      ...s.context,
+      title: s.context.title,
     }),
-    shallowEqual,
+    sameStatus,
   );
-  const send = CaptureContext.useActorRef().send;
-  return { ...state, send };
-};
+
+/** Seconds recorded; re-renders the caller every second while recording. */
+export const useCaptureElapsed = () => CaptureContext.useSelector((s) => s.context.elapsed);
+
+/** Processing progress 0–100. */
+export const useCaptureProgress = () => CaptureContext.useSelector((s) => s.context.progress);
+
+/** Sends events; never re-renders the caller. */
+export const useCaptureSend = () => CaptureContext.useActorRef().send;

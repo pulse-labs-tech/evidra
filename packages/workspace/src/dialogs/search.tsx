@@ -7,7 +7,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useDeferredValue, useState } from 'react';
 import { queries } from '../data/queries';
 import { useServices } from '../services';
-import { useUiState } from '../shell/ui-state';
+import { useUiActions } from '../shell/ui-state';
 
 export const matchesMeeting = (m: Meeting, query: string) =>
   `${m.title} ${m.tag} ${m.participants.join(' ')}`
@@ -17,7 +17,7 @@ export const matchesMeeting = (m: Meeting, query: string) =>
 export function SearchDialog() {
   const services = useServices();
   const navigate = useNavigate();
-  const { closeDialog, openDialog } = useUiState();
+  const { closeDialog, openDialog } = useUiActions();
   const [query, setQuery] = useState('');
   const deferred = useDeferredValue(query);
   const { data: meetings = [] } = useQuery(queries.meetings(services));

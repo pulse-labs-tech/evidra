@@ -1,52 +1,91 @@
-// Recording playback position. No audio is attached yet, so the clock is
-// simulated; the API (position, playing, speed, seek) is what the real
-// <audio> element will drive.
+// Recording playback. No audio is attached yet, so the clock is simulated; the
+// store's API (position, playing, speed, seek) is what the real <audio>
+// element will drive.
+//
+// It is an external store, not React state: the position changes every
+// second while playing, and only its readers may re-render on it. Read with
+// usePlaybackValue and a selector that returns a primitive — the player
+// selects the position, the transcript only the index of the active segment
+// (which changes a few times a minute).
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { isTypingTarget } from '../shell/use-shortcuts';
 
 export const SPEEDS = ['0.75', '1', '1.5', '2'] as const;
 export type Speed = (typeof SPEEDS)[number];
 
+type State = { position: number; playing: boolean; speed: Speed };
+
+export function createPlayback(durationSeconds: number) {
+  let state: State = { position: 0, playing: false, speed: '1' };
+  const listeners = new Set<() => void>();
+  let timer = 0;
+
+  const set = (patch: Partial<State>) => {
+    const next = { ...state, ...patch };
+    next.position = Math.max(0, Math.min(durationSeconds, next.position));
+    // playback stops by itself at the end of the recording
+    if (next.position >= durationSeconds) next.playing = false;
+    const restartClock = next.playing !== state.playing || next.speed !== state.speed;
+    state = next;
+    if (restartClock) {
+      window.clearInterval(timer);
+      if (state.playing) {
+        timer = window.setInterval(
+          () => set({ position: state.position + Number(state.speed) }),
+          1000,
+        );
+      }
+    }
+    listeners.forEach((l) => l());
+  };
+
+  return {
+    durationSeconds,
+    get: () => state,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    seek: (position: number) => set({ position }),
+    setPlaying: (playing: boolean) => set({ playing }),
+    toggle: () => set({ playing: !state.playing }),
+    setSpeed: (speed: Speed) => set({ speed }),
+    dispose: () => window.clearInterval(timer),
+  };
+}
+
+export type Playback = ReturnType<typeof createPlayback>;
+
+/** One store per recording; `start` (a cited second) moves the playhead. */
 export function usePlayback(durationSeconds: number, start = 0) {
-  const [position, setPosition] = useState(start);
-  const [requested, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState<Speed>('1');
+  const [store] = useState(() => createPlayback(durationSeconds));
 
-  // a new citation target moves the playhead there (adjusted during render,
-  // so the transcript never paints the old position first)
-  const [target, setTarget] = useState(start);
-  if (start !== target) {
-    setTarget(start);
-    setPosition(start);
-  }
+  // a new citation target moves the playhead before the frame paints
+  useLayoutEffect(() => store.seek(start), [store, start]);
+  useEffect(() => () => store.dispose(), [store]);
 
-  // playback stops by itself at the end of the recording
-  const playing = requested && position < durationSeconds;
-
-  useEffect(() => {
-    if (!playing) return;
-    const timer = setInterval(
-      () => setPosition((p) => Math.min(durationSeconds, p + Number(speed))),
-      1000,
-    );
-    return () => clearInterval(timer);
-  }, [playing, speed, durationSeconds]);
-
-  // Space toggles playback unless a control has focus
+  // Space toggles playback unless a control has focus or a dialog is open
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || isTypingTarget(e.target) || document.querySelector('[role=dialog]'))
         return;
       e.preventDefault();
-      setPlaying((p) => !p);
+      store.toggle();
     };
     window.addEventListener('keydown', handle);
     return () => window.removeEventListener('keydown', handle);
-  }, []);
+  }, [store]);
 
-  const seek = (seconds: number) => setPosition(Math.max(0, Math.min(durationSeconds, seconds)));
-  return { position, playing, setPlaying, speed, setSpeed, seek, durationSeconds };
+  return store;
 }
 
-export type Playback = ReturnType<typeof usePlayback>;
+/** Subscribes to one primitive slice of the playback state. */
+export function usePlaybackValue<T extends string | number | boolean>(
+  store: Playback,
+  select: (state: State) => T,
+): T {
+  return useSyncExternalStore(store.subscribe, () => select(store.get()));
+}

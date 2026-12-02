@@ -1,11 +1,11 @@
 // "New meeting": pick a capture method, name it, confirm consent, start.
 
-import { Button, field, type Glyph, Icon, Input, Select } from '@evidra/ui';
+import { Button, cn, field, type Glyph, Icon, Input, Select } from '@evidra/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { CaptureContext } from '../capture/capture-context';
 import type { CaptureMethod } from '../capture/capture-machine';
-import { useUiState } from '../shell/ui-state';
+import { useUiActions } from '../shell/ui-state';
 
 const METHODS: { id: CaptureMethod; label: string; icon: Glyph }[] = [
   { id: 'record', label: 'Record now', icon: 'mic' },
@@ -24,7 +24,7 @@ const QUICK_SETTINGS = [
 export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string }) {
   const capture = CaptureContext.useActorRef();
   const navigate = useNavigate();
-  const { closeDialog } = useUiState();
+  const { closeDialog } = useUiActions();
   const [method, setMethod] = useState<CaptureMethod>(props.method ?? 'record');
   const [title, setTitle] = useState(props.title ?? '');
   const [consent, setConsent] = useState(false);
@@ -48,7 +48,12 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
             type="button"
             aria-pressed={method === m.id}
             onClick={() => setMethod(m.id)}
-            className={`min-h-24 flex-col items-start border p-4 text-left ${method === m.id ? 'border-action bg-action-subtle text-action' : 'border-line'}`}
+            className={cn(
+              'min-h-24 flex-col items-start justify-between border p-4 text-left active:scale-[0.98]',
+              method === m.id
+                ? 'border-action bg-action-subtle text-action hover:bg-action-subtle hover:text-action'
+                : 'border-line hover:border-line-strong',
+            )}
             icon={m.icon}
           >
             {m.label}
