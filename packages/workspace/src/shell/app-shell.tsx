@@ -84,12 +84,14 @@ export function AppShell() {
         Skip to content
       </a>
       <aside
+        id="app-sidebar"
         className={cn(
-          'fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-line bg-surface md:flex',
+          'fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden whitespace-nowrap border-r border-line bg-surface md:flex',
+          'transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
           rail ? 'w-16' : 'w-60',
         )}
       >
-        <div className="flex h-16 items-center gap-2.5 px-5">
+        <div className={cn('flex h-16 items-center gap-2.5', rail ? 'justify-center' : 'px-5')}>
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-action text-on-action">
             <Icon name="file" />
           </span>
@@ -122,7 +124,7 @@ export function AppShell() {
             </p>
           </div>
         )}
-        <nav aria-label="Main navigation" className="space-y-1 px-2">
+        <nav aria-label="Main navigation" className="flex flex-col gap-1 px-2">
           {NAV.map((n) => (
             <Link
               key={n.to}
@@ -144,7 +146,7 @@ export function AppShell() {
         </nav>
         <div className="mt-auto p-2">
           {!rail && (
-            <div className="mx-2 mb-5 rounded-lg border border-line bg-canvas p-3">
+            <div className="mx-2 mb-5 whitespace-normal rounded-lg border border-line bg-canvas p-3">
               <div className="flex items-center gap-2 text-xs font-medium">
                 <Icon name="shield" className="h-4 w-4 text-secondary" />
                 Private workspace
@@ -178,9 +180,32 @@ export function AppShell() {
           </div>
         </div>
       </aside>
+      {/* collapse handle: sits on the sidebar's edge, outside both the sidebar
+          and the header, and rides the edge as the width eases (300ms
+          ease-out-expo); the chevron turns to point the way it will move */}
+      <Button
+        variant="secondary"
+        icon="chevron"
+        aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+        aria-expanded={!rail}
+        aria-controls="app-sidebar"
+        onClick={() => setRail(!rail)}
+        className={cn(
+          // 24px visible, 44px hit area through the ::before
+          'fixed top-5 z-40 hidden h-6 min-h-6 w-6 rounded-full text-secondary shadow-sm shadow-slate-950/5 before:absolute before:-inset-2.5 hover:text-ink md:inline-flex',
+          'transition-[left,color,background-color,border-color,box-shadow,scale] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
+          '[&>svg]:h-3 [&>svg]:w-3[&>svg]:transition-transform [&>svg]:duration-300 [&>svg]:ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:[&>svg]:transition-none',
+          rail ? 'left-[52px]' : 'left-[228px] [&>svg]:rotate-180',
+        )}
+      />
 
-      <div className={rail ? 'md:ml-16' : 'md:ml-60'}>
-        <header className="flex h-14 items-center gap-4 border-b border-line bg-surface px-4 lg:px-8">
+      <div
+        className={cn(
+          'transition-[margin-left] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
+          rail ? 'md:ml-16' : 'md:ml-60',
+        )}
+      >
+        <header className="flex h-14 items-center gap-4 border-b border-line bg-surface px-4 md:pl-8 lg:px-8">
           {/* brand mark while the sidebar (and its logo) is hidden */}
           <span
             aria-hidden="true"
@@ -189,17 +214,10 @@ export function AppShell() {
             <Icon name="file" className="h-4 w-4" />
           </span>
           <Button
-            className="hidden md:inline-flex"
-            icon="panel"
-            aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
-            onClick={() => setRail(!rail)}
-          />
-          <div className="hidden h-5 border-l border-line md:block" />
-          <Button
             icon="search"
             aria-label="Search meetings, people, or evidence"
             onClick={() => openDialog({ id: 'search' })}
-            className="-ml-1 min-w-0 flex-1 justify-start px-2 active:scale-100 sm:max-w-md"
+            className="-ml-2 min-w-0 flex-1 justify-start px-2 active:scale-100 sm:max-w-md"
           >
             <span className="hidden truncate sm:inline">Search meetings, people, or evidence</span>
             <kbd className="ml-auto hidden rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-secondary lg:inline">
