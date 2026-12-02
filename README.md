@@ -64,6 +64,15 @@ pinned model URL + SHA-256, resumable verified download (`packages/stt`), decode
 the Settings panel that installs the model. Next: the whisper.cpp v1.9.1 N-API addon in
 `packages/stt/native`, then the desktop `processMeeting` that feeds the capture machine.
 
+## Deploy (web)
+
+The web app deploys to Vercel from the repository root; `vercel.json` holds the whole setup, so
+the Vercel project needs no Root Directory or build overrides. It installs only `@evidra/web` and
+its workspace dependencies (no Electron or WXT), builds with Vite, serves `apps/web/dist`,
+rewrites every route to `index.html` (client-side routing) and caches hashed `/assets/*` for a
+year. With the GitHub integration, `main` deploys to production and every pull request gets a
+preview.
+
 ## Status
 
 The workspace runs on a sample workspace: audio capture, the AI model, OAuth integrations and
