@@ -1,0 +1,14 @@
+// @evidra/workspace — the meeting workspace (routes, screens, data hooks,
+// capture lifecycle), shared by the web app and the desktop renderer.
+
+export { createCaptureMachine, simulatedProcessing } from './capture/capture-machine';
+export type { CaptureMethod, ProcessMeeting } from './capture/capture-machine';
+export { downloadFile } from './platform';
+export type {
+  SpeechModel,
+  SpeechModelStatus,
+  WorkspacePlatform,
+  WorkspaceServices,
+} from './platform';
+export { createWorkspaceRouter, WorkspaceApp } from './router';
+export type { WorkspaceRouter } from './router';

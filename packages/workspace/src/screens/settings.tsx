@@ -1,0 +1,121 @@
+import { type Profile, TranscriptLanguageSchema, type TranscriptLanguage } from '@evidra/core';
+import { Button, field, Heading, Input, Panel, Select } from '@evidra/ui';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { createRoute } from '@tanstack/react-router';
+import { useState } from 'react';
+import { SpeechModelPanel } from '../components/speech-model-panel';
+import { queries, useSaveProfile } from '../data/queries';
+import { rootRoute } from '../routes/root';
+import { useServices } from '../services';
+import { PageTitle } from '../shell/page-title';
+import { useTheme } from '../shell/theme';
+import { useUiState } from '../shell/ui-state';
+
+const LANGUAGES: Record<TranscriptLanguage, string> = {
+  auto: 'Auto detect',
+  vi: 'Tiếng Việt',
+  en: 'English',
+};
+
+export const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/settings',
+  component: SettingsScreen,
+});
+
+function SettingsScreen() {
+  const services = useServices();
+  const { dark, toggle } = useTheme();
+  const { openDialog, notify } = useUiState();
+  const { data: saved } = useSuspenseQuery(queries.profile(services));
+  const saveProfile = useSaveProfile();
+  const [profile, setProfile] = useState<Profile>(saved);
+
+  return (
+    <>
+      <PageTitle
+        text="Settings"
+        description="Your workspace, recording preferences, and privacy."
+      />
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Panel className="p-6">
+          <Heading>Profile & workspace</Heading>
+          <form
+            className="mt-5 space-y-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveProfile.mutate(profile, { onSuccess: () => notify('Preferences saved') });
+            }}
+          >
+            <label className="block text-sm font-medium">
+              Full name
+              <Input
+                required
+                autoComplete="name"
+                className="mt-2 w-full"
+                value={profile.name}
+                onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+              />
+            </label>
+            <label className="block text-sm font-medium">
+              Workspace name
+              <Input
+                required
+                autoComplete="organization"
+                className="mt-2 w-full"
+                value={profile.workspace}
+                onChange={(e) => setProfile({ ...profile, workspace: e.target.value })}
+              />
+            </label>
+            <label className="block text-sm font-medium">
+              Transcript language
+              <Select
+                className={`${field} mt-2 w-full`}
+                value={profile.language}
+                onChange={(e) =>
+                  setProfile({
+                    ...profile,
+                    language: TranscriptLanguageSchema.parse(e.target.value),
+                  })
+                }
+              >
+                {TranscriptLanguageSchema.options.map((l) => (
+                  <option key={l} value={l}>
+                    {LANGUAGES[l]}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <Button type="submit" variant="primary" disabled={saveProfile.isPending}>
+              Save preferences
+            </Button>
+          </form>
+        </Panel>
+        <div className="space-y-5">
+          {services.platform.speechModel && (
+            <SpeechModelPanel model={services.platform.speechModel} />
+          )}
+          <Panel className="p-6">
+            <Heading>Appearance</Heading>
+            <p className="my-3 text-sm text-secondary">
+              Follows your system theme until you choose one here.
+            </p>
+            <Button variant="secondary" icon={dark ? 'sun' : 'moon'} onClick={toggle}>
+              Use {dark ? 'light' : 'dark'} theme
+            </Button>
+          </Panel>
+          <Panel className="p-6">
+            <Heading>Privacy & storage</Heading>
+            <p className="my-3 text-sm leading-6 text-secondary">
+              Notes, summary edits, and action items are stored on this device and are not synced to
+              other devices.
+            </p>
+            <Button variant="secondary" onClick={() => openDialog({ id: 'reset-local-data' })}>
+              Reset local data
+            </Button>
+          </Panel>
+        </div>
+      </div>
+    </>
+  );
+}

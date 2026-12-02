@@ -1,0 +1,22 @@
+appId: tech.pulselabs.evidra
+productName: Evidra
+directories:
+  output: release/${version}
+  buildResources: build
+files:
+  - out/**
+  - package.json
+# speech models are downloaded on first run (verified by SHA-256), never bundled
+asar: true
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  target: dmg
+  category: public.app-category.productivity
+  hardenedRuntime: true
+linux:
+  target: AppImage
+  category: Office

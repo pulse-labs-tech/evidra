@@ -1,0 +1,5 @@
+@import 'tailwindcss';
+@import '@evidra/ui/styles.css';
+/* the shared packages hold most of the class names */
+@source '../../../packages/ui/src';
+@source '../../../packages/workspace/src';

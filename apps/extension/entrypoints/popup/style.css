@@ -1,0 +1,4 @@
+@import 'tailwindcss';
+@import '@evidra/ui/styles.css';
+@source '../../../../packages/ui/src';
+@source '.';

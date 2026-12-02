@@ -1,0 +1,268 @@
+// The workspace frame: sidebar (collapsible to a rail), header with search,
+// theme, notifications and "New meeting", status banners, the routed page,
+// the mobile tab bar, the toast and the dialog host.
+
+import { needsAttention, formatTime, modKey } from '@evidra/core';
+import {
+  Avatar,
+  Button,
+  buttonClass,
+  cn,
+  type Glyph,
+  Icon,
+  NotificationBell,
+  Toast,
+} from '@evidra/ui';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { Link, Outlet, useRouterState } from '@tanstack/react-router';
+import { useLayoutEffect, useState } from 'react';
+import { useCapture } from '../capture/capture-context';
+import { queries } from '../data/queries';
+import { useServices } from '../services';
+import { DialogHost } from './dialog-host';
+import { useTheme } from './theme';
+import { useUiState } from './ui-state';
+import { useOnline } from './use-online';
+import { useGlobalShortcuts } from './use-shortcuts';
+
+type NavItem = {
+  to: '/' | '/meetings' | '/ask' | '/automations' | '/integrations' | '/settings';
+  label: string;
+  icon: Glyph;
+};
+
+const NAV: NavItem[] = [
+  { to: '/', label: 'Home', icon: 'home' },
+  { to: '/meetings', label: 'Meetings', icon: 'meeting' },
+  { to: '/ask', label: 'Ask', icon: 'spark' },
+  { to: '/automations', label: 'Automations', icon: 'workflow' },
+  { to: '/integrations', label: 'Integrations', icon: 'integrations' },
+];
+const MOBILE_NAV: NavItem[] = [
+  ...NAV.slice(0, 3),
+  { to: '/settings', label: 'Settings', icon: 'settings' },
+];
+
+export function AppShell() {
+  const services = useServices();
+  const { data: profile } = useSuspenseQuery(queries.profile(services));
+  const { data: actionItems } = useSuspenseQuery(queries.actionItems(services));
+  const { data: automation } = useSuspenseQuery(queries.automation(services));
+  const { dark, toggle } = useTheme();
+  const { openDialog, toast, dismissToast } = useUiState();
+  const capture = useCapture();
+  const online = useOnline();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const [rail, setRail] = useState(false);
+  const [notificationsRead, setNotificationsRead] = useState(false);
+  useGlobalShortcuts();
+
+  // the scheme class sits on <html> so portals (dialogs, listboxes) inherit it
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('scheme-dark', dark);
+    document.documentElement.classList.toggle('scheme-light', !dark);
+  }, [dark]);
+
+  // transcript ready · open action items · failed Jira sync
+  const notificationCount =
+    1 + (needsAttention(actionItems) > 0 ? 1 : 0) + (automation.jiraSync === 'failed' ? 1 : 0);
+  const isDetail = pathname.startsWith('/meetings/');
+
+  return (
+    <div className="min-h-dvh overflow-x-hidden bg-canvas font-sans text-ink">
+      <a
+        href="#main-content"
+        className="fixed -top-20 left-4 z-[80] rounded-lg bg-action px-4 py-3 text-on-action focus:top-4"
+      >
+        Skip to content
+      </a>
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-line bg-surface md:flex',
+          rail ? 'w-16' : 'w-60',
+        )}
+      >
+        <div className="flex h-16 items-center gap-2.5 px-5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-action text-on-action">
+            <Icon name="file" />
+          </span>
+          {!rail && (
+            <span className="text-xl font-bold tracking-tight">
+              evidra<span className="text-action">.</span>
+            </span>
+          )}
+        </div>
+        {!rail && (
+          <div className="px-3 pb-6 pt-3">
+            <Link to="/settings" className={cn(buttonClass('secondary'), 'w-full justify-start')}>
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-subtle text-xs font-semibold">
+                {profile.workspace.slice(0, 1).toUpperCase()}
+              </span>
+              <span className="flex-1 truncate text-left">{profile.workspace}</span>
+              <Icon name="chevron" className="h-4 w-4 rotate-90 text-secondary" />
+            </Link>
+            <p className="ml-3 mt-5 text-xs font-medium tracking-widest text-secondary">
+              WORKSPACE
+            </p>
+          </div>
+        )}
+        <nav aria-label="Main navigation" className="space-y-1 px-2">
+          {NAV.map((n) => (
+            <Link
+              key={n.to}
+              to={n.to}
+              aria-label={rail ? n.label : undefined}
+              title={rail ? n.label : undefined}
+              activeOptions={{ exact: n.to === '/' }}
+              className={cn(buttonClass(), 'w-full', rail ? 'px-0' : 'justify-start px-3')}
+              activeProps={{ className: 'bg-action-subtle text-action hover:bg-action-subtle' }}
+            >
+              <Icon name={n.icon} />
+              {!rail && n.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="mt-auto p-2">
+          {!rail && (
+            <div className="mx-2 mb-5 rounded-lg border border-line bg-canvas p-3">
+              <div className="flex items-center gap-2 text-xs font-medium">
+                <Icon name="shield" className="h-4 w-4 text-secondary" />
+                Private workspace
+              </div>
+              <p className="mt-2 text-xs leading-5 text-secondary">
+                Your evidence stays in your control.
+              </p>
+            </div>
+          )}
+          <Link
+            to="/settings"
+            aria-label={rail ? 'Settings' : undefined}
+            className={cn(buttonClass(), 'w-full', rail ? 'px-0' : 'justify-start')}
+            activeProps={{ className: 'bg-action-subtle text-action hover:bg-action-subtle' }}
+          >
+            <Icon name="settings" />
+            {!rail && 'Settings'}
+          </Link>
+          <div className="mt-3 flex items-center gap-2 border-t border-line px-1 pt-4">
+            <Avatar name={profile.name} />
+            {!rail && (
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{profile.name}</p>
+                <p className="text-xs text-secondary">Personal account</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </aside>
+
+      <div className={rail ? 'md:ml-16' : 'md:ml-60'}>
+        <header className="flex h-14 items-center gap-4 border-b border-line bg-surface px-4 lg:px-8">
+          {/* brand mark while the sidebar (and its logo) is hidden */}
+          <span
+            aria-hidden="true"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-action text-on-action md:hidden"
+          >
+            <Icon name="file" className="h-4 w-4" />
+          </span>
+          <Button
+            className="hidden px-1 md:inline-flex"
+            icon="panel"
+            aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={() => setRail(!rail)}
+          />
+          <div className="hidden h-5 border-l border-line md:block" />
+          <Button
+            icon="search"
+            aria-label="Search workspace"
+            onClick={() => openDialog({ id: 'search' })}
+            className="min-w-0 flex-1 justify-start px-0"
+          >
+            <span className="hidden truncate sm:inline">Search meetings, people, or evidence</span>
+            <kbd className="ml-2 hidden rounded border border-line px-1.5 py-0.5 font-mono text-xs lg:inline">
+              {modKey()} K
+            </kbd>
+          </Button>
+          <Button
+            icon={dark ? 'sun' : 'moon'}
+            aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+            onClick={toggle}
+            className="px-2"
+          />
+          <NotificationBell
+            count={notificationsRead ? 0 : notificationCount}
+            onClick={() => {
+              setNotificationsRead(true);
+              openDialog({ id: 'notifications' });
+            }}
+            className="hidden sm:inline-flex"
+          />
+          <Button variant="primary" icon="plus" onClick={() => openDialog({ id: 'new-meeting' })}>
+            <span className="hidden sm:inline">New meeting</span>
+          </Button>
+        </header>
+
+        {!online && (
+          <div
+            role="status"
+            className="flex items-center gap-2 border-b border-line bg-warning-subtle px-6 py-3 text-sm text-warning"
+          >
+            <Icon name="cloud" />
+            {capture.recording
+              ? 'Recording locally · Will sync when online'
+              : 'Offline · Local notes and actions remain available. External services are unavailable.'}
+          </div>
+        )}
+        {capture.recording && pathname !== '/capture/live' && (
+          <div className="flex items-center justify-between gap-3 border-b border-line bg-danger-subtle px-6 py-2">
+            <span className="flex items-center gap-2 text-sm">
+              <span className="h-2 w-2 rounded-full bg-danger" />
+              {capture.paused ? 'Paused' : 'Recording'} · {formatTime(capture.elapsed)}
+            </span>
+            <Link to="/capture/live" className={buttonClass()}>
+              Return to recording <Icon name="arrow" />
+            </Link>
+          </div>
+        )}
+
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className={cn(
+            'mx-auto px-4 pb-28 pt-8 outline-none sm:px-6 lg:px-8',
+            isDetail ? 'max-w-screen-2xl' : 'max-w-7xl',
+          )}
+        >
+          <Outlet />
+        </main>
+      </div>
+
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-surface px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
+      >
+        {MOBILE_NAV.map((n) => (
+          <Link
+            key={n.to}
+            to={n.to}
+            activeOptions={{ exact: n.to === '/' }}
+            className={cn(buttonClass(), 'flex-col gap-1 py-2 text-xs')}
+            activeProps={{ className: 'text-action' }}
+          >
+            <Icon name={n.icon} />
+            {n.label}
+          </Link>
+        ))}
+      </nav>
+
+      {toast && (
+        <Toast
+          key={toast}
+          message={toast}
+          onDismiss={dismissToast}
+          className="fixed bottom-24 left-1/2 z-[70] w-11/12 max-w-lg -translate-x-1/2 md:bottom-8"
+        />
+      )}
+      <DialogHost />
+    </div>
+  );
+}

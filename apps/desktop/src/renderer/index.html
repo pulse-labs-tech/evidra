@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- electron-vite emits ./assets URLs; resolve them from the origin root so
+         a reload on a client route like /meetings/:id still finds them -->
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Evidra</title>
+    <script type="module" src="./src/theme-boot.ts"></script>
+  </head>
+  <body class="bg-canvas">
+    <div id="root"></div>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>

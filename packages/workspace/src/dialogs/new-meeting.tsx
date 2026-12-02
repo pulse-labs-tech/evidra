@@ -1,0 +1,131 @@
+// "New meeting": pick a capture method, name it, confirm consent, start.
+
+import { Button, field, type Glyph, Icon, Input, Select } from '@evidra/ui';
+import { useNavigate } from '@tanstack/react-router';
+import { useId, useState } from 'react';
+import { CaptureContext } from '../capture/capture-context';
+import type { CaptureMethod } from '../capture/capture-machine';
+import { useUiState } from '../shell/ui-state';
+
+const METHODS: { id: CaptureMethod; label: string; icon: Glyph }[] = [
+  { id: 'record', label: 'Record now', icon: 'mic' },
+  { id: 'join', label: 'Join meeting', icon: 'meeting' },
+  { id: 'upload', label: 'Upload file', icon: 'upload' },
+  { id: 'link', label: 'Paste meeting link', icon: 'link' },
+];
+
+const QUICK_SETTINGS = [
+  ['Language', 'Auto detect', 'Tiếng Việt', 'English'],
+  ['Template', 'General meeting', 'Product sync'],
+  ['Audio source', 'Microphone + system', 'Microphone'],
+  ['Processing', 'On this device', 'Cloud'],
+] as const;
+
+export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string }) {
+  const capture = CaptureContext.useActorRef();
+  const navigate = useNavigate();
+  const { closeDialog } = useUiState();
+  const [method, setMethod] = useState<CaptureMethod>(props.method ?? 'record');
+  const [title, setTitle] = useState(props.title ?? '');
+  const [consent, setConsent] = useState(false);
+  const [quick, setQuick] = useState(false);
+  const quickId = useId();
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        capture.send({ type: 'START', title, method });
+        closeDialog();
+        void navigate({ to: method === 'upload' ? '/capture/processing' : '/capture/live' });
+      }}
+    >
+      <p className="mb-5 text-sm text-secondary">Choose how to capture your conversation.</p>
+      <div className="grid grid-cols-2 gap-3">
+        {METHODS.map((m) => (
+          <Button
+            key={m.id}
+            type="button"
+            aria-pressed={method === m.id}
+            onClick={() => setMethod(m.id)}
+            className={`min-h-24 flex-col items-start border p-4 text-left ${method === m.id ? 'border-action bg-action-subtle text-action' : 'border-line'}`}
+            icon={m.icon}
+          >
+            {m.label}
+          </Button>
+        ))}
+      </div>
+      <label className="mt-5 block text-sm font-medium">
+        Meeting title
+        <Input
+          className="mt-2 w-full"
+          placeholder="e.g. Product team sync"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+      </label>
+      {(method === 'join' || method === 'link') && (
+        <label className="mt-4 block text-sm font-medium">
+          Meeting URL
+          <Input
+            required
+            type="url"
+            className="mt-2 w-full"
+            placeholder="https://meet.google.com/…"
+          />
+        </label>
+      )}
+      {method === 'upload' && (
+        <label className="mt-4 block text-sm font-medium">
+          Audio or video file
+          <Input type="file" accept="audio/*,video/*" required className="mt-2 w-full py-3" />
+        </label>
+      )}
+      <Button
+        type="button"
+        onClick={() => setQuick(!quick)}
+        aria-expanded={quick}
+        aria-controls={quickId}
+        className="my-3 w-full justify-between px-0"
+      >
+        Quick settings<span aria-hidden="true">{quick ? '−' : '+'}</span>
+      </Button>
+      {quick && (
+        <div id={quickId} className="mb-4 grid grid-cols-2 gap-3">
+          {QUICK_SETTINGS.map(([label, ...options]) => (
+            <label className="text-sm" key={label}>
+              {label}
+              <Select className={`${field} mt-2 w-full`}>
+                {options.map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </Select>
+            </label>
+          ))}
+        </div>
+      )}
+      <div className="rounded-lg border border-line bg-canvas p-4">
+        <div className="mb-2 flex items-center gap-2 text-sm font-medium">
+          <Icon name="shield" className="h-4 w-4" />
+          Privacy & consent
+        </div>
+        <label className="flex min-h-11 items-start gap-3 text-sm leading-6">
+          <input
+            required
+            type="checkbox"
+            checked={consent}
+            onChange={(e) => setConsent(e.target.checked)}
+            className="mt-1.5"
+          />
+          I have informed participants and have permission to record or process this content.
+        </label>
+      </div>
+      <p className="my-4 text-xs leading-5 text-secondary">
+        Audio capture is not connected yet: the session runs on sample data.
+      </p>
+      <Button type="submit" variant="primary" disabled={!consent} icon="arrow" className="w-full">
+        Start {method === 'upload' ? 'processing' : 'recording'}
+      </Button>
+    </form>
+  );
+}

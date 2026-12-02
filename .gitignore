@@ -1,0 +1,20 @@
+node_modules/
+dist/
+out/
+.output/
+.wxt/
+.turbo/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.vercel/
+.DS_Store
+Thumbs.db
+
+# speech models and native builds are downloaded or built locally, never committed
+*.bin
+*.part
+packages/stt/native/build/
+packages/stt/native/whisper.cpp/
