@@ -28,17 +28,29 @@ export type ProcessResult = {
 export type ProcessMeeting = (input: {
   title: string;
   method: CaptureMethod;
+  /** the chosen file, for 'upload' */
+  file: Blob | null;
   onProgress: (percent: number) => void;
   onDone: (result: ProcessResult) => void;
   onError: (message: string) => void;
 }) => () => void;
 
+export type RecordOptions = {
+  /** record what the computer plays (the other participants) next to the microphone */
+  systemAudio: boolean;
+};
+
 /** Real audio capture, supplied by hosts that have it (desktop). */
 export type CaptureRecorder = {
-  /** Whether this method records real audio here; other methods stay simulated. */
+  /**
+   * Whether this method captures real audio here (recording it, or reading
+   * the uploaded file); other methods stay simulated.
+   */
   records(method: CaptureMethod): boolean;
+  /** whether system audio can be recorded next to the microphone */
+  systemAudio: boolean;
   /** Starts capturing; rejects with a user-facing message (e.g. microphone blocked). */
-  start(method: CaptureMethod): Promise<void>;
+  start(method: CaptureMethod, options: RecordOptions): Promise<void>;
   pause(): void;
   resume(): void;
   /** Ends capture and keeps the take for processMeeting. */
@@ -71,6 +83,8 @@ const START_CAPTURE = [
 type Context = {
   title: string;
   method: CaptureMethod;
+  file: Blob | null;
+  systemAudio: boolean;
   elapsed: number;
   progress: number;
   result: ProcessResult | null;
@@ -79,7 +93,15 @@ type Context = {
   failedWhile: 'recording' | 'processing' | null;
 };
 type Events =
-  | { type: 'START'; title: string; method: CaptureMethod }
+  | {
+      type: 'START';
+      title: string;
+      method: CaptureMethod;
+      /** the file to transcribe, for 'upload' */
+      file?: Blob | null;
+      /** default true: microphone and system audio where the recorder can */
+      systemAudio?: boolean;
+    }
   | { type: 'PAUSE' }
   | { type: 'RESUME' }
   | { type: 'END' }
@@ -101,17 +123,19 @@ export const createCaptureMachine = (
         const timer = setInterval(() => sendBack({ type: 'TICK' }), 1000);
         return () => clearInterval(timer);
       }),
-      recorder: fromCallback<Events, { method: CaptureMethod }>(({ sendBack, input }) => {
-        if (!recorder?.records(input.method)) return;
-        recorder.start(input.method).catch((error: unknown) =>
-          sendBack({
-            type: 'FAILED',
-            message: error instanceof Error ? error.message : 'Recording could not start',
-          }),
-        );
-        return () => recorder.stop();
-      }),
-      processor: fromCallback<Events, { title: string; method: CaptureMethod }>(
+      recorder: fromCallback<Events, { method: CaptureMethod } & RecordOptions>(
+        ({ sendBack, input: { method, ...options } }) => {
+          if (!recorder?.records(method)) return;
+          recorder.start(method, options).catch((error: unknown) =>
+            sendBack({
+              type: 'FAILED',
+              message: error instanceof Error ? error.message : 'Recording could not start',
+            }),
+          );
+          return () => recorder.stop();
+        },
+      ),
+      processor: fromCallback<Events, { title: string; method: CaptureMethod; file: Blob | null }>(
         ({ sendBack, input }) =>
           processMeeting({
             ...input,
@@ -131,6 +155,8 @@ export const createCaptureMachine = (
           ? {
               title: event.title.trim(),
               method: event.method,
+              file: event.file ?? null,
+              systemAudio: event.systemAudio ?? true,
               elapsed: 0,
               progress: 0,
               result: null,
@@ -155,6 +181,8 @@ export const createCaptureMachine = (
     context: {
       title: '',
       method: 'record',
+      file: null,
+      systemAudio: true,
       elapsed: 0,
       progress: 0,
       result: null,
@@ -165,7 +193,10 @@ export const createCaptureMachine = (
       idle: { on: { START: START_CAPTURE } },
       recording: {
         initial: 'running',
-        invoke: { src: 'recorder', input: ({ context }) => ({ method: context.method }) },
+        invoke: {
+          src: 'recorder',
+          input: ({ context }) => ({ method: context.method, systemAudio: context.systemAudio }),
+        },
         states: {
           running: {
             invoke: { src: 'clock' },
@@ -195,7 +226,11 @@ export const createCaptureMachine = (
         entry: assign({ progress: 0, error: null, failedWhile: null }),
         invoke: {
           src: 'processor',
-          input: ({ context }) => ({ title: context.title, method: context.method }),
+          input: ({ context }) => ({
+            title: context.title,
+            method: context.method,
+            file: context.file,
+          }),
         },
         on: {
           PROGRESS: { actions: assign({ progress: ({ event }) => event.percent }) },

@@ -5,6 +5,7 @@ import { Badge, Button, Heading, Icon, Panel, Switch, Tabs } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute, stripSearchParams } from '@tanstack/react-router';
 import { z } from 'zod';
+import { NotConnected } from '../components/not-connected';
 import { queries, useLogActivity, useUpdateAutomation } from '../data/queries';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
@@ -22,8 +23,29 @@ export const automationsRoute = createRoute({
     tab: z.enum(['workflows', 'skills', 'history']).default('workflows').catch('workflows'),
   }),
   search: { middlewares: [stripSearchParams({ tab: 'workflows' })] },
-  component: AutomationsScreen,
+  component: AutomationsPage,
 });
+
+function AutomationsPage() {
+  return useServices().platform.demo ? (
+    <AutomationsScreen />
+  ) : (
+    <NotConnected
+      title="Automations"
+      description="Keep the work moving without losing sight of the source."
+      heading="Automations are not connected yet"
+    >
+      <p>
+        The post-meeting workflow (summary, action items, syncing to your tools) needs the AI
+        service and integrations, which this version does not have yet.
+      </p>
+      <p>
+        What runs today: every meeting you record or upload is transcribed in Vietnamese on this
+        device when it ends, with the time of every passage.
+      </p>
+    </NotConnected>
+  );
+}
 
 function AutomationsScreen() {
   const services = useServices();

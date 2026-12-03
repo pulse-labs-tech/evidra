@@ -12,6 +12,7 @@ import {
   shell,
 } from 'electron';
 import { writeFile } from 'node:fs/promises';
+import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import {
   ADDON_FILE,
@@ -21,9 +22,16 @@ import {
   SPEECH_MODELS,
 } from '@evidra/stt';
 import { z } from 'zod';
-import { IPC, MAX_CHUNK_SAMPLES, type ModelStatus, type TranscribeProgress } from '../shared/api';
-import { APP_ORIGIN, registerAppScheme, serveRenderer } from './protocol';
-import { createRecordingStore } from './recordings';
+import {
+  IPC,
+  MAX_CHUNK_SAMPLES,
+  MAX_PEAK_BARS,
+  type ModelStatus,
+  type TranscribeProgress,
+  USER_ARG,
+} from '../shared/api';
+import { APP_ORIGIN, registerAppScheme, serveRecordings, serveRenderer } from './protocol';
+import { createRecordingStore, type RecordingStore } from './recordings';
 import { createTranscriptionService } from './transcription';
 
 const DEV_URL = process.env['ELECTRON_RENDERER_URL'];
@@ -46,6 +54,19 @@ const CaptureChunk = z.object({
   recordingId: RecordingId,
   samples: z.instanceof(Float32Array).refine((s) => s.length > 0 && s.length <= MAX_CHUNK_SAMPLES),
 });
+const PeaksRequest = z.object({
+  recordingId: RecordingId,
+  bars: z.number().int().min(1).max(MAX_PEAK_BARS),
+});
+
+/** The OS account name; the renderer's profile starts with it. */
+const accountName = () => {
+  try {
+    return userInfo().username;
+  } catch {
+    return '';
+  }
+};
 
 // Windows can capture what the speakers play (loopback) next to the mic.
 const SYSTEM_AUDIO = process.platform === 'win32';
@@ -73,6 +94,7 @@ function createWindow() {
       nodeIntegration: false,
       webSecurity: true,
       spellcheck: true,
+      additionalArguments: [`${USER_ARG}${accountName()}`],
     },
   });
   window.once('ready-to-show', () => window?.show());
@@ -104,9 +126,8 @@ function allowSystemAudio() {
   });
 }
 
-function registerIpc() {
+function registerIpc(recordings: RecordingStore) {
   const models = createModelStore(join(app.getPath('userData'), 'models'));
-  const recordings = createRecordingStore(join(app.getPath('userData'), 'recordings'));
   const transcription = createTranscriptionService({
     workerPath: join(__dirname, 'stt-worker.js'),
     addonPath,
@@ -229,6 +250,25 @@ function registerIpc() {
     if (!trusted(event)) throw new Error('Untrusted sender');
     if (transcribing === RecordingId.parse(payload)) transcription.abort();
   });
+
+  ipcMain.handle(IPC.recordingPeaks, (event, payload: unknown) => {
+    if (!trusted(event)) throw new Error('Untrusted sender');
+    const { recordingId, bars } = PeaksRequest.parse(payload);
+    return recordings.peaks(recordingId, bars);
+  });
+
+  ipcMain.handle(IPC.recordingDelete, (event, payload: unknown) => {
+    if (!trusted(event)) throw new Error('Untrusted sender');
+    const recordingId = RecordingId.parse(payload);
+    if (transcribing === recordingId) transcription.abort();
+    return recordings.discard(recordingId);
+  });
+
+  ipcMain.handle(IPC.recordingsClear, (event) => {
+    if (!trusted(event)) throw new Error('Untrusted sender');
+    if (transcribing) transcription.abort();
+    return recordings.clear();
+  });
 }
 
 app.on('second-instance', () => {
@@ -243,7 +283,9 @@ app.on('window-all-closed', () => {
 
 void app.whenReady().then(() => {
   if (!DEV_URL) serveRenderer(join(__dirname, '../renderer'));
-  registerIpc();
+  const recordings = createRecordingStore(join(app.getPath('userData'), 'recordings'));
+  serveRecordings(recordings);
+  registerIpc(recordings);
   allowSystemAudio();
   createWindow();
   app.on('activate', () => {

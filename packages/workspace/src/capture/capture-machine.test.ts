@@ -35,18 +35,34 @@ describe('capture machine', () => {
     expect(actor.getSnapshot().value).toBe('ready');
   });
 
-  it('uploads go straight to processing through the host processor', () => {
+  it('uploads go straight to processing with the chosen file', () => {
     const stop = vi.fn<() => void>();
-    const processor: ProcessMeeting = ({ onProgress, method }) => {
+    const file = new Blob(['RIFF']);
+    const processor: ProcessMeeting = ({ onProgress, method, file: received }) => {
       expect(method).toBe('upload');
+      expect(received).toBe(file);
       onProgress(40);
       return stop;
     };
     const actor = createActor(createCaptureMachine(processor)).start();
-    actor.send({ type: 'START', title: 'Call', method: 'upload' });
+    actor.send({ type: 'START', title: 'Call', method: 'upload', file });
     expect(actor.getSnapshot().context.progress).toBe(40);
     actor.stop();
     expect(stop).toHaveBeenCalled();
+  });
+
+  it('passes the audio source choice to the recorder', () => {
+    const recorder = fakeRecorder();
+    const actor = createActor(createCaptureMachine(simulatedProcessing, recorder)).start();
+    actor.send({ type: 'START', title: '', method: 'join', systemAudio: false });
+    actor.send({ type: 'END' });
+    vi.advanceTimersByTime(7000);
+    actor.send({ type: 'DISMISS' });
+    actor.send({ type: 'START', title: '', method: 'record' });
+    expect(recorder.calls.filter((c) => c.startsWith('start'))).toEqual([
+      'start:join:mic',
+      'start:record:mic+system',
+    ]);
   });
 
   it('ends simulated processing on the sample meeting', () => {
@@ -64,7 +80,7 @@ describe('capture machine', () => {
     actor.send({ type: 'RESUME' });
     actor.send({ type: 'END' });
     await Promise.resolve();
-    expect(recorder.calls).toEqual(['start:record', 'pause', 'resume', 'stop']);
+    expect(recorder.calls).toEqual(['start:record:mic+system', 'pause', 'resume', 'stop']);
   });
 
   it('leaves methods the recorder does not handle simulated', () => {
@@ -118,8 +134,9 @@ function fakeRecorder(start: () => Promise<void> = () => Promise.resolve()) {
   const recorder: CaptureRecorder & { calls: string[] } = {
     calls,
     records: (method) => method === 'record' || method === 'join',
-    start: (method) => {
-      calls.push(`start:${method}`);
+    systemAudio: true,
+    start: (method, { systemAudio }) => {
+      calls.push(`start:${method}:${systemAudio ? 'mic+system' : 'mic'}`);
       return start();
     },
     pause: () => calls.push('pause'),

@@ -27,6 +27,7 @@ import {
   Microphone,
   Moon,
   Pause,
+  PencilSimple,
   Play,
   Plus,
   ShieldCheck,
@@ -34,6 +35,7 @@ import {
   Sparkle,
   SquaresFour,
   Sun,
+  Trash,
   TreeStructure,
   UploadSimple,
   Users,
@@ -72,6 +74,8 @@ const GLYPHS = {
   warning: Warning,
   cloud: CloudCheck,
   bookmark: BookmarkSimple,
+  edit: PencilSimple,
+  trash: Trash,
 } satisfies Record<string, PhosphorIcon>;
 
 export type Glyph = keyof typeof GLYPHS;

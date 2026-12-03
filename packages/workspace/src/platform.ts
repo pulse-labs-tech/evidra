@@ -17,8 +17,25 @@ export type SpeechModel = {
   download(onProgress: (received: number, total: number) => void): Promise<SpeechModelStatus>;
 };
 
+/** Audio of meetings transcribed on this device; a meeting's id is its recording's id. */
+export type RecordingFiles = {
+  /** what an <audio> element plays */
+  url(meetingId: string): string;
+  /** loudness per bar (0–1) for the waveform; null when the recording is gone */
+  peaks(meetingId: string, bars: number): Promise<number[] | null>;
+  delete(meetingId: string): Promise<void>;
+  /** every recording on this device */
+  clear(): Promise<void>;
+};
+
 export type WorkspacePlatform = {
   kind: 'web' | 'desktop';
+  /**
+   * The web demo: the sample workspace, with the calendar, integrations,
+   * automations, sharing and AI answers simulated (and labelled so). False:
+   * real data only — what is not connected is hidden or says so.
+   */
+  demo: boolean;
   /** Hands a generated file to the user (download on web, save dialog on desktop). */
   saveFile(name: string, content: string, type: string): Promise<'saved' | 'cancelled'>;
   /**
@@ -29,6 +46,7 @@ export type WorkspacePlatform = {
   /** Real audio capture (desktop). Omitted → recording is simulated. */
   recorder?: CaptureRecorder;
   speechModel?: SpeechModel;
+  recordings?: RecordingFiles;
 };
 
 export type WorkspaceServices = {

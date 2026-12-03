@@ -2,6 +2,7 @@ import type { IntegrationId } from '@evidra/core';
 import { Button, Heading, Panel } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute } from '@tanstack/react-router';
+import { NotConnected } from '../components/not-connected';
 import { queries, useSetConnected } from '../data/queries';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
@@ -22,8 +23,29 @@ export const integrationsRoute = createRoute({
   path: '/integrations',
   loader: ({ context: { queryClient, services } }) =>
     queryClient.ensureQueryData(queries.connections(services)),
-  component: IntegrationsScreen,
+  component: IntegrationsPage,
 });
+
+function IntegrationsPage() {
+  return useServices().platform.demo ? (
+    <IntegrationsScreen />
+  ) : (
+    <NotConnected
+      title="Integrations"
+      description="Connect only the tools you need. Review permissions before enabling."
+      heading="No integrations are connected yet"
+    >
+      <p>
+        Calendar, Slack, Notion, Jira, Zoom and Teams need an account sign-in that this version does
+        not have yet, so nothing is sent anywhere.
+      </p>
+      <p>
+        Meetings, transcripts and notes stay on this device. To take a meeting elsewhere, open it
+        and choose Export (Markdown, with every timestamp).
+      </p>
+    </NotConnected>
+  );
+}
 
 function IntegrationsScreen() {
   const services = useServices();

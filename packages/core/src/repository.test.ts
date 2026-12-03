@@ -92,4 +92,84 @@ describe('createLocalRepository', () => {
     const { repo } = setup();
     expect(needsAttention(await repo.listActionItems())).toBe(1);
   });
+
+  it('renames and deletes a meeting with everything attached to it', async () => {
+    const { repo, storage } = setup();
+    await repo.renameMeeting('product', '  Họp chiến lược  ');
+    expect((await repo.getMeeting('product'))?.title).toBe('Họp chiến lược');
+    await repo.saveNotes('product', 'note');
+    await repo.logActivity('product', 'Edited');
+    await repo.deleteMeeting('product');
+    const reopened = setup(storage).repo;
+    expect(await reopened.getMeeting('product')).toBeNull();
+    expect(await reopened.listSegments('product')).toEqual([]);
+    expect(await reopened.listActionItems('product')).toEqual([]);
+    expect(await reopened.getSummary('product')).toBeNull();
+    expect(await reopened.getNotes('product')).toBe('');
+    expect(await reopened.listActivity('product')).toEqual([]);
+    await expect(repo.renameMeeting('product', 'x')).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe('createLocalRepository (empty seed)', () => {
+  const PROFILE = { name: 'Admin', workspace: 'My workspace', language: 'vi' } as const;
+  const empty = (storage = memoryStorage()) =>
+    createLocalRepository({ storage, now: () => NOW, seed: 'empty', profile: PROFILE });
+
+  it('starts with no meetings, connections, workflow or made-up history', async () => {
+    const repo = empty();
+    expect(await repo.listMeetings()).toEqual([]);
+    expect(await repo.listConnections()).toEqual([]);
+    expect(await repo.getAutomation()).toEqual({ enabled: false, jiraSync: 'ok' });
+    expect(await repo.getProfile()).toEqual(PROFILE);
+    expect((await repo.dailyActivity(4)).every((d) => d.value === 0)).toBe(true);
+  });
+
+  it('strips sample data an earlier version stored, keeping real meetings', async () => {
+    const { repo: sampleRepo, storage } = setup();
+    await sampleRepo.addMeeting(
+      {
+        id: 'rec-1',
+        title: 'Họp nhóm',
+        tag: 'Recorded',
+        startedAt: '2026-12-03T09:00:00.000Z',
+        durationMinutes: 2,
+        participants: [],
+        shared: false,
+      },
+      [{ meetingId: 'rec-1', speaker: 'Speaker', startSeconds: 0, text: 'xin chào' }],
+    );
+    await sampleRepo.saveNotes('product', 'sample note');
+    const repo = empty(storage);
+    expect((await repo.listMeetings()).map((m) => m.id)).toEqual(['rec-1']);
+    expect(await repo.listSegments('rec-1')).toHaveLength(1);
+    expect(await repo.listActionItems()).toEqual([]);
+    expect(await repo.getSummary('product')).toBeNull();
+    expect(await repo.getNotes('product')).toBe('');
+    expect(await repo.listConnections()).toEqual([]);
+    expect((await repo.getAutomation()).jiraSync).toBe('ok');
+    // the sample's profile is replaced; one the user edited is kept
+    expect((await repo.getProfile()).name).toBe('Admin');
+    await sampleRepo.saveProfile({ name: 'Tuan', workspace: 'Pulse', language: 'vi' });
+    expect((await empty(storage).getProfile()).name).toBe('Tuan');
+  });
+
+  it('resets to an empty workspace', async () => {
+    const repo = empty();
+    await repo.addMeeting(
+      {
+        id: 'rec-2',
+        title: 'Họp',
+        tag: 'Uploaded',
+        startedAt: '2026-12-03T09:00:00.000Z',
+        durationMinutes: 1,
+        participants: [],
+        shared: false,
+      },
+      [],
+    );
+    await repo.resetLocalData();
+    expect(await repo.listMeetings()).toEqual([]);
+    expect((await repo.getProfile()).name).toBe('Admin');
+  });
 });

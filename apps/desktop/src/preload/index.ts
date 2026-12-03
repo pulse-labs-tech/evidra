@@ -7,12 +7,15 @@ import {
   type DesktopApi,
   IPC,
   type ModelStatus,
+  recordingUrl,
   type TranscribeProgress,
   type TranscriptResult,
+  USER_ARG,
 } from '../shared/api';
 
 const api: DesktopApi = {
   platform: process.platform,
+  userName: process.argv.find((a) => a.startsWith(USER_ARG))?.slice(USER_ARG.length) ?? '',
   saveFile: (name, content) => ipcRenderer.invoke(IPC.saveFile, { name, content }),
   speechModel: {
     name: 'PhoWhisper medium',
@@ -51,6 +54,13 @@ const api: DesktopApi = {
       }
     },
     cancel: (recordingId) => ipcRenderer.invoke(IPC.transcribeCancel, recordingId) as Promise<void>,
+  },
+  recordings: {
+    url: recordingUrl,
+    peaks: (recordingId, bars) =>
+      ipcRenderer.invoke(IPC.recordingPeaks, { recordingId, bars }) as Promise<number[] | null>,
+    delete: (recordingId) => ipcRenderer.invoke(IPC.recordingDelete, recordingId) as Promise<void>,
+    clear: () => ipcRenderer.invoke(IPC.recordingsClear) as Promise<void>,
   },
 };
 

@@ -1,7 +1,8 @@
-// Sample workspace used until the backend exists, and as the reset target.
+// The sample workspace of the web demo (and its reset target). The desktop app
+// never shows it: it starts empty and strips any sample data it finds.
 // Dates are relative to `now` so "Today" and "Yesterday" stay true.
 
-import type { WorkspaceDocument } from './schemas';
+import type { Profile, WorkspaceDocument } from './schemas';
 
 const at = (now: Date, daysAgo: number, hours: number, minutes: number) => {
   const d = new Date(now);
@@ -122,5 +123,32 @@ export function createSampleWorkspace(now = new Date()): WorkspaceDocument {
   };
 }
 
-/** People who can own an action item (the workspace members). */
+/** People who can own an action item in the sample workspace. */
 export const WORKSPACE_MEMBERS = ['Duong Nguyen', 'Minh Tran', 'Alex Morgan', 'Jamie Lee'];
+
+const SAMPLE_IDS = new Set(createSampleWorkspace().meetings.map((m) => m.id));
+const SAMPLE_PROFILE = createSampleWorkspace().profile;
+
+/**
+ * The same document with everything the sample put there removed: its
+ * meetings and their transcripts, summaries, action items, notes and activity,
+ * the simulated connections and workflow state, and the sample profile
+ * (replaced by `profile`). Real meetings and a profile the user edited stay.
+ */
+export function withoutSampleData(doc: WorkspaceDocument, profile: Profile): WorkspaceDocument {
+  const real = (meetingId: string | null) => meetingId === null || !SAMPLE_IDS.has(meetingId);
+  const sampleProfile =
+    doc.profile.name === SAMPLE_PROFILE.name && doc.profile.workspace === SAMPLE_PROFILE.workspace;
+  return {
+    ...doc,
+    meetings: doc.meetings.filter((m) => real(m.id)),
+    segments: doc.segments.filter((s) => real(s.meetingId)),
+    actionItems: doc.actionItems.filter((a) => real(a.meetingId)),
+    summaries: doc.summaries.filter((s) => real(s.meetingId)),
+    notes: Object.fromEntries(Object.entries(doc.notes).filter(([id]) => real(id))),
+    activity: doc.activity.filter((a) => real(a.meetingId)),
+    profile: sampleProfile ? profile : doc.profile,
+    connections: [],
+    automation: { enabled: false, jiraSync: 'ok' },
+  };
+}

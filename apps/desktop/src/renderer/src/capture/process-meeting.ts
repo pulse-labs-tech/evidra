@@ -1,7 +1,8 @@
-// Desktop processMeeting: the recorded take is transcribed on this device
-// (PhoWhisper medium in main's utility process) and saved as a new meeting
-// with VAD-timed segments. Methods the recorder does not capture (upload,
-// link) keep the simulated processor and say so.
+// Desktop processMeeting: the recorded take, or the uploaded file decoded into
+// one, is transcribed on this device (PhoWhisper medium in main's utility
+// process) and saved as a new meeting with VAD-timed segments; the meeting
+// keeps the recording's id. A method the recorder does not capture (link)
+// keeps the simulated processor and says so.
 
 import {
   formatTime,
@@ -38,32 +39,47 @@ export function createProcessMeeting({
   return (input) => {
     if (!recorder.records(input.method)) return simulatedProcessing(input);
 
+    const upload = input.method === 'upload';
     let cancelled = false;
     let recordingId: string | null = null;
     void (async () => {
-      const take = await recorder.take();
-      if (!take) throw new Error('Nothing was recorded.');
-      recordingId = take.recordingId;
       const started = performance.now();
+      let take;
+      if (upload) {
+        if (!input.file) throw new Error('Choose an audio or video file to transcribe.');
+        input.onProgress(1);
+        take = await recorder.importFile(input.file);
+      } else {
+        take = await recorder.take();
+      }
+      if (!take) throw new Error('Nothing was recorded.');
+      if (cancelled) return;
+      recordingId = take.recordingId;
       const { spans, timing } = await api.run(take.recordingId, (progress) => {
         if (!cancelled) input.onProgress(percent(progress));
       });
       if (cancelled) return;
       if (!spans.some((s) => s.text.trim())) {
-        throw new Error('No speech was detected. Check the microphone and record again.');
+        throw new Error(
+          upload
+            ? 'No speech was detected in this file.'
+            : 'No speech was detected. Check the microphone and record again.',
+        );
       }
 
       const meeting = recordedMeeting({
-        id: crypto.randomUUID(),
+        id: take.recordingId,
         title: input.title,
         startedAt: take.startedAt,
         audioSeconds: timing.audioSeconds,
+        source: upload ? 'upload' : 'recording',
       });
       await repository.addMeeting(meeting, transcriptSegments(meeting.id, spans));
       const processingSeconds = (performance.now() - started) / 1000;
       await repository.logActivity(
         meeting.id,
-        `Transcribed on this device: ${formatTime(Math.round(timing.audioSeconds))} of audio in ` +
+        `${upload ? 'Uploaded file transcribed' : 'Transcribed'} on this device: ` +
+          `${formatTime(Math.round(timing.audioSeconds))} of audio in ` +
           `${formatTime(Math.round(processingSeconds))} (PhoWhisper medium, ` +
           `${timing.realTimeFactor.toFixed(2)}× real time)`,
       );

@@ -5,18 +5,30 @@
 import {
   exportFileName,
   formatMeetingDate,
-  isRecordedMeeting,
+  isOnDeviceMeeting,
   meetingToMarkdown,
 } from '@evidra/core';
-import { Avatar, Badge, Button, buttonClass, cn, Heading, Icon, Panel, Tabs } from '@evidra/ui';
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import {
+  Avatar,
+  Badge,
+  Button,
+  buttonClass,
+  cn,
+  Heading,
+  Icon,
+  Input,
+  Panel,
+  Tabs,
+} from '@evidra/ui';
+import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute, stripSearchParams, Link, notFound } from '@tanstack/react-router';
+import { useState } from 'react';
 import { z } from 'zod';
 import { AskPanel } from '../components/ask-panel';
-import { prefetchMeeting, queries } from '../data/queries';
+import { prefetchMeeting, queries, useRenameMeeting } from '../data/queries';
 import { ActionItems } from '../meeting/action-items';
 import { ActivityTab } from '../meeting/activity-tab';
-import { AudioPlayer } from '../meeting/audio-player';
+import { AudioPlayer, WAVEFORM_BARS } from '../meeting/audio-player';
 import { NotesTab } from '../meeting/notes-tab';
 import { OverviewTab } from '../meeting/overview-tab';
 import { DETAIL_TABS, type DetailTab, DetailTabSchema, tabFromLabel } from '../meeting/tabs';
@@ -45,6 +57,7 @@ export const meetingRoute = createRoute({
 
 function MeetingDetailScreen() {
   const services = useServices();
+  const { demo, recordings } = services.platform;
   const queryClient = useQueryClient();
   const { meetingId } = meetingRoute.useParams();
   const { tab, t, from } = meetingRoute.useSearch();
@@ -53,11 +66,16 @@ function MeetingDetailScreen() {
   const { data: m } = useSuspenseQuery(queries.meeting(services, meetingId));
   const { data: segments } = useSuspenseQuery(queries.segments(services, meetingId));
   const { data: automation } = useSuspenseQuery(queries.automation(services));
-  const playback = usePlayback((m?.durationMinutes ?? 1) * 60, t ?? 0);
+  // recorded or uploaded and transcribed on this device: real audio, no sample summary or sync
+  const onDevice = m ? isOnDeviceMeeting(m) : false;
+  const src = onDevice ? recordings?.url(meetingId) : undefined;
+  const { data: peaks } = useQuery({
+    ...queries.peaks(services, meetingId, WAVEFORM_BARS),
+    enabled: src !== undefined,
+  });
+  const playback = usePlayback((m?.durationMinutes ?? 1) * 60, t ?? 0, src);
   // deleted after the loader ran (e.g. a local reset): same as a bad link
   if (!m) throw notFound();
-  // recorded and transcribed on this device: no sample summary, speakers or sync
-  const recorded = isRecordedMeeting(m);
 
   const setTab = (next: DetailTab) =>
     navigate({ search: (prev) => ({ ...prev, tab: next, from: undefined }) });
@@ -86,28 +104,41 @@ function MeetingDetailScreen() {
         Meetings
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Heading level={1}>{m.title}</Heading>
+        <div className="min-w-0 flex-1">
+          {/* keyed: a rename form opened on one meeting never carries over to another */}
+          <MeetingTitle key={meetingId} meetingId={meetingId} title={m.title} />
           <div className="mb-6 mt-3 flex flex-wrap items-center gap-3 text-sm text-secondary">
             <span>{formatMeetingDate(m.startedAt)}</span>
             <span aria-hidden="true">·</span>
             <span>{m.durationMinutes} min</span>
-            <span aria-hidden="true">·</span>
-            <span>{m.participants.length} participants</span>
+            {m.participants.length > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{m.participants.length} participants</span>
+              </>
+            )}
             <Badge icon="shield">Stored on this device</Badge>
           </div>
         </div>
         <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            icon="users"
-            onClick={() => openDialog({ id: 'share-meeting', meetingId })}
-          >
-            Share
-          </Button>
+          {demo && (
+            <Button
+              variant="secondary"
+              icon="users"
+              onClick={() => openDialog({ id: 'share-meeting', meetingId })}
+            >
+              Share
+            </Button>
+          )}
           <Button variant="secondary" icon="upload" onClick={() => void exportMeeting()}>
             Export
           </Button>
+          <Button
+            variant="secondary"
+            icon="trash"
+            aria-label="Delete meeting"
+            onClick={() => openDialog({ id: 'delete-meeting', meetingId, title: m.title })}
+          />
         </div>
       </div>
       <Tabs
@@ -127,34 +158,57 @@ function MeetingDetailScreen() {
               onReturn={() => from && setTab(from)}
             />
           )}
-          {tab === 'overview' && (
-            <OverviewTab meetingId={meetingId} segments={segments} onCite={cite} />
-          )}
-          {tab === 'actions' && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
+          {tab === 'overview' && <OverviewTab meeting={m} segments={segments} onCite={cite} />}
+          {tab === 'actions' &&
+            (onDevice ? (
+              <>
                 <Heading>Action items</Heading>
-                <Badge tone="ai" icon="spark">
-                  Extracted by AI
-                </Badge>
-              </div>
-              <ActionItems meetingId={meetingId} segments={segments} onCite={cite} />
-              <p className="mt-5 text-xs text-secondary">
-                Changes save on this device. No external task system is connected.
-              </p>
-            </>
-          )}
+                <p className="mt-4 max-w-prose text-sm leading-6 text-secondary">
+                  Action items are extracted by AI, which is not connected yet. Use Notes to keep
+                  your own, and “Save to notes” in the transcript to quote a passage with its time.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Heading>Action items</Heading>
+                  <Badge tone="ai" icon="spark">
+                    Extracted by AI
+                  </Badge>
+                </div>
+                <ActionItems meetingId={meetingId} segments={segments} onCite={cite} />
+                <p className="mt-5 text-xs text-secondary">
+                  Changes save on this device. No external task system is connected.
+                </p>
+              </>
+            ))}
           {tab === 'notes' && <NotesTab meetingId={meetingId} />}
-          {tab === 'ask' && <AskPanel segments={segments} onCite={cite} />}
+          {tab === 'ask' && (
+            <AskPanel
+              meetingId={meetingId}
+              onCite={(claim) =>
+                claim.meetingId === meetingId
+                  ? cite(claim.sourceSeconds)
+                  : navigate({
+                      to: '/meetings/$meetingId',
+                      params: { meetingId: claim.meetingId },
+                      search: { tab: 'transcript', t: claim.sourceSeconds },
+                    })
+              }
+            />
+          )}
           {tab === 'activity' && <ActivityTab meetingId={meetingId} />}
         </Panel>
         <aside className="space-y-4">
           <AudioPlayer
             playback={playback}
+            peaks={src ? (peaks ?? undefined) : undefined}
             note={
-              recorded
-                ? 'The recording is kept on this device; playback is not connected yet.'
-                : 'Audio playback arrives with capture.'
+              src
+                ? 'Played from the recording on this device.'
+                : onDevice
+                  ? 'The recording is kept on this device; playback is not available here.'
+                  : 'Audio playback arrives with capture.'
             }
           />
           <Panel className="p-5">
@@ -173,14 +227,14 @@ function MeetingDetailScreen() {
           </Panel>
           <Panel className="p-5">
             <Heading level={3}>Processing status</Heading>
-            {recorded ? (
+            {onDevice ? (
               <>
                 <p className="mt-4 flex gap-2 text-sm">
                   <Icon name="check" className="text-success" />
                   Transcribed on this device
                 </p>
                 <p className="mt-2 text-sm leading-6 text-secondary">
-                  Summary, action items and syncing are not connected yet.
+                  Speakers, summary and action items are not connected yet.
                 </p>
               </>
             ) : (
@@ -189,7 +243,7 @@ function MeetingDetailScreen() {
                 Transcript & summary ready
               </p>
             )}
-            {recorded ? null : automation.jiraSync === 'failed' ? (
+            {onDevice ? null : automation.jiraSync === 'failed' ? (
               <>
                 <p className="mt-4 flex items-center gap-2 text-sm text-warning">
                   <Icon name="warning" />
@@ -207,11 +261,64 @@ function MeetingDetailScreen() {
                 </Link>
               </>
             ) : (
-              <p className="mt-4 text-sm text-success">Jira sync completed</p>
+              demo && <p className="mt-4 text-sm text-success">Jira sync completed</p>
             )}
           </Panel>
         </aside>
       </div>
     </>
+  );
+}
+
+/** The title, with a rename form in its place while editing. */
+function MeetingTitle({ meetingId, title }: { meetingId: string; title: string }) {
+  const rename = useRenameMeeting(meetingId);
+  const [draft, setDraft] = useState<string | null>(null);
+  if (draft === null) {
+    return (
+      <div className="flex items-start gap-1">
+        <Heading level={1} className="min-w-0 break-words">
+          {title}
+        </Heading>
+        <Button
+          icon="edit"
+          aria-label="Rename meeting"
+          className="-my-1.5 shrink-0 text-secondary"
+          onClick={() => setDraft(title)}
+        />
+      </div>
+    );
+  }
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!draft.trim() || draft.trim() === title) return setDraft(null);
+        rename.mutate(draft, { onSuccess: () => setDraft(null) });
+      }}
+    >
+      <Input
+        aria-label="Meeting title"
+        autoFocus
+        required
+        maxLength={200}
+        className="min-w-0 flex-1 text-lg font-semibold"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            setDraft(null);
+          }
+        }}
+      />
+      <Button type="submit" variant="primary" disabled={rename.isPending}>
+        Save
+      </Button>
+      <Button type="button" onClick={() => setDraft(null)}>
+        Cancel
+      </Button>
+    </form>
   );
 }

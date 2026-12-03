@@ -12,6 +12,7 @@ export const keys = {
   dailyActivity: (weeks: number) => [...keys.meetings(), 'daily-activity', weeks] as const,
   meeting: (id: string) => [...keys.meetings(), id] as const,
   segments: (id: string) => [...keys.meeting(id), 'segments'] as const,
+  peaks: (id: string, bars: number) => [...keys.meeting(id), 'peaks', bars] as const,
   actionItems: (meetingId?: string) => [...keys.all, 'action-items', meetingId ?? 'all'] as const,
   summary: (id: string) => [...keys.meeting(id), 'summary'] as const,
   notes: (id: string) => [...keys.meeting(id), 'notes'] as const,
@@ -35,6 +36,13 @@ export const queries = {
     queryOptions({ queryKey: keys.meeting(id), queryFn: () => repository.getMeeting(id) }),
   segments: ({ repository }: Services, id: string) =>
     queryOptions({ queryKey: keys.segments(id), queryFn: () => repository.listSegments(id) }),
+  /** the recording's waveform; a finished recording never changes */
+  peaks: ({ platform }: Services, id: string, bars: number) =>
+    queryOptions({
+      queryKey: keys.peaks(id, bars),
+      queryFn: () => platform.recordings?.peaks(id, bars) ?? null,
+      staleTime: Infinity,
+    }),
   actionItems: ({ repository }: Services, meetingId?: string) =>
     queryOptions({
       queryKey: keys.actionItems(meetingId),
@@ -142,11 +150,42 @@ export function useUpdateAutomation() {
   });
 }
 
-export function useResetLocalData() {
+export function useRenameMeeting(meetingId: string) {
   const { repository } = useServices();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => repository.resetLocalData(),
+    mutationFn: (title: string) => repository.renameMeeting(meetingId, title),
+    onSuccess: (meeting) => {
+      client.setQueryData(keys.meeting(meetingId), meeting);
+      void client.invalidateQueries({ queryKey: keys.meetings(), exact: true });
+    },
+  });
+}
+
+/** The meeting and everything attached to it, with its recording on this device. */
+export function useDeleteMeeting() {
+  const { repository, platform } = useServices();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (meetingId: string) => {
+      await repository.deleteMeeting(meetingId);
+      await platform.recordings?.delete(meetingId);
+    },
+    onSuccess: (_, meetingId) => {
+      client.removeQueries({ queryKey: keys.meeting(meetingId) });
+      return client.invalidateQueries({ queryKey: keys.all });
+    },
+  });
+}
+
+export function useResetLocalData() {
+  const { repository, platform } = useServices();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      await repository.resetLocalData();
+      await platform.recordings?.clear();
+    },
     onSuccess: () => client.invalidateQueries({ queryKey: keys.all }),
   });
 }

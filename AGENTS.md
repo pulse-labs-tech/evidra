@@ -33,8 +33,10 @@ rules.
 - Colours: tokens only (`bg-surface`, `text-secondary`…). Light values live in `@theme`, dark in
   `.scheme-dark` (`packages/ui/src/styles.css`). Never `light-dark()`: the production CSS build
   breaks it.
-- Copy must be honest about what is simulated (AI, OAuth, and capture on the web and for
-  uploads/links are not connected yet; desktop Record/Join capture and transcription are real).
+- Copy must be honest about what is simulated. The web app is the demo (`platform.demo`, sample
+  data, simulated capture). Desktop shows real data only: Record, Join and Upload are captured and
+  transcribed on device; AI (summaries, action items, answers), OAuth and meeting-link capture
+  are not connected, so desktop hides those controls or says so. Never add sample data on desktop.
 - WXT auto-imports are excluded from `packages/` (see `apps/extension/wxt.config.ts`); import
   explicitly.
 - Speech-to-text work: follow `.claude/skills/desktop-stt-phowhisper/SKILL.md` exactly.

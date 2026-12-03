@@ -24,6 +24,7 @@ import { matchesMeeting } from '../dialogs/search';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { PageTitle } from '../shell/page-title';
+import { useUiActions } from '../shell/ui-state';
 
 const FILTERS = { recent: 'Recent', upcoming: 'Upcoming', shared: 'Shared', archived: 'Archived' };
 type Filter = keyof typeof FILTERS;
@@ -44,8 +45,12 @@ export const meetingsRoute = createRoute({
 
 function MeetingsScreen() {
   const services = useServices();
-  const { filter, q } = meetingsRoute.useSearch();
+  const { demo } = services.platform;
+  const { filter: requested, q } = meetingsRoute.useSearch();
+  // with real data there is no calendar (upcoming), sharing or archive yet: one list
+  const filter: Filter = demo ? requested : 'recent';
   const navigate = meetingsRoute.useNavigate();
+  const { openDialog } = useUiActions();
   const query = useDeferredValue(q);
   const { data: meetings } = useSuspenseQuery(queries.meetings(services));
   const results = meetings
@@ -60,16 +65,35 @@ function MeetingsScreen() {
         text="Meetings"
         description="Browse conversations and return to the evidence behind every decision."
       />
-      <Tabs
-        values={Object.values(FILTERS)}
-        value={FILTERS[filter]}
-        change={(label) =>
-          setSearch({
-            filter: (Object.keys(FILTERS) as Filter[]).find((k) => FILTERS[k] === label),
-          })
-        }
-      />
-      <div className="mb-5 mt-5 flex items-center gap-3">
+      {demo && (
+        <Tabs
+          values={Object.values(FILTERS)}
+          value={FILTERS[filter]}
+          change={(label) =>
+            setSearch({
+              filter: (Object.keys(FILTERS) as Filter[]).find((k) => FILTERS[k] === label),
+            })
+          }
+        />
+      )}
+      {!meetings.length && (
+        <Panel className="mt-5 p-10 text-center">
+          <Icon name="file" className="mx-auto mb-4 text-secondary" />
+          <Heading>No meetings yet</Heading>
+          <p className="mt-2 text-sm text-secondary">
+            Record a meeting or upload a recording; it is transcribed on this device.
+          </p>
+          <Button
+            variant="primary"
+            icon="plus"
+            className="mt-4"
+            onClick={() => openDialog({ id: 'new-meeting' })}
+          >
+            New meeting
+          </Button>
+        </Panel>
+      )}
+      <div className={cn('mb-5 mt-5 flex items-center gap-3', !meetings.length && 'hidden')}>
         <Icon name="search" className="text-secondary" />
         <Input
           aria-label="Search meetings"
@@ -113,7 +137,7 @@ function MeetingsScreen() {
                 <span className="block font-semibold text-ink">{m.title}</span>
                 <span className="mt-2 block text-sm font-normal text-secondary">
                   {formatMeetingDate(m.startedAt)} · {m.durationMinutes} min ·{' '}
-                  {m.participants.length} participants
+                  {m.participants.length ? `${m.participants.length} participants` : m.tag}
                 </span>
               </span>
               <Badge tone="success" icon="check">
@@ -122,7 +146,7 @@ function MeetingsScreen() {
               <Icon name="chevron" className={chevronNudge} />
             </Link>
           ))}
-          {!results.length && (
+          {!results.length && meetings.length > 0 && (
             <p className="p-10 text-center text-sm text-secondary">
               No meetings match this search. Try another title or participant.
             </p>

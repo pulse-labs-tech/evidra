@@ -67,25 +67,36 @@ function SettingsScreen() {
                 onChange={(e) => setProfile({ ...profile, workspace: e.target.value })}
               />
             </label>
-            <label className="block text-sm font-medium">
-              Transcript language
-              <Select
-                className={`${field} mt-2 w-full`}
-                value={profile.language}
-                onChange={(e) =>
-                  setProfile({
-                    ...profile,
-                    language: TranscriptLanguageSchema.parse(e.target.value),
-                  })
-                }
-              >
-                {TranscriptLanguageSchema.options.map((l) => (
-                  <option key={l} value={l}>
-                    {LANGUAGES[l]}
-                  </option>
-                ))}
-              </Select>
-            </label>
+            {services.platform.speechModel ? (
+              // on device, PhoWhisper is the only model: there is nothing to choose
+              <div className="text-sm">
+                <p className="font-medium">Transcript language</p>
+                <p className="mt-2 leading-6 text-secondary">
+                  Tiếng Việt. {services.platform.speechModel.name} recognizes Vietnamese only;
+                  English words in a Vietnamese meeting may come out wrong.
+                </p>
+              </div>
+            ) : (
+              <label className="block text-sm font-medium">
+                Transcript language
+                <Select
+                  className={`${field} mt-2 w-full`}
+                  value={profile.language}
+                  onChange={(e) =>
+                    setProfile({
+                      ...profile,
+                      language: TranscriptLanguageSchema.parse(e.target.value),
+                    })
+                  }
+                >
+                  {TranscriptLanguageSchema.options.map((l) => (
+                    <option key={l} value={l}>
+                      {LANGUAGES[l]}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            )}
             <Button type="submit" variant="primary" disabled={saveProfile.isPending}>
               Save preferences
             </Button>
@@ -107,11 +118,12 @@ function SettingsScreen() {
           <Panel className="p-6">
             <Heading>Privacy & storage</Heading>
             <p className="my-3 text-sm leading-6 text-secondary">
-              Notes, summary edits, and action items are stored on this device and are not synced to
-              other devices.
+              {services.platform.demo
+                ? 'Notes, summary edits, and action items are stored on this device and are not synced to other devices.'
+                : 'Meetings, recordings, transcripts and notes are stored on this device only. Nothing is synced or uploaded.'}
             </p>
             <Button variant="secondary" onClick={() => openDialog({ id: 'reset-local-data' })}>
-              Reset local data
+              {services.platform.demo ? 'Reset local data' : 'Delete all meetings'}
             </Button>
           </Panel>
         </div>

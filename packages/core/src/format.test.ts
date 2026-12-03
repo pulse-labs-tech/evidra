@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { exportFileName, meetingToMarkdown } from './export';
 import { firstName, formatMeetingDate, formatTime, greeting } from './format';
 import { createSampleWorkspace } from './sample';
-import { createSampleAskService } from './ask';
 
 const NOW = new Date('2026-12-02T10:00:00');
 
@@ -39,28 +38,5 @@ describe('export', () => {
     expect(md).toContain('**02:34 · Duong Nguyen**');
     expect(exportFileName(meeting)).toBe('product-strategy-roadmap.md');
     expect(exportFileName({ ...meeting, title: 'Họp sản phẩm' })).toBe('hop-san-pham.md');
-  });
-});
-
-describe('sample ask service', () => {
-  const segments = async () => createSampleWorkspace(NOW).segments;
-
-  it('answers topical questions with cited claims', async () => {
-    const answer = await createSampleAskService(segments).ask(
-      'What decisions were made?',
-      'This meeting',
-    );
-    expect(answer).toMatchObject({
-      kind: 'evidence',
-      claims: [{ sourceSeconds: 154 }, { sourceSeconds: 318 }],
-    });
-  });
-
-  it('says when there is not enough evidence', async () => {
-    const answer = await createSampleAskService(segments).ask(
-      'Who won the match?',
-      'Entire workspace',
-    );
-    expect(answer.kind).toBe('uncertain');
   });
 });

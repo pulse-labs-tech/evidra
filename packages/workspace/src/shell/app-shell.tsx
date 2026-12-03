@@ -2,7 +2,7 @@
 // theme, notifications and "New meeting", status banners, the routed page,
 // the mobile tab bar, the toast and the dialog host.
 
-import { needsAttention, modKey } from '@evidra/core';
+import { modKey } from '@evidra/core';
 import {
   Avatar,
   Button,
@@ -20,6 +20,7 @@ import { useLayoutEffect, useState } from 'react';
 import { CaptureClock } from '../capture/capture-clock';
 import { useCaptureStatus } from '../capture/capture-context';
 import { queries } from '../data/queries';
+import { useNotifications } from '../dialogs/notifications';
 import { useServices } from '../services';
 import { DialogHost } from './dialog-host';
 import { useTheme } from './theme';
@@ -46,6 +47,9 @@ const NAV: NavItem[] = [
 const NAV_ACTIVE =
   'data-[status=active]:bg-action-subtle data-[status=active]:text-action data-[status=active]:hover:bg-action-subtle data-[status=active]:hover:text-action';
 
+/** Pages that only simulate (nothing is connected behind them): demo only. */
+const SIMULATED: ReadonlySet<NavItem['to']> = new Set(['/automations', '/integrations']);
+
 const MOBILE_NAV: NavItem[] = [
   ...NAV.slice(0, 3),
   { to: '/settings', label: 'Settings', icon: 'settings' },
@@ -54,15 +58,17 @@ const MOBILE_NAV: NavItem[] = [
 export function AppShell() {
   const services = useServices();
   const { data: profile } = useSuspenseQuery(queries.profile(services));
-  const { data: actionItems } = useSuspenseQuery(queries.actionItems(services));
-  const { data: automation } = useSuspenseQuery(queries.automation(services));
+  const notifications = useNotifications();
+  // with real data, automations and integrations are not connected yet: not in the nav
+  const nav = services.platform.demo ? NAV : NAV.filter((n) => !SIMULATED.has(n.to));
   const { dark, setTheme } = useTheme();
   const { openDialog } = useUiActions();
   const capture = useCaptureStatus();
   const online = useOnline();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [rail, setRail] = useState(false);
-  const [notificationsRead, setNotificationsRead] = useState(false);
+  // the notices already seen; a new one (a transcript just made) lights the bell again
+  const [seen, setSeen] = useState<readonly string[]>([]);
   useGlobalShortcuts();
 
   // the scheme class sits on <html> so portals (dialogs, listboxes) inherit it
@@ -71,9 +77,7 @@ export function AppShell() {
     document.documentElement.classList.toggle('scheme-light', !dark);
   }, [dark]);
 
-  // transcript ready · open action items · failed Jira sync
-  const notificationCount =
-    1 + (needsAttention(actionItems) > 0 ? 1 : 0) + (automation.jiraSync === 'failed' ? 1 : 0);
+  const unread = notifications.filter((n) => !seen.includes(n.text)).length;
   const isDetail = pathname.startsWith('/meetings/');
 
   return (
@@ -126,7 +130,7 @@ export function AppShell() {
           </div>
         )}
         <nav aria-label="Main navigation" className="flex flex-col gap-1 px-2">
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <Link
               key={n.to}
               to={n.to}
@@ -240,9 +244,9 @@ export function AppShell() {
           <div className="ml-auto flex shrink-0 items-center gap-1">
             <ThemeSwitch dark={dark} onDarkChange={(next) => setTheme(next ? 'dark' : 'light')} />
             <NotificationBell
-              count={notificationsRead ? 0 : notificationCount}
+              count={unread}
               onClick={() => {
-                setNotificationsRead(true);
+                setSeen(notifications.map((n) => n.text));
                 openDialog({ id: 'notifications' });
               }}
               className="hidden sm:inline-flex"

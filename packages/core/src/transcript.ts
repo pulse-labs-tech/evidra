@@ -32,26 +32,31 @@ export function transcriptSegments(meetingId: string, spans: TimedText[]): Segme
   return segments;
 }
 
-/** Tag of meetings recorded and transcribed on this device (not sample data). */
+/** Tags of meetings transcribed on this device, from a recording or an uploaded file. */
 export const RECORDED_TAG = 'Recorded';
-export const isRecordedMeeting = (meeting: Meeting) => meeting.tag === RECORDED_TAG;
+export const UPLOADED_TAG = 'Uploaded';
+/** Recorded or uploaded and transcribed on this device: real data, never the sample. */
+export const isOnDeviceMeeting = (meeting: Meeting) =>
+  meeting.tag === RECORDED_TAG || meeting.tag === UPLOADED_TAG;
 
-/** A meeting recorded and transcribed on this device. */
+/** A meeting transcribed on this device; its id is also its recording's id. */
 export function recordedMeeting({
   id,
   title,
   startedAt,
   audioSeconds,
+  source = 'recording',
 }: {
   id: string;
   title: string;
   startedAt: Date;
   audioSeconds: number;
+  source?: 'recording' | 'upload';
 }): Meeting {
   return {
     id,
     title: title.trim() || 'Untitled meeting',
-    tag: RECORDED_TAG,
+    tag: source === 'upload' ? UPLOADED_TAG : RECORDED_TAG,
     startedAt: startedAt.toISOString(),
     durationMinutes: Math.max(1, Math.round(audioSeconds / 60)),
     participants: [],

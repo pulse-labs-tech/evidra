@@ -1,7 +1,7 @@
 // Capture screens: the live recording and post-meeting processing. Both read
 // the shared capture actor; with no active session they point back home.
 
-import { formatTime, type Segment } from '@evidra/core';
+import { formatTime } from '@evidra/core';
 import {
   Badge,
   Button,
@@ -18,22 +18,20 @@ import { useEffect, useRef } from 'react';
 import { CaptureClock, useReadElapsed } from '../capture/capture-clock';
 import {
   CaptureContext,
+  DRAFT_NOTES,
   useCaptureError,
   useCaptureProgress,
   useCaptureResult,
   useCaptureSend,
   useCaptureStatus,
 } from '../capture/capture-context';
-import type { CaptureRecorder } from '../capture/capture-machine';
+import type { CaptureMethod, CaptureRecorder } from '../capture/capture-machine';
 import { queries, useSaveNotes } from '../data/queries';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { PageTitle } from '../shell/page-title';
 import { useUiActions } from '../shell/ui-state';
 import { useOnline } from '../shell/use-online';
-
-// notes taken while recording, before the meeting exists
-const DRAFT_NOTES = 'capture-draft';
 
 export const liveRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -66,7 +64,6 @@ function LiveScreen() {
   const online = useOnline();
   const { openDialog, notify } = useUiActions();
   const { data: notes = '' } = useQuery(queries.notes(services, DRAFT_NOTES));
-  const { data: segments } = useSuspenseQuery(queries.segments(services, 'product'));
   const saveNotes = useSaveNotes(DRAFT_NOTES);
   const method = CaptureContext.useSelector((s) => s.context.method);
   const recorder = services.platform.recorder;
@@ -100,8 +97,9 @@ function LiveScreen() {
           </span>
           <CaptureClock className="font-mono text-sm tabular-nums" />
           {real && recorder?.level && <InputLevel recorder={recorder} />}
-          <Badge icon="shield" tone={online ? 'neutral' : 'warning'}>
-            {online ? 'On this device' : 'Offline · Will sync'}
+          {/* a real recording never leaves the device, online or not */}
+          <Badge icon="shield" tone={online || real ? 'neutral' : 'warning'}>
+            {online || real ? 'On this device' : 'Offline · Will sync'}
           </Badge>
         </div>
         <Button
@@ -126,7 +124,7 @@ function LiveScreen() {
           <Panel className="p-6">
             <Heading>Live transcript</Heading>
             <p className="mt-2 text-sm text-secondary">Updated in calm, readable chunks</p>
-            <LiveTranscript segments={segments} />
+            <LiveTranscript />
           </Panel>
         )}
         <Panel className="p-5">
@@ -208,8 +206,11 @@ function InputLevel({ recorder }: { recorder: CaptureRecorder }) {
   );
 }
 
-// A new chunk every 8 recorded seconds; re-renders only when one arrives.
-function LiveTranscript({ segments }: { segments: Segment[] }) {
+// The simulated session's sample transcript: a new chunk every 8 recorded
+// seconds; re-renders only when one arrives.
+function LiveTranscript() {
+  const services = useServices();
+  const { data: segments } = useSuspenseQuery(queries.segments(services, 'product'));
   const chunks = CaptureContext.useSelector((s) => 1 + Math.floor(s.context.elapsed / 8));
   return (
     <div aria-live="polite">
@@ -236,8 +237,14 @@ const SAMPLE_STAGES = [
 ];
 
 /** On-device stages, each complete once progress passes `at`. */
-const DEVICE_STAGES = [
-  { label: 'Recording saved on this device', at: 2 },
+const deviceStages = (method: CaptureMethod) => [
+  {
+    label:
+      method === 'upload'
+        ? 'Audio read from the file on this device'
+        : 'Recording saved on this device',
+    at: 2,
+  },
   { label: 'Speech model loaded', at: 5 },
   { label: 'Transcribing in Vietnamese (PhoWhisper)', at: 100 },
 ];
@@ -262,6 +269,7 @@ function ProcessingFailed({ title, canRetry }: { title: string; canRetry: boolea
   const error = useCaptureError();
   const send = useCaptureSend();
   const navigate = useNavigate();
+  const upload = CaptureContext.useSelector((s) => s.context.method === 'upload');
   return (
     <div className="mx-auto max-w-2xl">
       <PageTitle
@@ -275,7 +283,9 @@ function ProcessingFailed({ title, canRetry }: { title: string; canRetry: boolea
         </p>
         {canRetry && (
           <p className="mt-2 text-sm leading-6 text-secondary">
-            The recording is kept on this device until you try again or discard it.
+            {upload
+              ? 'Try again once the problem is fixed, or discard this upload.'
+              : 'The recording is kept on this device until you try again or discard it.'}
           </p>
         )}
         <div className="mt-5 flex flex-wrap gap-3">
@@ -291,7 +301,7 @@ function ProcessingFailed({ title, canRetry }: { title: string; canRetry: boolea
               void navigate({ to: '/' });
             }}
           >
-            {canRetry ? 'Discard recording' : 'Back to Home'}
+            {!canRetry ? 'Back to Home' : upload ? 'Discard upload' : 'Discard recording'}
           </Button>
         </div>
       </Panel>
@@ -331,8 +341,8 @@ function ProcessingScreen() {
         <ol>
           {real ? (
             <>
-              {DEVICE_STAGES.map(({ label, at }, i) => {
-                const before = DEVICE_STAGES[i - 1]?.at ?? 0;
+              {deviceStages(method).map(({ label, at }, i, stages) => {
+                const before = stages[i - 1]?.at ?? 0;
                 const state =
                   progress >= at ? 'Complete' : progress >= before ? 'Active' : 'Queued';
                 return <Stage key={label} label={label} state={state} />;

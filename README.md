@@ -44,16 +44,21 @@ packages/
 ## Architecture
 
 - **Data** goes through `WorkspaceRepository` (`packages/core`). Today it is
-  `createLocalRepository` (local storage, Zod-validated, falls back to the sample workspace);
-  the API client will implement the same interface. Screens read it through TanStack Query
+  `createLocalRepository` (local storage, Zod-validated). The web demo seeds the sample workspace
+  (`seed: 'sample'`); desktop starts empty (`seed: 'empty'`) and strips sample data an older
+  version stored. The API client will implement the same interface. Screens read it through TanStack Query
   (`packages/workspace/src/data/queries.ts`); route loaders prefetch with the same options.
 - **Navigation state lives in the URL**: `/meetings/:id?tab=transcript&t=154&from=overview`
   reopens the exact cited moment. Search params are validated with Zod.
 - **Capture** is an XState machine (`idle → recording ⇄ paused → processing → ready | failed`).
   Hosts plug in a recorder and the processor: the web app simulates both and ends on the sample
-  meeting; desktop records audio and transcribes it on device.
-- **Platform seam**: `WorkspacePlatform` (save file, speech model, recorder, processor). Web downloads a
-  blob; desktop opens a native save dialog over IPC.
+  meeting; desktop records audio (or reads an uploaded file) and transcribes it on device.
+- **Platform seam**: `WorkspacePlatform` (save file, speech model, recorder, processor,
+  recordings, `demo`). Web downloads a blob; desktop opens a native save dialog over IPC. With
+  `demo: false` (desktop) the screens show only real data: simulated pages (Integrations,
+  Automations) and sample-only controls are hidden or say they are not connected.
+- **Ask** (`packages/core/src/ask.ts`): desktop searches the transcripts of real meetings and
+  cites each matching passage (no model yet); the web demo answers from the sample transcript.
 - **Desktop security**: `sandbox`, `contextIsolation`, no Node in the renderer, a typed
   `window.evidra` bridge, IPC sender checks + Zod payload validation, renderer served from
   `app://evidra` with a strict CSP.
@@ -64,9 +69,12 @@ packages/
 Read `.claude/skills/desktop-stt-phowhisper/SKILL.md` before touching transcription. On desktop,
 Record now and Join meeting capture the microphone (plus system audio through loopback on
 Windows) as 16 kHz mono float32 in an AudioWorklet and stream it to main
-(`<userData>/recordings/<id>.f32`). On End, a utility process runs PhoWhisper medium with Silero
-VAD through the addon; segments keep their VAD timestamps. Upload and meeting links stay
-simulated.
+(`<userData>/recordings/<id>.f32`). Upload file decodes any audio or video Chromium can play
+(MP3, M4A, WAV, MP4, WebM; up to 1 GB and 4 hours) to the same 16 kHz mono file. On End or
+upload, a utility process runs PhoWhisper medium with Silero VAD through the addon; segments keep
+their VAD timestamps. The meeting id is the recording id. Playback streams the file as WAV through
+the `evidra-media://` scheme (byte ranges, so seeking works) and the waveform is computed from
+it. Meeting links are not captured: Join opens the link and records this computer.
 
 ```sh
 pnpm --filter @evidra/stt build:native   # once: clones whisper.cpp v1.9.1, builds the addon
@@ -75,8 +83,8 @@ pnpm dev:desktop                         # Settings → Speech recognition → D
 
 Windows needs Visual Studio 2019 or 2022 Build Tools with the C++ workload; CMake comes from PATH
 or the copy Visual Studio bundles. `native/smoke.mjs` (in `packages/stt`) checks a build outside
-Electron. Not done yet: speaker identification, recording playback, uploads, and a tested macOS
-build (`build:native` is set up for it).
+Electron. Not done yet: speaker identification, summaries and action items (they need an AI
+model), and a tested macOS build (`build:native` is set up for it).
 
 ## Deploy (web)
 
@@ -89,9 +97,10 @@ preview.
 
 ## Status
 
-The workspace runs on a sample workspace. The desktop app records and transcribes meetings on
-device; on the web, capture stays simulated. The AI model, OAuth integrations and email delivery
-are not connected yet, and the UI says so where it matters. The mobile app
+The web app is a demo on a sample workspace with simulated capture. The desktop app has no sample
+data: it records, uploads, transcribes, plays back and searches real meetings on device. The AI
+model (summaries, action items, answers), OAuth integrations and email delivery are not connected
+yet, and the UI says so where it matters. The mobile app
 (Expo) is not started.
 
 ## Attribution

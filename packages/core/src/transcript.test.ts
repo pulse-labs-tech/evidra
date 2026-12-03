@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { recordedMeeting, transcriptSegments, UNIDENTIFIED_SPEAKER } from './transcript';
+import {
+  isOnDeviceMeeting,
+  recordedMeeting,
+  transcriptSegments,
+  UNIDENTIFIED_SPEAKER,
+} from './transcript';
 
 describe('transcriptSegments', () => {
   it('keeps VAD times, floors the citation second, drops empty text', () => {
@@ -54,5 +59,14 @@ describe('recordedMeeting', () => {
       startedAt: '2026-12-03T02:00:00.000Z',
       participants: [],
     });
+  });
+
+  it('tags uploads apart from recordings; both are on-device meetings', () => {
+    const base = { id: 'm2', title: 'Họp', startedAt: new Date(), audioSeconds: 90 };
+    const upload = recordedMeeting({ ...base, source: 'upload' });
+    expect(upload.tag).toBe('Uploaded');
+    expect(isOnDeviceMeeting(upload)).toBe(true);
+    expect(isOnDeviceMeeting(recordedMeeting(base))).toBe(true);
+    expect(isOnDeviceMeeting({ ...upload, tag: 'Product' })).toBe(false);
   });
 });

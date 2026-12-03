@@ -6,7 +6,9 @@ import {
   formatMeetingDate,
   greeting,
   needsAttention,
+  RECORDED_TAG,
   todayLabel,
+  UPLOADED_TAG,
   weeklyActivity,
   weekToDate,
 } from '@evidra/core';
@@ -30,6 +32,7 @@ import { createRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { CaptureClock, CaptureProgressValue } from '../capture/capture-clock';
 import { useCaptureResult, useCaptureStatus } from '../capture/capture-context';
+import { StartMeeting } from '../components/start-meeting';
 import { UpcomingMeeting } from '../components/upcoming-meeting';
 import { queries } from '../data/queries';
 import { rootRoute } from '../routes/root';
@@ -46,6 +49,9 @@ export const homeRoute = createRoute({
     ]),
   component: HomeScreen,
 });
+
+/** meetings listed under "Recent meetings" */
+const RECENT = 6;
 
 const shortDate = (isoDate: string) =>
   new Date(`${isoDate}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -78,7 +84,12 @@ function HomeScreen() {
   }));
   const [dismissed, setDismissed] = useState(false);
   const open = needsAttention(actionItems);
+  // the meeting the first item needing an owner or a date belongs to
+  const firstOpen = actionItems.find((a) => !a.done && (!a.owner || !a.due));
+  const openMeeting = meetings.find((m) => m.id === firstOpen?.meetingId);
   const jiraFailed = automation.jiraSync === 'failed';
+  const { demo } = services.platform;
+  const search = services.ask.mode === 'search';
 
   return (
     <>
@@ -94,8 +105,8 @@ function HomeScreen() {
           {/* the actions arrive just after the headline locks (~850ms) */}
           <div className="mt-7 flex flex-wrap gap-3 motion-safe:animate-hero-rise motion-safe:[animation-delay:700ms]">
             <Link to="/ask" className={buttonClass('primary')}>
-              <Icon name="spark" />
-              Ask Evidra
+              <Icon name={search ? 'search' : 'spark'} />
+              {search ? 'Search meetings' : 'Ask Evidra'}
             </Link>
             <Link to="/meetings" className={buttonClass('secondary')}>
               View meetings
@@ -129,6 +140,9 @@ function HomeScreen() {
             Return to recording
           </Link>
         </Panel>
+      ) : !demo ? (
+        // no calendar is connected: nothing is "up next"
+        <StartMeeting />
       ) : !dismissed ? (
         <UpcomingMeeting onDismiss={() => setDismissed(true)} />
       ) : (
@@ -177,17 +191,17 @@ function HomeScreen() {
         <Badge>{open + (jiraFailed ? 1 : 0)}</Badge>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        {open > 0 && (
+        {open > 0 && openMeeting && (
           <Link
             to="/meetings/$meetingId"
-            params={{ meetingId: 'product' }}
+            params={{ meetingId: openMeeting.id }}
             search={{ tab: 'actions' }}
             className={cn(cardLink, 'group')}
           >
             <AttentionCard
               icon="users"
               title={`${open} action ${open === 1 ? 'item needs' : 'items need'} an owner or due date`}
-              detail="Product strategy & roadmap"
+              detail={openMeeting.title}
             />
           </Link>
         )}
@@ -215,65 +229,93 @@ function HomeScreen() {
           <Icon name="arrow" className={chevronNudge} />
         </Link>
       </div>
-      <Panel className="overflow-hidden">
-        <div className="hidden grid-cols-[1fr_112px_136px_64px] gap-4 border-b border-line bg-canvas px-5 py-3 text-xs font-medium text-secondary lg:grid">
-          <span>MEETING</span>
-          <span>PARTICIPANTS</span>
-          <span>WHEN</span>
-          <span>DURATION</span>
-        </div>
-        {meetings.map((m, i) => (
-          <Link
-            key={m.id}
-            to="/meetings/$meetingId"
-            params={{ meetingId: m.id }}
-            className={cn(
-              listRow,
-              'group grid min-h-24 grid-cols-[1fr_auto] items-center gap-4 border-b border-line px-5 py-4 text-sm last:border-0 lg:grid-cols-[1fr_112px_136px_64px]',
-            )}
-          >
-            <span className="flex min-w-0 items-center gap-4">
-              <span className="hidden rounded-lg border border-line p-2.5 text-secondary sm:block">
-                <Icon name={i === 3 ? 'users' : 'file'} />
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate font-semibold text-ink decoration-line-strong underline-offset-4 group-hover:underline">
-                  {m.title}
+      {!meetings.length ? (
+        <Panel className="p-10 text-center">
+          <Icon name="file" className="mx-auto mb-4 text-secondary" />
+          <Heading>No meetings yet</Heading>
+          <p className="mt-2 text-sm text-secondary">
+            Record or upload your first meeting; its transcript appears here.
+          </p>
+        </Panel>
+      ) : (
+        <Panel className="overflow-hidden">
+          <div className="hidden grid-cols-[1fr_112px_136px_64px] gap-4 border-b border-line bg-canvas px-5 py-3 text-xs font-medium text-secondary lg:grid">
+            <span>MEETING</span>
+            <span>PARTICIPANTS</span>
+            <span>WHEN</span>
+            <span>DURATION</span>
+          </div>
+          {meetings.slice(0, RECENT).map((m, i) => (
+            <Link
+              key={m.id}
+              to="/meetings/$meetingId"
+              params={{ meetingId: m.id }}
+              className={cn(
+                listRow,
+                'group grid min-h-24 grid-cols-[1fr_auto] items-center gap-4 border-b border-line px-5 py-4 text-sm last:border-0 lg:grid-cols-[1fr_112px_136px_64px]',
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-4">
+                <span className="hidden rounded-lg border border-line p-2.5 text-secondary sm:block">
+                  <Icon
+                    name={
+                      m.tag === UPLOADED_TAG
+                        ? 'upload'
+                        : m.tag === RECORDED_TAG
+                          ? 'mic'
+                          : i === 3
+                            ? 'users'
+                            : 'file'
+                    }
+                  />
                 </span>
-                <span className="mt-1.5 flex items-center gap-2 whitespace-nowrap text-xs text-secondary">
-                  <Icon name="check" className="h-3.5 w-3.5 text-success" />
-                  Transcript ready<span className="text-line-strong">·</span>
-                  {m.tag}
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold text-ink decoration-line-strong underline-offset-4 group-hover:underline">
+                    {m.title}
+                  </span>
+                  <span className="mt-1.5 flex items-center gap-2 whitespace-nowrap text-xs text-secondary">
+                    <Icon name="check" className="h-3.5 w-3.5 text-success" />
+                    Transcript ready<span className="text-line-strong">·</span>
+                    {m.tag}
+                  </span>
                 </span>
               </span>
-            </span>
-            <span className="hidden -space-x-2 lg:flex">
-              {m.participants.map((n, j) => (
-                <Avatar key={n} name={n} index={j} />
-              ))}
-            </span>
-            <span className="hidden text-sm font-normal text-secondary lg:block">
-              {formatMeetingDate(m.startedAt)}
-            </span>
-            <span className="font-mono text-xs font-normal text-secondary">
-              {m.durationMinutes} min
-            </span>
-          </Link>
-        ))}
-      </Panel>
+              <span className="hidden -space-x-2 lg:flex">
+                {m.participants.map((n, j) => (
+                  <Avatar key={n} name={n} index={j} />
+                ))}
+                {!m.participants.length && (
+                  <span className="text-sm text-secondary" title="Speakers are not identified yet">
+                    —
+                  </span>
+                )}
+              </span>
+              <span className="hidden text-sm font-normal text-secondary lg:block">
+                {formatMeetingDate(m.startedAt)}
+              </span>
+              <span className="font-mono text-xs font-normal text-secondary">
+                {m.durationMinutes} min
+              </span>
+            </Link>
+          ))}
+        </Panel>
+      )}
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-line-strong px-5 py-3">
-        <span className="flex items-center gap-2 text-sm text-secondary">
-          <Icon name="upload" className="h-4 w-4" />
-          Have a recording already? Bring the conversation here.
-        </span>
-        <Button
-          className="group"
-          onClick={() => openDialog({ id: 'new-meeting', method: 'upload' })}
-        >
-          Upload a file <Icon name="arrow" className={cn('h-4 w-4', chevronNudge)} />
-        </Button>
-      </div>
+      {/* with real data the start panel above offers the upload */}
+      {demo && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-line-strong px-5 py-3">
+          <span className="flex items-center gap-2 text-sm text-secondary">
+            <Icon name="upload" className="h-4 w-4" />
+            Have a recording already? Bring the conversation here.
+          </span>
+          <Button
+            className="group"
+            onClick={() => openDialog({ id: 'new-meeting', method: 'upload' })}
+          >
+            Upload a file <Icon name="arrow" className={cn('h-4 w-4', chevronNudge)} />
+          </Button>
+        </div>
+      )}
     </>
   );
 }

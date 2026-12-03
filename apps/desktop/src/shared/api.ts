@@ -14,7 +14,19 @@ export const IPC = {
   transcribe: 'stt:transcribe',
   transcribeProgress: 'stt:transcribe-progress',
   transcribeCancel: 'stt:transcribe-cancel',
+  recordingPeaks: 'recordings:peaks',
+  recordingDelete: 'recordings:delete',
+  recordingsClear: 'recordings:clear',
 } as const;
+
+/** Recordings play from this scheme: `evidra-media://recordings/<id>.wav` (16-bit PCM). */
+export const MEDIA_SCHEME = 'evidra-media';
+export const recordingUrl = (recordingId: string) =>
+  `${MEDIA_SCHEME}://recordings/${recordingId}.wav`;
+/** Most waveform bars main computes in one request. */
+export const MAX_PEAK_BARS = 512;
+/** The renderer learns the OS account name from this argument (sandboxed preloads have argv). */
+export const USER_ARG = '--evidra-user=';
 
 /** Capture format: 16 kHz mono float32 in [-1, 1] (what whisper.cpp expects). */
 export const CAPTURE_SAMPLE_RATE = 16_000;
@@ -51,6 +63,8 @@ export type TranscriptResult = { spans: TranscriptSpan[]; timing: TranscriptTimi
 
 export type DesktopApi = {
   platform: NodeJS.Platform;
+  /** the OS account name, the profile's starting name */
+  userName: string;
   saveFile(name: string, content: string): Promise<'saved' | 'cancelled'>;
   speechModel: {
     name: string;
@@ -75,5 +89,13 @@ export type DesktopApi = {
       onProgress: (progress: TranscribeProgress) => void,
     ): Promise<TranscriptResult>;
     cancel(recordingId: string): Promise<void>;
+  };
+  /** Finished recordings on disk (a meeting's id is its recording's id). */
+  recordings: {
+    url(recordingId: string): string;
+    /** RMS loudness per bar, 0–1; null when the file is gone */
+    peaks(recordingId: string, bars: number): Promise<number[] | null>;
+    delete(recordingId: string): Promise<void>;
+    clear(): Promise<void>;
   };
 };

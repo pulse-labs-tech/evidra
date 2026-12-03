@@ -1,7 +1,13 @@
 // AI summary (editable, versioned), decisions, next steps and open questions —
 // every claim with its transcript citation.
 
-import type { Segment } from '@evidra/core';
+import {
+  formatTime,
+  isOnDeviceMeeting,
+  type Meeting,
+  type Segment,
+  UPLOADED_TAG,
+} from '@evidra/core';
 import { Badge, Button, field, Heading, Icon } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -10,14 +16,15 @@ import { useServices } from '../services';
 import { Citation } from './citation';
 
 export function OverviewTab({
-  meetingId,
+  meeting,
   segments,
   onCite,
 }: {
-  meetingId: string;
+  meeting: Meeting;
   segments: Segment[];
   onCite: (seconds: number) => void;
 }) {
+  const meetingId = meeting.id;
   const services = useServices();
   const { data: summary } = useSuspenseQuery(queries.summary(services, meetingId));
   const save = useSaveSummary(meetingId);
@@ -27,7 +34,9 @@ export function OverviewTab({
   );
 
   if (!summary) {
-    return (
+    return isOnDeviceMeeting(meeting) ? (
+      <TranscriptFacts meeting={meeting} segments={segments} onCite={onCite} />
+    ) : (
       <p className="py-8 text-center text-sm text-secondary">
         The summary appears here once the transcript is processed.
       </p>
@@ -99,6 +108,66 @@ export function OverviewTab({
       <p className="mt-6 border-t border-line pt-4 text-xs text-secondary">
         Version {summary.version} ·{' '}
         {summary.editedByUser ? 'Edited by you' : 'AI summary · Verify claims against sources'}
+      </p>
+    </>
+  );
+}
+
+const wordCount = (text: string) => text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
+
+/** What is known for certain about an on-device transcript, until AI summaries exist. */
+function TranscriptFacts({
+  meeting,
+  segments,
+  onCite,
+}: {
+  meeting: Meeting;
+  segments: Segment[];
+  onCite: (seconds: number) => void;
+}) {
+  // VAD marks where speech starts and ends: their sum is the time someone spoke
+  const speech = segments.reduce(
+    (total, s) => total + Math.max(0, (s.endSeconds ?? s.startSeconds) - s.startSeconds),
+    0,
+  );
+  const words = segments.reduce((total, s) => total + wordCount(s.text), 0);
+  const first = segments[0];
+  const facts = [
+    ['Speech', formatTime(speech)],
+    ['Passages', String(segments.length)],
+    ['Words', words.toLocaleString('en-US')],
+    ['Language', 'Vietnamese'],
+  ];
+  return (
+    <>
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <Heading className="flex-1">Overview</Heading>
+        <Badge icon={meeting.tag === UPLOADED_TAG ? 'upload' : 'mic'}>
+          {meeting.tag === UPLOADED_TAG ? 'Uploaded file' : 'Recorded on this device'}
+        </Badge>
+      </div>
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {facts.map(([label, value]) => (
+          <div key={label} className="rounded-lg border border-line p-4">
+            <dt className="text-xs text-secondary">{label}</dt>
+            <dd className="mt-1 font-mono text-lg tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {first && (
+        <>
+          <Heading level={3} className="mt-7">
+            How it starts
+          </Heading>
+          <p className="mt-3 max-w-prose text-base leading-7">
+            “{first.text}”{' '}
+            <Citation seconds={first.startSeconds} segments={segments} onOpen={onCite} />
+          </p>
+        </>
+      )}
+      <p className="mt-6 border-t border-line pt-4 text-xs leading-5 text-secondary">
+        Transcribed on this device by PhoWhisper. An AI summary with decisions and next steps is not
+        connected yet; every passage in the transcript keeps its time, so it can be cited.
       </p>
     </>
   );

@@ -12,6 +12,9 @@ import { createCaptureMachine } from './capture-machine';
 
 export const CaptureContext = createActorContext(createCaptureMachine());
 
+/** Notes taken while recording, before the meeting exists; a real meeting takes them over. */
+export const DRAFT_NOTES = 'capture-draft';
+
 type Status = {
   recording: boolean;
   paused: boolean;

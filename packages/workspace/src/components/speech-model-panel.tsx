@@ -8,10 +8,16 @@ import type { SpeechModel } from '../platform';
 
 const mb = (bytes: number) => `${Math.round(bytes / 1_048_576)} MB`;
 
+/** Install state of the model (shared with Home's reminder). */
+export const speechModelQuery = (model: SpeechModel) => ({
+  queryKey: ['speech-model', model.name],
+  queryFn: () => model.status(),
+});
+
 export function SpeechModelPanel({ model }: { model: SpeechModel }) {
   const client = useQueryClient();
-  const key = ['speech-model', model.name];
-  const { data: status } = useQuery({ queryKey: key, queryFn: () => model.status() });
+  const key = speechModelQuery(model).queryKey;
+  const { data: status } = useQuery(speechModelQuery(model));
   const [progress, setProgress] = useState<{ received: number; total: number } | null>(null);
   const download = useMutation({
     mutationFn: () => model.download((received, total) => setProgress({ received, total })),

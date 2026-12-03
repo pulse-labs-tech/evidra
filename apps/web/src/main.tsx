@@ -4,12 +4,13 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 
-const repository = createLocalRepository({ storage: localStorage });
+// The web app is the demo: the sample workspace, with capture and AI simulated.
+const repository = createLocalRepository({ storage: localStorage, seed: 'sample' });
 const router = createWorkspaceRouter({
   services: {
     repository,
-    ask: createSampleAskService(() => repository.listSegments('product')),
-    platform: { kind: 'web', saveFile: downloadFile },
+    ask: createSampleAskService(repository),
+    platform: { kind: 'web', demo: true, saveFile: downloadFile },
   },
 });
 

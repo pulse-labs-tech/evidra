@@ -101,16 +101,19 @@ export function TranscriptTab({
           onChange={(e) => setQuery(e.target.value)}
           className="w-full flex-1"
         />
-        <Select
-          aria-label="Filter speaker"
-          className={field}
-          value={speaker}
-          onChange={(e) => setSpeaker(e.target.value)}
-        >
-          {speakers.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </Select>
+        {/* speakers are not identified on device yet: one "Speaker", nothing to filter */}
+        {speakers.length > 2 && (
+          <Select
+            aria-label="Filter speaker"
+            className={field}
+            value={speaker}
+            onChange={(e) => setSpeaker(e.target.value)}
+          >
+            {speakers.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </Select>
+        )}
         {hasTopics && (
           <Select
             aria-label="Filter topic"
@@ -130,7 +133,7 @@ export function TranscriptTab({
           <Button onClick={onReturn}>← Back to {DETAIL_TABS[returnTo]}</Button>
         </div>
       )}
-      {visible.map((s, i) => {
+      {visible.map((s) => {
         const active = s.startSeconds === activeStart;
         return (
           <article
@@ -142,14 +145,15 @@ export function TranscriptTab({
             className={`mb-3 rounded-lg border p-4 outline-none transition-[background-color,border-color,box-shadow] duration-300 focus:ring-2 focus:ring-focus/50 motion-reduce:transition-none ${active ? 'border-action/30 bg-action-subtle' : 'border-transparent'}`}
           >
             <div className="mb-3 flex items-center gap-2.5">
-              <Avatar name={s.speaker} index={i} />
+              {/* one colour per speaker, not per passage */}
+              <Avatar name={s.speaker} index={speakers.indexOf(s.speaker) - 1} />
               <span className="text-sm font-semibold">{s.speaker}</span>
               <Button
                 aria-label={`Play from ${formatTime(s.startSeconds)}`}
                 className="ml-auto font-mono text-xs text-action"
                 onClick={() => {
                   playback.seek(s.startSeconds);
-                  playback.setPlaying(true);
+                  playback.play();
                 }}
               >
                 {formatTime(s.startSeconds)} <Icon name="play" className="h-3.5 w-3.5" />

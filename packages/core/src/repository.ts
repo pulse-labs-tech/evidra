@@ -3,7 +3,7 @@
 // API client with the same interface.
 
 import { type DayActivity, dailyActivity, sampleHistory } from './activity';
-import { createSampleWorkspace } from './sample';
+import { createSampleWorkspace, withoutSampleData } from './sample';
 import {
   type ActionItem,
   type ActionItemPatch,
@@ -24,6 +24,9 @@ export interface WorkspaceRepository {
   listSegments(meetingId: string): Promise<Segment[]>;
   /** Stores a captured meeting and its transcript (replaces one with the same id). */
   addMeeting(meeting: Meeting, segments: Segment[]): Promise<Meeting>;
+  renameMeeting(id: string, title: string): Promise<Meeting>;
+  /** Removes a meeting with its transcript, summary, action items, notes and activity. */
+  deleteMeeting(id: string): Promise<void>;
   /** meetings per day, whole weeks ending with the current one */
   dailyActivity(weeks: number): Promise<DayActivity[]>;
 
@@ -48,7 +51,7 @@ export interface WorkspaceRepository {
   getAutomation(): Promise<Automation>;
   updateAutomation(patch: Partial<Automation>): Promise<Automation>;
 
-  /** Restores the sample workspace, keeping the profile and connections. */
+  /** Back to the starting workspace (sample or empty), keeping the profile and connections. */
   resetLocalData(): Promise<void>;
 }
 
@@ -72,25 +75,52 @@ export class NotFoundError extends Error {
 
 const STORAGE_KEY = 'evidra.workspace.v1';
 
+/** A workspace with nothing in it yet: no meetings, connections or workflow. */
+export const createEmptyWorkspace = (profile: Profile): WorkspaceDocument => ({
+  version: 1,
+  meetings: [],
+  segments: [],
+  actionItems: [],
+  summaries: [],
+  notes: {},
+  activity: [],
+  profile,
+  connections: [],
+  automation: { enabled: false, jiraSync: 'ok' },
+});
+
 export function createLocalRepository({
   storage,
   now = () => new Date(),
   id = () => crypto.randomUUID(),
+  seed = 'sample',
+  profile = { name: 'You', workspace: 'My workspace', language: 'auto' },
 }: {
   storage: KeyValueStorage;
   now?: () => Date;
   id?: () => string;
+  /**
+   * 'sample': start from (and reset to) the sample workspace — the web demo.
+   * 'empty': real data only; sample data stored by an earlier version is removed.
+   */
+  seed?: 'sample' | 'empty';
+  /** the profile an empty workspace starts with */
+  profile?: Profile;
 }): WorkspaceRepository {
-  // Invalid or missing data falls back to the sample, never to a crash.
+  const fresh = () =>
+    seed === 'sample' ? createSampleWorkspace(now()) : createEmptyWorkspace(profile);
+  // Invalid or missing data falls back to a fresh workspace, never to a crash.
   const read = (): WorkspaceDocument => {
     try {
       const raw = storage.getItem(STORAGE_KEY);
       const parsed = raw ? WorkspaceDocumentSchema.safeParse(JSON.parse(raw)) : null;
-      if (parsed?.success) return parsed.data;
+      if (parsed?.success) {
+        return seed === 'sample' ? parsed.data : withoutSampleData(parsed.data, profile);
+      }
     } catch {
       // unreadable JSON: same as missing
     }
-    return createSampleWorkspace(now());
+    return fresh();
   };
   const write = (doc: WorkspaceDocument) => {
     try {
@@ -127,9 +157,30 @@ export function createLocalRepository({
         ];
         return clone(meeting);
       }),
+    renameMeeting: async (meetingId, title) =>
+      update((d) => {
+        const meeting = d.meetings.find((m) => m.id === meetingId);
+        if (!meeting) throw new NotFoundError('Meeting', meetingId);
+        meeting.title = title.trim() || meeting.title;
+        return clone(meeting);
+      }),
+    deleteMeeting: async (meetingId) =>
+      update((d) => {
+        d.meetings = d.meetings.filter((m) => m.id !== meetingId);
+        d.segments = d.segments.filter((s) => s.meetingId !== meetingId);
+        d.actionItems = d.actionItems.filter((a) => a.meetingId !== meetingId);
+        d.summaries = d.summaries.filter((s) => s.meetingId !== meetingId);
+        d.activity = d.activity.filter((a) => a.meetingId !== meetingId);
+        delete d.notes[meetingId];
+      }),
 
+    // the sample's made-up history fills the demo's chart; real data has none
     dailyActivity: async (weeks) =>
-      dailyActivity(doc.meetings, { weeks, now: now(), history: sampleHistory }),
+      dailyActivity(doc.meetings, {
+        weeks,
+        now: now(),
+        history: seed === 'sample' ? sampleHistory : undefined,
+      }),
 
     listActionItems: async (meetingId) =>
       clone(meetingId ? doc.actionItems.filter((a) => a.meetingId === meetingId) : doc.actionItems),
@@ -198,7 +249,7 @@ export function createLocalRepository({
       }),
 
     resetLocalData: async () => {
-      doc = { ...createSampleWorkspace(now()), profile: doc.profile, connections: doc.connections };
+      doc = { ...fresh(), profile: doc.profile, connections: doc.connections };
       write(doc);
     },
   };
