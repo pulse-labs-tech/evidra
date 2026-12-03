@@ -2,7 +2,7 @@
 // never shows it: it starts empty and strips any sample data it finds.
 // Dates are relative to `now` so "Today" and "Yesterday" stay true.
 
-import type { Profile, WorkspaceDocument } from './schemas';
+import type { Profile, Segment, WorkspaceDocument } from './schemas';
 
 const at = (now: Date, daysAgo: number, hours: number, minutes: number) => {
   const d = new Date(now);
@@ -152,3 +152,93 @@ export function withoutSampleData(doc: WorkspaceDocument, profile: Profile): Wor
     automation: { enabled: false, jiraSync: 'ok' },
   };
 }
+
+/**
+ * The conversation the web demo's simulated live screen plays: the product
+ * meeting's turns plus four more. Never saved as a meeting.
+ */
+export const SAMPLE_CONVERSATION: Omit<Segment, 'meetingId'>[] = [
+  ...createSampleWorkspace()
+    .segments.filter((s) => s.meetingId === 'product')
+    .map(({ meetingId: _meetingId, ...turn }) => turn),
+  {
+    speaker: 'Jamie Lee',
+    startSeconds: 646,
+    text: 'I’ll validate the onboarding flow with new customers and share the findings before our next planning session. I’ll include unresolved questions so Product and Engineering can review the trade-offs together.',
+    topic: 'Actions',
+  },
+  {
+    speaker: 'Duong Nguyen',
+    startSeconds: 738,
+    text: 'Let’s keep the first release focused on the core mobile experience. Advanced customization can wait until we have reviewed usability feedback. We should document what is out of scope so everyone has the same expectations.',
+    topic: 'Priorities',
+  },
+  {
+    speaker: 'Minh Tran',
+    startSeconds: 845,
+    text: 'Can we hold a cross-functional review next Wednesday? We can walk through API dependencies, accessibility findings, and any remaining launch risks. Please bring the longer edge cases, not just the happy path.',
+    topic: 'Roadmap',
+  },
+  {
+    speaker: 'Alex Morgan',
+    startSeconds: 924,
+    text: 'That works. We still need to resolve the final mobile scope, but the priorities are clear. Let’s capture open questions in our notes and use the review to decide whether the December 10 target is still realistic.',
+    topic: 'Priorities',
+  },
+];
+
+/** A moment the (sample) assistant flags while the conversation plays. */
+export type LiveNote = {
+  id: string;
+  kind: 'Action item' | 'Decision' | 'Key date';
+  title: string;
+  detail: string;
+  sourceSeconds: number;
+};
+
+/** In the order they come up in the conversation. */
+export const SAMPLE_LIVE_NOTES: LiveNote[] = [
+  {
+    id: 'launch',
+    kind: 'Key date',
+    title: 'Target launch: December 10',
+    detail: 'Finalize the mobile scope this week.',
+    sourceSeconds: 154,
+  },
+  {
+    id: 'api',
+    kind: 'Action item',
+    title: 'Prepare the API contract',
+    detail: 'Minh Tran · Due Friday',
+    sourceSeconds: 318,
+  },
+  {
+    id: 'onboarding',
+    kind: 'Decision',
+    title: 'Prioritize onboarding',
+    detail: 'Move the advanced workflow builder to a later release.',
+    sourceSeconds: 522,
+  },
+  {
+    id: 'research',
+    kind: 'Action item',
+    title: 'Validate the onboarding flow with new customers',
+    detail:
+      'Jamie Lee · Share findings and unresolved questions with Product and Engineering before the next planning session.',
+    sourceSeconds: 646,
+  },
+  {
+    id: 'scope',
+    kind: 'Decision',
+    title: 'Keep the first release focused on the core mobile experience',
+    detail: 'Defer advanced customization until usability feedback has been reviewed.',
+    sourceSeconds: 738,
+  },
+  {
+    id: 'review',
+    kind: 'Key date',
+    title: 'Cross-functional review next Wednesday',
+    detail: 'Review API dependencies, accessibility findings, and remaining launch risks together.',
+    sourceSeconds: 845,
+  },
+];

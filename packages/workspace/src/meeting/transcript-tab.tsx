@@ -8,6 +8,7 @@ import { useLogActivity, useSaveNotes, queries } from '../data/queries';
 import { useQuery } from '@tanstack/react-query';
 import { useServices } from '../services';
 import { useUiActions } from '../shell/ui-state';
+import { transcriptText, useTranscriptSize } from '../shell/transcript-size';
 import { DETAIL_TABS, type DetailTab } from './tabs';
 import { type Playback, usePlaybackValue } from './use-playback';
 
@@ -35,6 +36,7 @@ export function TranscriptTab({
   citedAt,
   returnTo,
   onReturn,
+  showHeader = true,
 }: {
   meetingId: string;
   segments: Segment[];
@@ -42,6 +44,8 @@ export function TranscriptTab({
   citedAt: number | undefined;
   returnTo: DetailTab | undefined;
   onReturn: () => void;
+  /** false when the screen already titles the transcript (the review layout) */
+  showHeader?: boolean;
 }) {
   const services = useServices();
   const { notify } = useUiActions();
@@ -51,6 +55,7 @@ export function TranscriptTab({
   const { data: notes = '' } = useQuery(queries.notes(services, meetingId));
   const saveNotes = useSaveNotes(meetingId);
   const logActivity = useLogActivity();
+  const { size } = useTranscriptSize();
 
   // a citation lands here: clear filters that could hide it (during render),
   // then focus the cited segment once it is painted
@@ -89,17 +94,19 @@ export function TranscriptTab({
 
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Heading className="flex-1">Transcript</Heading>
-        <Badge icon="file">Original source</Badge>
-      </div>
+      {showHeader && (
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <Heading className="flex-1">Transcript</Heading>
+          <Badge icon="file">Original source</Badge>
+        </div>
+      )}
       <div className="mb-5 flex flex-wrap gap-2">
         <Input
           aria-label="Search transcript"
           placeholder="Search transcript"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="w-full flex-1"
+          className="min-w-full flex-1 sm:min-w-48"
         />
         {/* speakers are not identified on device yet: one "Speaker", nothing to filter */}
         {speakers.length > 2 && (
@@ -159,7 +166,7 @@ export function TranscriptTab({
                 {formatTime(s.startSeconds)} <Icon name="play" className="h-3.5 w-3.5" />
               </Button>
             </div>
-            <p className="max-w-prose text-base leading-7">
+            <p className={`max-w-prose ${transcriptText(size)}`}>
               <Highlighted text={s.text} query={query} />
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">

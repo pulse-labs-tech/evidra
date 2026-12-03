@@ -7,7 +7,7 @@ import { Link } from '@tanstack/react-router';
 import type { SpeechModel } from '../platform';
 import { useServices } from '../services';
 import { useUiActions } from '../shell/ui-state';
-import { speechModelQuery } from './speech-model-panel';
+import { speechModelQuery } from '../data/speech-model';
 
 export function StartMeeting() {
   const { speechModel } = useServices().platform;

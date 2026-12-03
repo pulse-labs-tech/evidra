@@ -12,6 +12,7 @@ import { SearchDialog } from '../dialogs/search';
 import { ShareMeetingDialog } from '../dialogs/share-meeting';
 import { useServices } from '../services';
 import { type Dialog, useOpenDialog, useUiActions } from './ui-state';
+import { useNarrow } from './use-narrow';
 
 const TITLES: Record<Dialog['id'], string> = {
   'new-meeting': 'New meeting',
@@ -38,6 +39,7 @@ export function DialogHost() {
   const { demo } = useServices().platform;
   const dialog = useOpenDialog();
   const { closeDialog } = useUiActions();
+  const narrow = useNarrow();
   // the last dialog stays rendered while the Modal plays its close; adjusted
   // during render (not in an effect) so a new dialog shows on its first paint
   const [last, setLast] = useState(dialog);
@@ -55,6 +57,7 @@ export function DialogHost() {
             : TITLES[shown.id]
       }
       close={closeDialog}
+      mobile={narrow}
     >
       {shown.id === 'new-meeting' && <NewMeetingDialog {...shown} />}
       {shown.id === 'search' && <SearchDialog />}

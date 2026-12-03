@@ -1,7 +1,7 @@
 // The recording player. Only this panel re-renders while playing.
 
 import { formatTime } from '@evidra/core';
-import { Badge, Button, Panel, Range, Select } from '@evidra/ui';
+import { Badge, Button, cn, Panel, Range, Select } from '@evidra/ui';
 import { memo } from 'react';
 import { SPEEDS, type Playback, type Speed, usePlaybackValue } from './use-playback';
 
@@ -13,11 +13,13 @@ export function AudioPlayer({
   playback,
   peaks,
   note,
+  className,
 }: {
   playback: Playback;
   /** the recording's loudness per bar (0–1); omitted → the demo's decorative bars */
   peaks?: number[];
   note: string;
+  className?: string;
 }) {
   const position = usePlaybackValue(playback, (s) => s.position);
   const duration = usePlaybackValue(playback, (s) => s.duration);
@@ -27,7 +29,7 @@ export function AudioPlayer({
   const failed = usePlaybackValue(playback, (s) => s.failed);
   const real = playback.src !== undefined;
   return (
-    <Panel className="sticky top-4 p-4">
+    <Panel className={cn('sticky top-4 p-4', className)}>
       <div className="mb-3 flex items-center justify-between">
         <span className="text-sm font-semibold">Recording</span>
         {real ? <Badge icon="shield">On this device</Badge> : <Badge>Preview</Badge>}

@@ -301,6 +301,17 @@ function HomeScreen() {
         </Panel>
       )}
 
+      {!capture.recording && (
+        <Button
+          variant="primary"
+          icon="mic"
+          onClick={() => openDialog({ id: 'new-meeting', method: 'record' })}
+          className="fixed bottom-24 right-4 z-30 min-h-14 rounded-2xl px-5 shadow-lg shadow-action/25 md:hidden"
+        >
+          Record
+        </Button>
+      )}
+
       {/* with real data the start panel above offers the upload */}
       {demo && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-line-strong px-5 py-3">

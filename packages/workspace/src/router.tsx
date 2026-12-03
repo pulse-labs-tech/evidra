@@ -17,6 +17,7 @@ import { integrationsRoute } from './screens/integrations';
 import { meetingRoute } from './screens/meeting-detail';
 import { meetingsRoute } from './screens/meetings';
 import { settingsRoute } from './screens/settings';
+import { setupRoute } from './screens/setup';
 import { ServicesContext } from './services';
 import { UiStateProvider } from './shell/ui-state';
 
@@ -30,6 +31,7 @@ const routeTree = rootRoute.addChildren([
   settingsRoute,
   liveRoute,
   processingRoute,
+  setupRoute,
 ]);
 
 export function createWorkspaceRouter({

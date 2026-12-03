@@ -12,10 +12,10 @@ import {
   Panel,
   ProcessingChip,
 } from '@evidra/ui';
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { createRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
-import { CaptureClock, useReadElapsed } from '../capture/capture-clock';
+import { useEffect, useRef, useState } from 'react';
+import { useReadElapsed } from '../capture/capture-clock';
 import {
   CaptureContext,
   DRAFT_NOTES,
@@ -26,6 +26,9 @@ import {
   useCaptureStatus,
 } from '../capture/capture-context';
 import type { CaptureMethod, CaptureRecorder } from '../capture/capture-machine';
+import { LiveTranscript, liveSourceId } from '../capture/live-transcript';
+import { RecordingControls } from '../capture/recording-controls';
+import { RecordingNotes } from '../capture/recording-notes';
 import { queries, useSaveNotes } from '../data/queries';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
@@ -69,8 +72,37 @@ function LiveScreen() {
   const recorder = services.platform.recorder;
   // the desktop app records this method for real; everything else is simulated
   const real = recorder?.records(method) ?? false;
+  // the turn a key moment was opened from (simulated session)
+  const [highlighted, setHighlighted] = useState<number | null>(null);
 
   if (!capture.recording) return <NoSession text="No recording in progress" />;
+
+  const bookmark = () => {
+    const at = formatTime(readElapsed());
+    const mark = `[${at}] Bookmarked moment`;
+    saveNotes.mutate(notes ? `${notes}\n${mark}` : mark);
+    notify(`Bookmark added at ${at} · Saved in your notes`);
+  };
+
+  const viewSource = (seconds: number) => {
+    setHighlighted(seconds);
+    const turn = document.getElementById(liveSourceId(seconds));
+    turn?.focus({ preventScroll: true });
+    turn?.scrollIntoView({
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'center',
+    });
+  };
+
+  const controls = (
+    <RecordingControls
+      paused={capture.paused}
+      meter={real && recorder?.level ? <InputLevel recorder={recorder} /> : undefined}
+      onBookmark={bookmark}
+      onTogglePause={() => send({ type: capture.paused ? 'RESUME' : 'PAUSE' })}
+      onStop={() => openDialog({ id: 'end-meeting' })}
+    />
+  );
 
   return (
     <>
@@ -80,102 +112,78 @@ function LiveScreen() {
           <p className="mt-2 text-sm text-secondary">
             {real
               ? 'Recording on this device · The transcript is made when the meeting ends'
-              : 'Audio capture is not connected yet · The transcript below is sample data'}
+              : 'Audio capture is not connected yet · The conversation below is a sample, played on the recording clock'}
           </p>
         </div>
-        <Badge icon="shield">Consent confirmed · Private</Badge>
-      </div>
-      <Panel className="mb-5 flex flex-wrap items-center justify-between gap-4 p-4">
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="flex items-center gap-2 text-sm font-semibold">
-            {capture.paused ? (
-              <Icon name="pause" />
-            ) : (
-              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-danger motion-reduce:animate-none" />
-            )}
-            {capture.paused ? 'Paused' : 'Recording'}
-          </span>
-          <CaptureClock className="font-mono text-sm tabular-nums" />
-          {real && recorder?.level && <InputLevel recorder={recorder} />}
+        <div className="flex flex-wrap gap-2">
+          <Badge icon="check">Consent confirmed</Badge>
           {/* a real recording never leaves the device, online or not */}
           <Badge icon="shield" tone={online || real ? 'neutral' : 'warning'}>
             {online || real ? 'On this device' : 'Offline · Will sync'}
           </Badge>
         </div>
-        <Button
-          icon={capture.paused ? 'play' : 'pause'}
-          variant="secondary"
-          onClick={() => send({ type: capture.paused ? 'RESUME' : 'PAUSE' })}
-        >
-          {capture.paused ? 'Resume' : 'Pause'}
-        </Button>
-      </Panel>
+      </div>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         {real ? (
-          <Panel className="p-6">
-            <Heading>Transcript</Heading>
+          <Panel className="flex flex-col p-4 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Heading>Transcript</Heading>
+              <Badge icon={capture.paused ? 'pause' : 'mic'}>
+                {capture.paused ? 'Paused' : 'Recording'}
+              </Badge>
+            </div>
             <p className="mt-3 max-w-prose text-sm leading-6 text-secondary">
               When you end the meeting, PhoWhisper transcribes the recording in Vietnamese on this
               computer, with a timestamp for every passage. Nothing leaves the device. Without a GPU
               this takes about as long as the meeting itself.
             </p>
+            {controls}
           </Panel>
         ) : (
-          <Panel className="p-6">
-            <Heading>Live transcript</Heading>
-            <p className="mt-2 text-sm text-secondary">Updated in calm, readable chunks</p>
-            <LiveTranscript />
+          <Panel className="flex min-h-[560px] flex-col p-4 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Heading>Live transcript</Heading>
+              <Badge icon={capture.paused ? 'pause' : 'mic'}>
+                {capture.paused ? 'Paused' : 'Recording'}
+              </Badge>
+            </div>
+            <p className="mb-1 mt-2 text-sm text-secondary">
+              {capture.paused
+                ? 'Paused. Resume when you’re ready to continue.'
+                : 'New turns arrive in calm, readable chunks.'}
+            </p>
+            <LiveTranscript highlighted={highlighted} />
+            {controls}
           </Panel>
         )}
-        <Panel className="p-5">
-          <div className="flex items-center gap-2">
-            <Icon name="spark" className="text-ai" />
-            <Heading level={3}>Meeting assistant</Heading>
-          </div>
-          {real ? (
+        {real ? (
+          <Panel className="p-5">
+            <div className="flex items-center gap-2">
+              <Icon name="spark" className="text-ai" />
+              <Heading level={3}>Meeting assistant</Heading>
+            </div>
             <p className="mt-4 text-sm leading-6 text-secondary">
               AI suggestions are not connected yet. Notes you take here stay with the meeting.
             </p>
-          ) : (
-            <>
-              <p className="mt-4 text-sm leading-6 text-secondary">
-                Suggestions are not confirmed facts. Review after the meeting.
-              </p>
-              <Heading level={3} className="mt-6">
-                Suggested next step
-              </Heading>
-              <p className="mt-3 text-sm leading-6">Prepare API contract · Minh Tran</p>
-              <Badge tone="ai">AI suggestion</Badge>
-            </>
-          )}
-          <label className="mt-6 block text-sm font-medium">
-            Quick note
-            <textarea
-              aria-label="Live meeting note"
-              value={notes}
-              onChange={(e) => saveNotes.mutate(e.target.value)}
-              className={`${field} mt-2 min-h-32 w-full py-3`}
-            />
-          </label>
-        </Panel>
+            <label className="mt-6 block text-sm font-medium">
+              Quick note
+              <textarea
+                aria-label="Live meeting note"
+                value={notes}
+                onChange={(e) => saveNotes.mutate(e.target.value)}
+                className={`${field} mt-2 min-h-32 w-full py-3`}
+              />
+            </label>
+          </Panel>
+        ) : (
+          <RecordingNotes
+            paused={capture.paused}
+            notes={notes}
+            onNotesChange={(text) => saveNotes.mutate(text)}
+            onViewSource={viewSource}
+          />
+        )}
       </div>
-      <Panel className="mt-5 flex flex-wrap items-center justify-between gap-4 p-4">
-        <Button
-          icon="bookmark"
-          variant="secondary"
-          onClick={() => {
-            const at = formatTime(readElapsed());
-            const mark = `Bookmark at ${at}`;
-            saveNotes.mutate(notes ? `${notes}\n${mark}` : mark);
-            notify(`Bookmark saved at ${at}`);
-          }}
-        >
-          Bookmark
-        </Button>
-        <Button variant="secondary" onClick={() => openDialog({ id: 'end-meeting' })}>
-          End meeting
-        </Button>
-      </Panel>
     </>
   );
 }
@@ -203,27 +211,6 @@ function InputLevel({ recorder }: { recorder: CaptureRecorder }) {
         <span ref={bar} className="block h-full origin-left scale-x-0 rounded-full bg-success" />
       </span>
     </span>
-  );
-}
-
-// The simulated session's sample transcript: a new chunk every 8 recorded
-// seconds; re-renders only when one arrives.
-function LiveTranscript() {
-  const services = useServices();
-  const { data: segments } = useSuspenseQuery(queries.segments(services, 'product'));
-  const chunks = CaptureContext.useSelector((s) => 1 + Math.floor(s.context.elapsed / 8));
-  return (
-    <div aria-live="polite">
-      {segments.slice(0, Math.min(segments.length, chunks)).map((s) => (
-        <article className="mt-7" key={s.startSeconds}>
-          <div className="mb-2 flex items-center gap-3">
-            <span className="text-sm font-semibold">{s.speaker}</span>
-            <span className="font-mono text-xs text-secondary">{formatTime(s.startSeconds)}</span>
-          </div>
-          <p className="max-w-prose text-base leading-7">{s.text}</p>
-        </article>
-      ))}
-    </div>
   );
 }
 

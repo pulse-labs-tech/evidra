@@ -80,8 +80,31 @@ export function AppShell() {
   const unread = notifications.filter((n) => !seen.includes(n.text)).length;
   const isDetail = pathname.startsWith('/meetings/');
 
+  // first-run setup stands on its own: no sidebar, search or tab bar
+  if (pathname === '/setup')
+    return (
+      <div className="min-h-dvh overflow-x-clip bg-canvas font-sans text-ink">
+        <header className="flex h-14 items-center justify-between border-b border-line bg-surface px-4 sm:px-8">
+          <span className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-action text-on-action">
+              <Icon name="file" />
+            </span>
+            <span className="text-xl font-bold tracking-tight">
+              evidra<span className="text-action">.</span>
+            </span>
+          </span>
+          <ThemeSwitch dark={dark} onDarkChange={(next) => setTheme(next ? 'dark' : 'light')} />
+        </header>
+        <main id="main-content" tabIndex={-1} className="outline-none">
+          <Outlet />
+        </main>
+        <ToastHost />
+        <DialogHost />
+      </div>
+    );
+
   return (
-    <div className="min-h-dvh overflow-x-hidden bg-canvas font-sans text-ink">
+    <div className="min-h-dvh overflow-x-clip bg-canvas font-sans text-ink">
       <a
         href="#main-content"
         className="fixed -top-20 left-4 z-[80] rounded-lg bg-action px-4 py-3 text-on-action focus:top-4"

@@ -1,0 +1,66 @@
+// The on-device speech model (desktop only): its install status and download,
+// shared by the Settings panel and the first-run setup.
+//
+// Download progress ticks many times a second, so it lives in a small external
+// store: only the progress bar (useDownloadProgress) re-renders on a tick, and
+// the bar keeps its place if the person moves between Setup and Settings.
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSyncExternalStore } from 'react';
+import type { SpeechModel } from '../platform';
+
+export type DownloadProgress = { received: number; total: number };
+
+/** Install state of the model (shared by Settings, Setup, Home's reminder and the router). */
+export const speechModelQuery = (model: SpeechModel) => ({
+  queryKey: ['speech-model', model.name] as const,
+  queryFn: () => model.status(),
+});
+
+export const formatMegabytes = (bytes: number) => `${Math.round(bytes / 1_048_576)} MB`;
+
+const progressByModel = new Map<string, DownloadProgress | null>();
+const listeners = new Set<() => void>();
+
+const setProgress = (name: string, next: DownloadProgress | null) => {
+  progressByModel.set(name, next);
+  listeners.forEach((l) => l());
+};
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+/** The running download's progress, or null when none is running. */
+export const useDownloadProgress = (model: SpeechModel) =>
+  useSyncExternalStore(
+    subscribe,
+    () => progressByModel.get(model.name) ?? null,
+    () => null,
+  );
+
+/** Whether a download is running; a boolean, so a tick of progress does not re-render. */
+export const useIsDownloading = (model: SpeechModel) =>
+  useSyncExternalStore(
+    subscribe,
+    () => (progressByModel.get(model.name) ?? null) !== null,
+    () => false,
+  );
+
+export function useSpeechModel(model: SpeechModel) {
+  const client = useQueryClient();
+  const key = speechModelQuery(model).queryKey;
+  const { data: status } = useQuery(speechModelQuery(model));
+  const download = useMutation({
+    mutationFn: () =>
+      model.download((received, total) => setProgress(model.name, { received, total })),
+    onSuccess: (next) => client.setQueryData(key, next),
+    // a failed download leaves a partial file: re-read it so "Resume" is accurate
+    onError: () => client.invalidateQueries({ queryKey: key }),
+    onSettled: () => setProgress(model.name, null),
+  });
+  return { status, download };
+}

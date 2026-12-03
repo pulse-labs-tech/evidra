@@ -1,5 +1,5 @@
 import { type Profile, TranscriptLanguageSchema, type TranscriptLanguage } from '@evidra/core';
-import { Button, field, Heading, Input, Panel, Select } from '@evidra/ui';
+import { Button, field, Heading, Input, Panel, Segmented, Select } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -9,6 +9,7 @@ import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { PageTitle } from '../shell/page-title';
 import { useTheme } from '../shell/theme';
+import { type TranscriptSize, useTranscriptSize } from '../shell/transcript-size';
 import { useUiActions } from '../shell/ui-state';
 
 const LANGUAGES: Record<TranscriptLanguage, string> = {
@@ -26,6 +27,7 @@ export const settingsRoute = createRoute({
 function SettingsScreen() {
   const services = useServices();
   const { dark, toggle } = useTheme();
+  const { size, setSize } = useTranscriptSize();
   const { openDialog, notify } = useUiActions();
   const { data: saved } = useSuspenseQuery(queries.profile(services));
   const saveProfile = useSaveProfile();
@@ -114,6 +116,23 @@ function SettingsScreen() {
             <Button variant="secondary" icon={dark ? 'sun' : 'moon'} onClick={toggle}>
               Use {dark ? 'light' : 'dark'} theme
             </Button>
+            <div className="mt-5 border-t border-line pt-5">
+              <p className="text-sm font-medium">Transcript text size</p>
+              <p className="mb-3 mt-1 text-sm text-secondary">
+                Applies to live and saved transcripts on this device.
+              </p>
+              <div className="w-fit">
+                <Segmented
+                  label="Transcript text size"
+                  value={size}
+                  onChange={(next) => setSize(next as TranscriptSize)}
+                  options={[
+                    { value: 'standard', label: 'Standard' },
+                    { value: 'large', label: 'Large' },
+                  ]}
+                />
+              </div>
+            </div>
           </Panel>
           <Panel className="p-6">
             <Heading>Privacy & storage</Heading>

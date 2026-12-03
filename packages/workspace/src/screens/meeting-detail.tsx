@@ -29,6 +29,7 @@ import { prefetchMeeting, queries, useRenameMeeting } from '../data/queries';
 import { ActionItems } from '../meeting/action-items';
 import { ActivityTab } from '../meeting/activity-tab';
 import { AudioPlayer, WAVEFORM_BARS } from '../meeting/audio-player';
+import { MiniPlayer } from '../meeting/mini-player';
 import { NotesTab } from '../meeting/notes-tab';
 import { OverviewTab } from '../meeting/overview-tab';
 import { DETAIL_TABS, type DetailTab, DetailTabSchema, tabFromLabel } from '../meeting/tabs';
@@ -117,6 +118,7 @@ function MeetingDetailScreen() {
                 <span>{m.participants.length} participants</span>
               </>
             )}
+            {onDevice && <Badge icon="mic">{m.tag}</Badge>}
             <Badge icon="shield">Stored on this device</Badge>
           </div>
         </div>
@@ -141,6 +143,7 @@ function MeetingDetailScreen() {
           />
         </div>
       </div>
+      <MiniPlayer playback={playback} />
       <Tabs
         values={Object.values(DETAIL_TABS)}
         value={DETAIL_TABS[tab]}
@@ -201,6 +204,7 @@ function MeetingDetailScreen() {
         </Panel>
         <aside className="space-y-4">
           <AudioPlayer
+            className="hidden xl:block"
             playback={playback}
             peaks={src ? (peaks ?? undefined) : undefined}
             note={

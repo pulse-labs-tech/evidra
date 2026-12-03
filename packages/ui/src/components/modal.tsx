@@ -8,7 +8,7 @@ import { usePresence } from '../lib/presence';
 // it (FLIP from the trigger rect, 440ms ease-out-expo, opacity 0.4 → 1) while
 // the shade fades in over 240ms and the content fades in 120ms late; on close
 // it returns into that control. Page scroll is locked with scrollbar-width
-// compensation. The mobile variant rises as a bottom sheet.
+// compensation. The mobile variant rises as a bottom sheet over the viewport.
 //
 // Smoothness rules (why it is built this way):
 // - The enter starts in a layout effect, so the first painted frame is already
@@ -104,18 +104,15 @@ export function Modal({
     shade.inert = false;
     shade.style.pointerEvents = '';
 
-    let unlock = () => {};
-    if (!mobile) {
-      const b = document.body;
-      const before = { overflow: b.style.overflow, padding: b.style.paddingRight };
-      const gutter = window.innerWidth - document.documentElement.clientWidth;
-      b.style.overflow = 'hidden';
-      if (gutter > 0) b.style.paddingRight = `${gutter}px`;
-      unlock = () => {
-        b.style.overflow = before.overflow;
-        b.style.paddingRight = before.padding;
-      };
-    }
+    const b = document.body;
+    const before = { overflow: b.style.overflow, padding: b.style.paddingRight };
+    const gutter = window.innerWidth - document.documentElement.clientWidth;
+    b.style.overflow = 'hidden';
+    if (gutter > 0) b.style.paddingRight = `${gutter}px`;
+    const unlock = () => {
+      b.style.overflow = before.overflow;
+      b.style.paddingRight = before.padding;
+    };
 
     if (!reducedMotion()) {
       shade.animate([{ opacity: 0 }, { opacity: 1 }], {
@@ -185,7 +182,7 @@ export function Modal({
   return (
     <div
       ref={shadeRef}
-      className={`${mobile ? 'absolute items-end' : 'fixed items-center p-4'} inset-0 z-50 flex justify-center bg-overlay`}
+      className={`${mobile ? 'items-end' : 'items-center p-4'} fixed inset-0 z-50 flex justify-center bg-overlay`}
       onMouseDown={(e) => e.currentTarget === e.target && close()}
     >
       <div
