@@ -6,6 +6,7 @@ import { SPEECH_MODELS } from '@evidra/stt/models';
 import {
   type DesktopApi,
   IPC,
+  type MeetingLink,
   type ModelStatus,
   recordingUrl,
   type TranscribeProgress,
@@ -54,6 +55,14 @@ const api: DesktopApi = {
       }
     },
     cancel: (recordingId) => ipcRenderer.invoke(IPC.transcribeCancel, recordingId) as Promise<void>,
+  },
+  meetingLink: {
+    take: () => ipcRenderer.invoke(IPC.meetingLinkTake) as Promise<MeetingLink | null>,
+    subscribe(onLink) {
+      const listener = (_e: IpcRendererEvent, link: MeetingLink) => onLink(link);
+      ipcRenderer.on(IPC.meetingLink, listener);
+      return () => ipcRenderer.removeListener(IPC.meetingLink, listener);
+    },
   },
   recordings: {
     url: recordingUrl,

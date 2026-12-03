@@ -40,6 +40,11 @@ export type WorkspacePlatform = {
   /** Real audio capture (desktop). Omitted (web) → nothing can be recorded here. */
   recorder?: CaptureRecorder;
   speechModel?: SpeechModel;
+  /** Meeting links the browser extension opens the app with (desktop). */
+  meetingLink?: {
+    take(): Promise<{ title?: string; url?: string } | null>;
+    subscribe(onLink: (link: { title?: string; url?: string }) => void): () => void;
+  };
   recordings?: RecordingFiles;
 };
 

@@ -28,6 +28,7 @@ const router = createWorkspaceRouter({
       saveFile: (name, content) => window.evidra.saveFile(name, content),
       speechModel: window.evidra.speechModel,
       recorder,
+      meetingLink: window.evidra.meetingLink,
       recordings: window.evidra.recordings,
       processMeeting: createProcessMeeting({
         api: window.evidra.transcription,

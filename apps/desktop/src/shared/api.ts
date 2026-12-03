@@ -17,6 +17,8 @@ export const IPC = {
   recordingPeaks: 'recordings:peaks',
   recordingDelete: 'recordings:delete',
   recordingsClear: 'recordings:clear',
+  meetingLinkTake: 'link:take',
+  meetingLink: 'link:meeting',
 } as const;
 
 /** Recordings play from this scheme: `evidra-media://recordings/<id>.wav` (16-bit PCM). */
@@ -61,6 +63,9 @@ export type TranscriptTiming = {
 
 export type TranscriptResult = { spans: TranscriptSpan[]; timing: TranscriptTiming };
 
+/** An evidra://meeting/new link from the browser extension: the meeting open in the browser. */
+export type MeetingLink = { title?: string; url?: string };
+
 export type DesktopApi = {
   platform: NodeJS.Platform;
   /** the OS account name, the profile's starting name */
@@ -89,6 +94,13 @@ export type DesktopApi = {
       onProgress: (progress: TranscribeProgress) => void,
     ): Promise<TranscriptResult>;
     cancel(recordingId: string): Promise<void>;
+  };
+  /** Meeting links the browser extension opens this app with. */
+  meetingLink: {
+    /** The link the app was started with, once; null when there is none. */
+    take(): Promise<MeetingLink | null>;
+    /** Links that arrive while the app runs; returns the unsubscribe. */
+    subscribe(onLink: (link: MeetingLink) => void): () => void;
   };
   /** Finished recordings on disk (a meeting's id is its recording's id). */
   recordings: {

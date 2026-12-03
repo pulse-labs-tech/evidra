@@ -17,6 +17,7 @@ import { meetingsRoute } from './screens/meetings';
 import { settingsRoute } from './screens/settings';
 import { setupRoute } from './screens/setup';
 import { ServicesContext } from './services';
+import { MeetingLinkOpener } from './shell/meeting-link-opener';
 import { UiStateProvider } from './shell/ui-state';
 
 const routeTree = rootRoute.addChildren([
@@ -56,7 +57,10 @@ export function createWorkspaceRouter({
         <ServicesContext value={services}>
           <CaptureContext.Provider logic={captureLogic}>
             <CaptureSync />
-            <UiStateProvider>{children}</UiStateProvider>
+            <UiStateProvider>
+              <MeetingLinkOpener />
+              {children}
+            </UiStateProvider>
           </CaptureContext.Provider>
         </ServicesContext>
       </QueryClientProvider>

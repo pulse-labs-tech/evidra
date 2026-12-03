@@ -32,6 +32,7 @@ import {
   USER_ARG,
 } from '../shared/api';
 import { APP_ORIGIN, registerAppScheme, serveRecordings, serveRenderer } from './protocol';
+import { parseMeetingLink } from './meeting-link';
 import { createRecordingStore, type RecordingStore } from './recordings';
 import { createTranscriptionService } from './transcription';
 
@@ -49,6 +50,15 @@ if (process.platform === 'win32') app.setAppUserModelId('tech.pulselabs.evidra')
 if (app.isPackaged && process.platform !== 'darwin') Menu.setApplicationMenu(null);
 
 let window: BrowserWindow | null = null;
+// the extension's link the app was started with, until the renderer takes it
+let pendingLink = parseMeetingLink(process.argv);
+
+/** Hands a meeting link to the open window, or keeps it for the one still loading. */
+function deliverMeetingLink(link: ReturnType<typeof parseMeetingLink>) {
+  if (!link) return;
+  if (window && !window.webContents.isLoading()) window.webContents.send(IPC.meetingLink, link);
+  else pendingLink = link;
+}
 
 const SaveFileRequest = z.object({
   name: z.string().min(1).max(200),
@@ -269,6 +279,13 @@ function registerIpc(recordings: RecordingStore) {
     return recordings.discard(recordingId);
   });
 
+  ipcMain.handle(IPC.meetingLinkTake, (event) => {
+    if (!trusted(event)) throw new Error('Untrusted sender');
+    const link = pendingLink;
+    pendingLink = null;
+    return link;
+  });
+
   ipcMain.handle(IPC.recordingsClear, (event) => {
     if (!trusted(event)) throw new Error('Untrusted sender');
     if (transcribing) transcription.abort();
@@ -276,7 +293,14 @@ function registerIpc(recordings: RecordingStore) {
   });
 }
 
-app.on('second-instance', () => {
+// macOS delivers evidra:// links as an event rather than an argument
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  deliverMeetingLink(parseMeetingLink([url]));
+});
+
+app.on('second-instance', (_event, argv) => {
+  deliverMeetingLink(parseMeetingLink(argv));
   if (!window) return;
   if (window.isMinimized()) window.restore();
   window.focus();

@@ -9,9 +9,10 @@ import { createContext, type ReactNode, use, useMemo, useState } from 'react';
 import type { CaptureMethod } from '../capture/capture-machine';
 
 export type Dialog =
-  | { id: 'new-meeting'; method?: CaptureMethod; title?: string }
+  | { id: 'new-meeting'; method?: CaptureMethod; title?: string; url?: string }
   | { id: 'search' }
   | { id: 'end-meeting' }
+  | { id: 'processing' }
   | { id: 'delete-meeting'; meetingId: string; title: string }
   | { id: 'notifications' }
   | { id: 'reset-local-data' };

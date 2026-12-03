@@ -18,18 +18,18 @@ const METHODS: { id: CaptureMethod; label: string; icon: Glyph }[] = [
 /** "Họp tuần 12.m4a" → "Họp tuần 12" */
 const fileTitle = (file: File) => file.name.replace(/\.[^.]+$/, '').trim();
 
-export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string }) {
+export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string; url?: string }) {
   const capture = CaptureContext.useActorRef();
   const { recorder } = useServices().platform;
   const navigate = useNavigate();
-  const { closeDialog } = useUiActions();
+  const { closeDialog, openDialog } = useUiActions();
   // offer just the methods this device captures for real
   const methods = METHODS.filter((m) => recorder?.records(m.id));
   const [method, setMethod] = useState<CaptureMethod>(
     props.method && methods.some((m) => m.id === props.method) ? props.method : 'record',
   );
   const [title, setTitle] = useState(props.title ?? '');
-  const [url, setUrl] = useState('');
+  const [url, setUrl] = useState(props.url ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [systemAudio, setSystemAudio] = useState(true);
   const [consent, setConsent] = useState(false);
@@ -68,7 +68,8 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
         });
         // joining for real: the meeting opens in the browser while this device records
         if (real && method === 'join') window.open(url, '_blank', 'noopener,noreferrer');
-        closeDialog();
+        if (upload) openDialog({ id: 'processing' });
+        else closeDialog();
         void navigate({ to: upload ? '/capture/processing' : '/capture/live' });
       }}
     >

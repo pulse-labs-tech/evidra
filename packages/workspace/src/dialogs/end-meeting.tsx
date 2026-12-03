@@ -6,7 +6,7 @@ import { useUiActions } from '../shell/ui-state';
 export function EndMeetingDialog() {
   const { title } = useCaptureStatus();
   const send = useCaptureSend();
-  const { closeDialog } = useUiActions();
+  const { closeDialog, openDialog } = useUiActions();
   const navigate = useNavigate();
   return (
     <>
@@ -20,7 +20,7 @@ export function EndMeetingDialog() {
           variant="danger"
           onClick={() => {
             send({ type: 'END' });
-            closeDialog();
+            openDialog({ id: 'processing' });
             void navigate({ to: '/capture/processing' });
           }}
         >
