@@ -83,7 +83,29 @@ pnpm dev:desktop                         # Settings → Speech recognition → D
 
 Windows needs Visual Studio 2019 or 2022 Build Tools with the C++ workload; CMake comes from PATH
 or the copy Visual Studio bundles. `native/smoke.mjs` (in `packages/stt`) checks a build outside
-Electron. Not done yet: speaker identification, summaries and action items (they need an AI
+Electron.
+
+## Desktop installer (Windows)
+
+```sh
+pnpm package:desktop   # builds the addon if needed, then apps/desktop/release/<version>/Evidra-Setup-<version>.exe
+```
+
+The installer is an NSIS setup (per-user by default, no admin; the install folder can be changed)
+with Start menu and desktop shortcuts. The version is `apps/desktop/package.json`. What users need
+to know:
+
+- **Not code-signed yet**, so Windows SmartScreen shows "Windows protected your PC": choose
+  _More info → Run anyway_. A code-signing certificate removes this.
+- **Windows 10/11 x64 with an AVX2 CPU** (Intel Core 4th generation, AMD Ryzen or newer). The
+  addon links the C runtime statically, so nothing else has to be installed.
+- **First run**: Settings → Speech recognition → Download (515 MB, once, verified by SHA-256).
+- Meetings, recordings and the model live in `%APPDATA%\Evidra` and stay when the app is
+  uninstalled.
+
+The installed app has no Electron menu (no reload or DevTools) and its Electron fuses forbid
+`ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect`. macOS (`dmg`) and Linux (`AppImage`)
+targets are configured but not built or tested. Not done yet: speaker identification, summaries and action items (they need an AI
 model), and a tested macOS build (`build:native` is set up for it).
 
 ## Deploy (web)

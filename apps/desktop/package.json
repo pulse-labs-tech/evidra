@@ -1,14 +1,15 @@
 {
   "name": "@evidra/desktop",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Evidra desktop: the meeting workspace with on-device Vietnamese transcription.",
+  "author": "Pulse Labs",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "package": "electron-vite build && electron-builder --config electron-builder.yml",
+    "package": "electron-vite build && electron-builder --config electron-builder.yml --publish never",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {

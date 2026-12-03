@@ -9,6 +9,15 @@ import type { TranscribeProgress, TranscriptResult } from '../shared/api';
 import type { FromWorker, ToWorker } from './stt-protocol';
 
 const IDLE_MS = 10 * 60_000;
+/** Windows STATUS_ILLEGAL_INSTRUCTION: the addon is built for AVX2 CPUs. */
+const ILLEGAL_INSTRUCTION = 0xc000001d;
+
+const stoppedError = (code: number) =>
+  new Error(
+    code >>> 0 === ILLEGAL_INSTRUCTION
+      ? 'This processor does not support AVX2, which on-device transcription needs (Intel Core 4th generation, AMD Ryzen or newer).'
+      : `The transcription process stopped (exit code ${code})`,
+  );
 
 type Job = {
   pcmPath: string;
@@ -62,7 +71,7 @@ export function createTranscriptionService({
       };
       const onExit = (code: number) => {
         settle();
-        reject(new Error(`The transcription process stopped (exit code ${code})`));
+        reject(stoppedError(code));
       };
       const onMessage = (message: FromWorker) => {
         switch (message.type) {

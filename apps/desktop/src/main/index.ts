@@ -7,6 +7,7 @@ import {
   desktopCapturer,
   dialog,
   ipcMain,
+  Menu,
   nativeTheme,
   session,
   shell,
@@ -42,6 +43,10 @@ registerAppScheme();
 if (!app.requestSingleInstanceLock()) app.quit();
 // evidra:// links (from the browser extension) open this app
 if (!app.isDefaultProtocolClient('evidra')) app.setAsDefaultProtocolClient('evidra');
+// matches the installer's shortcuts (electron-builder appId), so the taskbar groups one app
+if (process.platform === 'win32') app.setAppUserModelId('tech.pulselabs.evidra');
+// the installed app has no Electron menu (reload, DevTools); macOS keeps its app menu
+if (app.isPackaged && process.platform !== 'darwin') Menu.setApplicationMenu(null);
 
 let window: BrowserWindow | null = null;
 

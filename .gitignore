@@ -20,3 +20,7 @@ packages/stt/native/build/
 packages/stt/native/build-*/
 packages/stt/native/*.log
 packages/stt/native/whisper.cpp/
+
+# desktop installers (pnpm package:desktop) and dev logs
+apps/desktop/release/
+apps/desktop/*.log

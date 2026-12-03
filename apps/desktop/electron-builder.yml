@@ -1,22 +1,40 @@
 appId: tech.pulselabs.evidra
 productName: Evidra
+copyright: Copyright © 2026 Pulse Labs
 directories:
   output: release/${version}
+  # icon.png (512 px, the brand mark); electron-builder derives .ico / .icns from it
   buildResources: build
 files:
   - out/**
   - package.json
 # speech models are downloaded on first run (verified by SHA-256), never bundled
 asar: true
+# main and preload are bundled into out/: no node_modules ship, nothing to rebuild
+npmRebuild: false
 # the whisper.cpp addon (pnpm --filter @evidra/stt build:native) loads from disk, outside the asar
 extraResources:
   - from: ../../packages/stt/native/build/Release/evidra_whisper.node
     to: native/evidra_whisper.node
+# Chromium UI strings (dialogs, context menus) only for the languages the app serves
+electronLanguages:
+  - en-US
+  - vi
+# the app binary cannot be reused as a plain Node runtime or debugged with Node flags
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
 win:
-  target: nsis
+  target:
+    - target: nsis
+      arch: x64
+  artifactName: Evidra-Setup-${version}.${ext}
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
+  # meetings, recordings and the speech model (userData) stay when the app is removed
+  deleteAppDataOnUninstall: false
 mac:
   target: dmg
   category: public.app-category.productivity

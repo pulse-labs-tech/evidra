@@ -6,6 +6,7 @@
     "dev": "turbo run dev --filter=@evidra/web",
     "dev:desktop": "turbo run dev --filter=@evidra/desktop",
     "dev:extension": "turbo run dev --filter=@evidra/extension",
+    "package:desktop": "pnpm --filter @evidra/stt build:native && pnpm --filter @evidra/desktop run package",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
