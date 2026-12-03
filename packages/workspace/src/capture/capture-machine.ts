@@ -10,7 +10,7 @@
 // The elapsed clock, the host's audio recorder and processing are invoked
 // actors, so each stops exactly when its state is left. Hosts plug in their
 // own recorder and `processMeeting` (the desktop app records audio and
-// transcribes it on device); without them the session is simulated.
+// transcribes it on device); without them nothing can be captured.
 
 import { assign, fromCallback, setup } from 'xstate';
 
@@ -18,8 +18,6 @@ export type CaptureMethod = 'record' | 'join' | 'upload' | 'link';
 
 export type ProcessResult = {
   meetingId: string;
-  /** true when nothing was transcribed and the meeting shown is sample data */
-  sample: boolean;
   /** on-device timing, shown after processing */
   timing?: { audioSeconds: number; processingSeconds: number };
 };
@@ -44,7 +42,7 @@ export type RecordOptions = {
 export type CaptureRecorder = {
   /**
    * Whether this method captures real audio here (recording it, or reading
-   * the uploaded file); other methods stay simulated.
+   * the uploaded file).
    */
   records(method: CaptureMethod): boolean;
   /** whether system audio can be recorded next to the microphone */
@@ -61,18 +59,10 @@ export type CaptureRecorder = {
   level?(): number;
 };
 
-/** Ten steps of 10% every 700 ms, ending on the sample meeting. */
-export const simulatedProcessing: ProcessMeeting = ({ onProgress, onDone }) => {
-  let percent = 0;
-  const timer = setInterval(() => {
-    percent = Math.min(100, percent + 10);
-    onProgress(percent);
-    if (percent === 100) {
-      clearInterval(timer);
-      onDone({ meetingId: 'product', sample: true });
-    }
-  }, 700);
-  return () => clearInterval(timer);
+/** Hosts without capture (the web app): nothing is processed, and it says why. */
+export const unavailableProcessing: ProcessMeeting = ({ onError }) => {
+  onError('Recording and transcription need the Evidra desktop app.');
+  return () => {};
 };
 
 const START_CAPTURE = [
@@ -113,7 +103,7 @@ type Events =
   | { type: 'DISMISS' };
 
 export const createCaptureMachine = (
-  processMeeting: ProcessMeeting = simulatedProcessing,
+  processMeeting: ProcessMeeting = unavailableProcessing,
   recorder?: CaptureRecorder,
 ) =>
   setup({

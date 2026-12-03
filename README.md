@@ -44,21 +44,17 @@ packages/
 ## Architecture
 
 - **Data** goes through `WorkspaceRepository` (`packages/core`). Today it is
-  `createLocalRepository` (local storage, Zod-validated). The web demo seeds the sample workspace
-  (`seed: 'sample'`); desktop starts empty (`seed: 'empty'`) and strips sample data an older
-  version stored. The API client will implement the same interface. Screens read it through TanStack Query
+  `createLocalRepository` (local storage, Zod-validated). Every host starts with an empty workspace (sample data an older version stored is removed). The API client will implement the same interface. Screens read it through TanStack Query
   (`packages/workspace/src/data/queries.ts`); route loaders prefetch with the same options.
 - **Navigation state lives in the URL**: `/meetings/:id?tab=transcript&t=154&from=overview`
   reopens the exact cited moment. Search params are validated with Zod.
 - **Capture** is an XState machine (`idle → recording ⇄ paused → processing → ready | failed`).
-  Hosts plug in a recorder and the processor: the web app simulates both and ends on the sample
-  meeting; desktop records audio (or reads an uploaded file) and transcribes it on device.
+  Hosts plug in a recorder and the processor: the web app has none (it says the desktop app is needed); desktop records audio (or reads an uploaded file) and transcribes it on device.
 - **Platform seam**: `WorkspacePlatform` (save file, speech model, recorder, processor,
-  recordings, `demo`). Web downloads a blob; desktop opens a native save dialog over IPC. With
-  `demo: false` (desktop) the screens show only real data: simulated pages (Integrations,
-  Automations) and sample-only controls are hidden or say they are not connected.
-- **Ask** (`packages/core/src/ask.ts`): desktop searches the transcripts of real meetings and
-  cites each matching passage (no model yet); the web demo answers from the sample transcript.
+  recordings). Web downloads a blob; desktop opens a native save dialog over IPC. Nothing is simulated:
+  what is not connected is hidden or says so.
+- **Ask** (`packages/core/src/ask.ts`): both apps search the transcripts of real meetings and
+  cite each matching passage (no model yet).
 - **Desktop security**: `sandbox`, `contextIsolation`, no Node in the renderer, a typed
   `window.evidra` bridge, IPC sender checks + Zod payload validation, renderer served from
   `app://evidra` with a strict CSP.
@@ -150,8 +146,7 @@ push to `main` deploys twice; disconnect it under the project's Settings → Git
 
 ## Status
 
-The web app is a demo on a sample workspace with simulated capture. The desktop app has no sample
-data: it records, uploads, transcribes, plays back and searches real meetings on device. The AI
+No app uses sample data. The web app starts empty and needs the desktop app to capture; the desktop app records, uploads, transcribes, plays back and searches real meetings on device. The AI
 model (summaries, action items, answers), OAuth integrations and email delivery are not connected
 yet, and the UI says so where it matters. The mobile app
 (Expo) is not started.

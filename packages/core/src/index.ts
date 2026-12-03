@@ -6,6 +6,6 @@ export * from './ask';
 export * from './export';
 export * from './format';
 export * from './repository';
-export * from './sample';
+export * from './legacy';
 export * from './schemas';
 export * from './transcript';

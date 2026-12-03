@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { exportFileName, meetingToMarkdown } from './export';
 import { firstName, formatMeetingDate, formatTime, greeting } from './format';
-import { createSampleWorkspace } from './sample';
+import { createSampleWorkspace } from './fixtures';
 
 const NOW = new Date('2026-12-02T10:00:00');
 

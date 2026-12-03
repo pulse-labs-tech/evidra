@@ -1,16 +1,20 @@
-import { createLocalRepository, createSampleAskService } from '@evidra/core';
+import { createLocalRepository, createTranscriptSearch } from '@evidra/core';
 import { createWorkspaceRouter, downloadFile, WorkspaceApp } from '@evidra/workspace';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 
-// The web app is the demo: the sample workspace, with capture and AI simulated.
-const repository = createLocalRepository({ storage: localStorage, seed: 'sample' });
+// Real data only. The browser keeps an empty workspace in local storage:
+// recording and transcription need the desktop app, so nothing is simulated.
+const repository = createLocalRepository({
+  storage: localStorage,
+  profile: { name: 'You', workspace: 'My workspace', language: 'vi' },
+});
 const router = createWorkspaceRouter({
   services: {
     repository,
-    ask: createSampleAskService(repository),
-    platform: { kind: 'web', demo: true, saveFile: downloadFile },
+    ask: createTranscriptSearch(repository),
+    platform: { kind: 'web', saveFile: downloadFile },
   },
 });
 

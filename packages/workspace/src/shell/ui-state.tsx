@@ -6,23 +6,15 @@
 // them. Only the dialog host and the toast read the state.
 
 import { createContext, type ReactNode, use, useMemo, useState } from 'react';
-import type { IntegrationId } from '@evidra/core';
 import type { CaptureMethod } from '../capture/capture-machine';
-
-export type PermissionAction =
-  | { kind: 'connect'; integration: IntegrationId; name: string }
-  | { kind: 'reconnect-jira' }
-  | { kind: 'enable-workflow' };
 
 export type Dialog =
   | { id: 'new-meeting'; method?: CaptureMethod; title?: string }
   | { id: 'search' }
   | { id: 'end-meeting' }
-  | { id: 'share-meeting'; meetingId: string }
   | { id: 'delete-meeting'; meetingId: string; title: string }
   | { id: 'notifications' }
-  | { id: 'reset-local-data' }
-  | { id: 'permission'; action: PermissionAction };
+  | { id: 'reset-local-data' };
 
 type UiActions = {
   openDialog: (dialog: Dialog) => void;

@@ -29,7 +29,7 @@ import { useOnline } from './use-online';
 import { useGlobalShortcuts } from './use-shortcuts';
 
 type NavItem = {
-  to: '/' | '/meetings' | '/ask' | '/automations' | '/integrations' | '/settings';
+  to: '/' | '/meetings' | '/ask' | '/settings';
   label: string;
   icon: Glyph;
 };
@@ -38,17 +38,12 @@ const NAV: NavItem[] = [
   { to: '/', label: 'Home', icon: 'home' },
   { to: '/meetings', label: 'Meetings', icon: 'meeting' },
   { to: '/ask', label: 'Ask', icon: 'spark' },
-  { to: '/automations', label: 'Automations', icon: 'workflow' },
-  { to: '/integrations', label: 'Integrations', icon: 'integrations' },
 ];
 // TanStack Link marks the current route with data-status="active"; styling that
 // attribute (rather than activeProps, which concatenates classes without
 // tailwind-merge) makes the active colours win over the base hover reliably.
 const NAV_ACTIVE =
   'data-[status=active]:bg-action-subtle data-[status=active]:text-action data-[status=active]:hover:bg-action-subtle data-[status=active]:hover:text-action';
-
-/** Pages that only simulate (nothing is connected behind them): demo only. */
-const SIMULATED: ReadonlySet<NavItem['to']> = new Set(['/automations', '/integrations']);
 
 const MOBILE_NAV: NavItem[] = [
   ...NAV.slice(0, 3),
@@ -59,8 +54,6 @@ export function AppShell() {
   const services = useServices();
   const { data: profile } = useSuspenseQuery(queries.profile(services));
   const notifications = useNotifications();
-  // with real data, automations and integrations are not connected yet: not in the nav
-  const nav = services.platform.demo ? NAV : NAV.filter((n) => !SIMULATED.has(n.to));
   const { dark, setTheme } = useTheme();
   const { openDialog } = useUiActions();
   const capture = useCaptureStatus();
@@ -153,7 +146,7 @@ export function AppShell() {
           </div>
         )}
         <nav aria-label="Main navigation" className="flex flex-col gap-1 px-2">
-          {nav.map((n) => (
+          {NAV.map((n) => (
             <Link
               key={n.to}
               to={n.to}

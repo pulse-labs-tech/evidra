@@ -137,12 +137,12 @@ function SettingsScreen() {
           <Panel className="p-6">
             <Heading>Privacy & storage</Heading>
             <p className="my-3 text-sm leading-6 text-secondary">
-              {services.platform.demo
-                ? 'Notes, summary edits, and action items are stored on this device and are not synced to other devices.'
-                : 'Meetings, recordings, transcripts and notes are stored on this device only. Nothing is synced or uploaded.'}
+              {
+                'Meetings, recordings, transcripts and notes are stored on this device only. Nothing is synced or uploaded.'
+              }
             </p>
             <Button variant="secondary" onClick={() => openDialog({ id: 'reset-local-data' })}>
-              {services.platform.demo ? 'Reset local data' : 'Delete all meetings'}
+              Delete all meetings
             </Button>
           </Panel>
         </div>

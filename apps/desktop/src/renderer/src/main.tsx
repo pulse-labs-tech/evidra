@@ -6,11 +6,10 @@ import { createProcessMeeting } from './capture/process-meeting';
 import { createDesktopRecorder } from './capture/recorder';
 import './index.css';
 
-// Real data only: no sample workspace (any left by an earlier version is
+// Real data only: the workspace starts empty (sample data left by an earlier version is
 // removed), meetings come from recordings and uploads transcribed here.
 const repository = createLocalRepository({
   storage: localStorage,
-  seed: 'empty',
   profile: {
     name: window.evidra.userName.trim() || 'You',
     workspace: 'My workspace',
@@ -26,7 +25,6 @@ const router = createWorkspaceRouter({
     ask: createTranscriptSearch(repository),
     platform: {
       kind: 'desktop',
-      demo: false,
       saveFile: (name, content) => window.evidra.saveFile(name, content),
       speechModel: window.evidra.speechModel,
       recorder,

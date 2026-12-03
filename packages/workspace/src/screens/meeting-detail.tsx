@@ -26,7 +26,6 @@ import { useState } from 'react';
 import { z } from 'zod';
 import { AskPanel } from '../components/ask-panel';
 import { prefetchMeeting, queries, useRenameMeeting } from '../data/queries';
-import { ActionItems } from '../meeting/action-items';
 import { ActivityTab } from '../meeting/activity-tab';
 import { AudioPlayer, WAVEFORM_BARS } from '../meeting/audio-player';
 import { MiniPlayer } from '../meeting/mini-player';
@@ -58,7 +57,7 @@ export const meetingRoute = createRoute({
 
 function MeetingDetailScreen() {
   const services = useServices();
-  const { demo, recordings } = services.platform;
+  const { recordings } = services.platform;
   const queryClient = useQueryClient();
   const { meetingId } = meetingRoute.useParams();
   const { tab, t, from } = meetingRoute.useSearch();
@@ -66,10 +65,8 @@ function MeetingDetailScreen() {
   const { openDialog, notify } = useUiActions();
   const { data: m } = useSuspenseQuery(queries.meeting(services, meetingId));
   const { data: segments } = useSuspenseQuery(queries.segments(services, meetingId));
-  const { data: automation } = useSuspenseQuery(queries.automation(services));
-  // recorded or uploaded and transcribed on this device: real audio, no sample summary or sync
-  const onDevice = m ? isOnDeviceMeeting(m) : false;
-  const src = onDevice ? recordings?.url(meetingId) : undefined;
+  // every meeting is recorded or uploaded and transcribed on this device
+  const src = m && isOnDeviceMeeting(m) ? recordings?.url(meetingId) : undefined;
   const { data: peaks } = useQuery({
     ...queries.peaks(services, meetingId, WAVEFORM_BARS),
     enabled: src !== undefined,
@@ -118,20 +115,11 @@ function MeetingDetailScreen() {
                 <span>{m.participants.length} participants</span>
               </>
             )}
-            {onDevice && <Badge icon="mic">{m.tag}</Badge>}
+            <Badge icon="mic">{m.tag}</Badge>
             <Badge icon="shield">Stored on this device</Badge>
           </div>
         </div>
         <div className="flex gap-2">
-          {demo && (
-            <Button
-              variant="secondary"
-              icon="users"
-              onClick={() => openDialog({ id: 'share-meeting', meetingId })}
-            >
-              Share
-            </Button>
-          )}
           <Button variant="secondary" icon="upload" onClick={() => void exportMeeting()}>
             Export
           </Button>
@@ -162,29 +150,15 @@ function MeetingDetailScreen() {
             />
           )}
           {tab === 'overview' && <OverviewTab meeting={m} segments={segments} onCite={cite} />}
-          {tab === 'actions' &&
-            (onDevice ? (
-              <>
-                <Heading>Action items</Heading>
-                <p className="mt-4 max-w-prose text-sm leading-6 text-secondary">
-                  Action items are extracted by AI, which is not connected yet. Use Notes to keep
-                  your own, and “Save to notes” in the transcript to quote a passage with its time.
-                </p>
-              </>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Heading>Action items</Heading>
-                  <Badge tone="ai" icon="spark">
-                    Extracted by AI
-                  </Badge>
-                </div>
-                <ActionItems meetingId={meetingId} segments={segments} onCite={cite} />
-                <p className="mt-5 text-xs text-secondary">
-                  Changes save on this device. No external task system is connected.
-                </p>
-              </>
-            ))}
+          {tab === 'actions' && (
+            <>
+              <Heading>Action items</Heading>
+              <p className="mt-4 max-w-prose text-sm leading-6 text-secondary">
+                Action items are extracted by AI, which is not connected yet. Use Notes to keep your
+                own, and “Save to notes” in the transcript to quote a passage with its time.
+              </p>
+            </>
+          )}
           {tab === 'notes' && <NotesTab meetingId={meetingId} />}
           {tab === 'ask' && (
             <AskPanel
@@ -207,13 +181,7 @@ function MeetingDetailScreen() {
             className="hidden xl:block"
             playback={playback}
             peaks={src ? (peaks ?? undefined) : undefined}
-            note={
-              src
-                ? 'Played from the recording on this device.'
-                : onDevice
-                  ? 'The recording is kept on this device; playback is not available here.'
-                  : 'Audio playback arrives with capture.'
-            }
+            note="Played from the recording on this device."
           />
           <Panel className="p-5">
             <Heading level={3}>Participants</Heading>
@@ -231,42 +199,13 @@ function MeetingDetailScreen() {
           </Panel>
           <Panel className="p-5">
             <Heading level={3}>Processing status</Heading>
-            {onDevice ? (
-              <>
-                <p className="mt-4 flex gap-2 text-sm">
-                  <Icon name="check" className="text-success" />
-                  Transcribed on this device
-                </p>
-                <p className="mt-2 text-sm leading-6 text-secondary">
-                  Speakers, summary and action items are not connected yet.
-                </p>
-              </>
-            ) : (
-              <p className="mt-4 flex gap-2 text-sm">
-                <Icon name="check" className="text-success" />
-                Transcript & summary ready
-              </p>
-            )}
-            {onDevice ? null : automation.jiraSync === 'failed' ? (
-              <>
-                <p className="mt-4 flex items-center gap-2 text-sm text-warning">
-                  <Icon name="warning" />
-                  Jira sync failed
-                </p>
-                <p className="mt-2 text-sm leading-6 text-secondary">
-                  Meeting data is safe. Reconnect Jira to retry only this step.
-                </p>
-                <Link
-                  to="/automations"
-                  search={{ tab: 'history' }}
-                  className={cn(buttonClass('secondary'), 'mt-3')}
-                >
-                  Review failed step
-                </Link>
-              </>
-            ) : (
-              demo && <p className="mt-4 text-sm text-success">Jira sync completed</p>
-            )}
+            <p className="mt-4 flex gap-2 text-sm">
+              <Icon name="check" className="text-success" />
+              Transcribed on this device
+            </p>
+            <p className="mt-2 text-sm leading-6 text-secondary">
+              Speakers, summary and action items are not connected yet.
+            </p>
           </Panel>
         </aside>
       </div>

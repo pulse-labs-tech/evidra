@@ -20,12 +20,9 @@ export function dailyActivity(
   {
     weeks = 26,
     now = new Date(),
-    history = () => 0,
   }: {
     weeks?: number;
     now?: Date;
-    /** meetings recorded before this workspace's data, per ISO date */
-    history?: (date: string) => number;
   } = {},
 ): DayActivity[] {
   const counts = new Map<string, number>();
@@ -41,7 +38,7 @@ export function dailyActivity(
     d.setDate(first.getDate() + i);
     const date = isoDate(d);
     // days after today have nothing yet
-    const value = date > today ? 0 : (counts.get(date) ?? 0) + history(date);
+    const value = date > today ? 0 : (counts.get(date) ?? 0);
     return { date, value };
   });
 }
@@ -69,17 +66,4 @@ export function weekToDate(days: DayActivity[], now = new Date()) {
     current: sum(week.slice(0, elapsed)),
     previous: sum(days.slice(-14, -7).slice(0, elapsed)),
   };
-}
-
-/**
- * Deterministic sample history for the demo workspace: a few meetings on
- * weekdays, rarely on weekends, the same on every reload.
- */
-export function sampleHistory(date: string) {
-  let h = 2166136261;
-  for (const ch of date) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  const r = ((h >>> 0) % 1000) / 1000;
-  const weekday = new Date(`${date}T12:00:00`).getDay();
-  if (weekday === 0 || weekday === 6) return r > 0.9 ? 1 : 0;
-  return r < 0.15 ? 0 : Math.round(r * 5);
 }

@@ -10,7 +10,7 @@ import { useUiActions } from '../shell/ui-state';
 import { speechModelQuery } from '../data/speech-model';
 
 export function StartMeeting() {
-  const { speechModel } = useServices().platform;
+  const { speechModel, recorder } = useServices().platform;
   const { openDialog } = useUiActions();
   return (
     <Panel className="overflow-hidden">
@@ -19,28 +19,33 @@ export function StartMeeting() {
           <Icon name="mic" className="h-7 w-7" />
         </div>
         <div className="min-w-0 flex-1">
-          <Heading>Record or upload a meeting</Heading>
+          <Heading>
+            {recorder ? 'Record or upload a meeting' : 'Recording needs the desktop app'}
+          </Heading>
           <p className="mt-2 max-w-prose text-sm leading-6 text-secondary">
-            Vietnamese speech is transcribed on this computer with PhoWhisper, every passage with
-            the time it was said. Nothing is uploaded.
+            {recorder
+              ? 'Vietnamese speech is transcribed on this computer with PhoWhisper, every passage with the time it was said. Nothing is uploaded.'
+              : 'Recording and transcription run in the Evidra desktop app, on your computer. This web version has no recorder or speech model, so it shows only meetings stored in this browser.'}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="primary"
-            icon="mic"
-            onClick={() => openDialog({ id: 'new-meeting', method: 'record' })}
-          >
-            Record now
-          </Button>
-          <Button
-            variant="secondary"
-            icon="upload"
-            onClick={() => openDialog({ id: 'new-meeting', method: 'upload' })}
-          >
-            Upload a file
-          </Button>
-        </div>
+        {recorder && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="primary"
+              icon="mic"
+              onClick={() => openDialog({ id: 'new-meeting', method: 'record' })}
+            >
+              Record now
+            </Button>
+            <Button
+              variant="secondary"
+              icon="upload"
+              onClick={() => openDialog({ id: 'new-meeting', method: 'upload' })}
+            >
+              Upload a file
+            </Button>
+          </div>
+        )}
       </div>
       {speechModel ? <ModelReminder model={speechModel} /> : <PrivacyNote />}
     </Panel>

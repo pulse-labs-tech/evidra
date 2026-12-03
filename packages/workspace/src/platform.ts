@@ -30,20 +30,14 @@ export type RecordingFiles = {
 
 export type WorkspacePlatform = {
   kind: 'web' | 'desktop';
-  /**
-   * The web demo: the sample workspace, with the calendar, integrations,
-   * automations, sharing and AI answers simulated (and labelled so). False:
-   * real data only — what is not connected is hidden or says so.
-   */
-  demo: boolean;
   /** Hands a generated file to the user (download on web, save dialog on desktop). */
   saveFile(name: string, content: string, type: string): Promise<'saved' | 'cancelled'>;
   /**
    * Turns a finished capture into a meeting, reporting progress 0–100.
-   * Omitted → the simulated processor, which ends on the sample meeting.
+   * Omitted (web) → capture is unavailable and says the desktop app is needed.
    */
   processMeeting?: ProcessMeeting;
-  /** Real audio capture (desktop). Omitted → recording is simulated. */
+  /** Real audio capture (desktop). Omitted (web) → nothing can be recorded here. */
   recorder?: CaptureRecorder;
   speechModel?: SpeechModel;
   recordings?: RecordingFiles;

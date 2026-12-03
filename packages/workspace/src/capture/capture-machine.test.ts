@@ -4,15 +4,29 @@ import {
   type CaptureRecorder,
   createCaptureMachine,
   type ProcessMeeting,
-  simulatedProcessing,
+  unavailableProcessing,
 } from './capture-machine';
+
+// ten steps of 10% every 700 ms, then a finished meeting
+const steppedProcessing: ProcessMeeting = ({ onProgress, onDone }) => {
+  let percent = 0;
+  const timer = setInterval(() => {
+    percent = Math.min(100, percent + 10);
+    onProgress(percent);
+    if (percent === 100) {
+      clearInterval(timer);
+      onDone({ meetingId: 'rec-1' });
+    }
+  }, 700);
+  return () => clearInterval(timer);
+};
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('capture machine', () => {
   it('counts recording time only while running', () => {
-    const actor = createActor(createCaptureMachine()).start();
+    const actor = createActor(createCaptureMachine(steppedProcessing)).start();
     actor.send({ type: 'START', title: ' Sync ', method: 'record' });
     vi.advanceTimersByTime(3000);
     actor.send({ type: 'PAUSE' });
@@ -25,7 +39,7 @@ describe('capture machine', () => {
   });
 
   it('processes after the recording ends and becomes ready at 100%', () => {
-    const actor = createActor(createCaptureMachine()).start();
+    const actor = createActor(createCaptureMachine(steppedProcessing)).start();
     actor.send({ type: 'START', title: '', method: 'record' });
     actor.send({ type: 'END' });
     expect(actor.getSnapshot().value).toBe('processing');
@@ -53,7 +67,7 @@ describe('capture machine', () => {
 
   it('passes the audio source choice to the recorder', () => {
     const recorder = fakeRecorder();
-    const actor = createActor(createCaptureMachine(simulatedProcessing, recorder)).start();
+    const actor = createActor(createCaptureMachine(steppedProcessing, recorder)).start();
     actor.send({ type: 'START', title: '', method: 'join', systemAudio: false });
     actor.send({ type: 'END' });
     vi.advanceTimersByTime(7000);
@@ -65,16 +79,17 @@ describe('capture machine', () => {
     ]);
   });
 
-  it('ends simulated processing on the sample meeting', () => {
-    const actor = createActor(createCaptureMachine()).start();
+  it('fails honestly when the host cannot process captures', () => {
+    const actor = createActor(createCaptureMachine(unavailableProcessing)).start();
     actor.send({ type: 'START', title: '', method: 'upload' });
-    vi.advanceTimersByTime(7000);
-    expect(actor.getSnapshot().context.result).toEqual({ meetingId: 'product', sample: true });
+    const { value, context } = actor.getSnapshot();
+    expect(value).toBe('failed');
+    expect(context.error).toMatch(/desktop app/);
   });
 
   it('drives the host recorder: start, pause, resume, stop on END', async () => {
     const recorder = fakeRecorder();
-    const actor = createActor(createCaptureMachine(simulatedProcessing, recorder)).start();
+    const actor = createActor(createCaptureMachine(steppedProcessing, recorder)).start();
     actor.send({ type: 'START', title: '', method: 'record' });
     actor.send({ type: 'PAUSE' });
     actor.send({ type: 'RESUME' });
@@ -83,9 +98,9 @@ describe('capture machine', () => {
     expect(recorder.calls).toEqual(['start:record:mic+system', 'pause', 'resume', 'stop']);
   });
 
-  it('leaves methods the recorder does not handle simulated', () => {
+  it('leaves methods the recorder does not handle alone', () => {
     const recorder = fakeRecorder();
-    const actor = createActor(createCaptureMachine(simulatedProcessing, recorder)).start();
+    const actor = createActor(createCaptureMachine(steppedProcessing, recorder)).start();
     actor.send({ type: 'START', title: '', method: 'link' });
     actor.send({ type: 'END' });
     expect(recorder.calls).toEqual([]);
@@ -93,7 +108,7 @@ describe('capture machine', () => {
 
   it('fails a recording that cannot start, without offering a retry', async () => {
     const recorder = fakeRecorder(() => Promise.reject(new Error('Microphone access is blocked')));
-    const actor = createActor(createCaptureMachine(simulatedProcessing, recorder)).start();
+    const actor = createActor(createCaptureMachine(steppedProcessing, recorder)).start();
     actor.send({ type: 'START', title: '', method: 'record' });
     await vi.waitFor(() => expect(actor.getSnapshot().value).toBe('failed'));
     expect(actor.getSnapshot().context.error).toBe('Microphone access is blocked');
@@ -109,7 +124,7 @@ describe('capture machine', () => {
     const processor: ProcessMeeting = ({ onDone, onError }) => {
       attempt += 1;
       if (attempt === 1) onError('Model is not downloaded');
-      else onDone({ meetingId: 'rec-1', sample: false });
+      else onDone({ meetingId: 'rec-1' });
       return () => {};
     };
     const actor = createActor(createCaptureMachine(processor)).start();
@@ -121,7 +136,7 @@ describe('capture machine', () => {
   });
 
   it('ignores START while a recording is running', () => {
-    const actor = createActor(createCaptureMachine()).start();
+    const actor = createActor(createCaptureMachine(steppedProcessing)).start();
     actor.send({ type: 'START', title: 'First', method: 'record' });
     actor.send({ type: 'START', title: 'Second', method: 'upload' });
     expect(actor.getSnapshot().context.title).toBe('First');

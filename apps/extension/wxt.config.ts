@@ -13,7 +13,7 @@ export default defineConfig({
     name: 'Evidra',
     description: 'Capture meetings with consent and keep the evidence behind every decision.',
     // activeTab: read the current tab's URL only when the user opens the popup
-    permissions: ['activeTab', 'storage'],
+    permissions: ['activeTab'],
     action: { default_title: 'Evidra' },
   },
 });

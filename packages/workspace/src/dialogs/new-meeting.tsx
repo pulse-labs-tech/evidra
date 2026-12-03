@@ -2,7 +2,7 @@
 
 import { Button, cn, field, type Glyph, Icon, Input, Select } from '@evidra/ui';
 import { useNavigate } from '@tanstack/react-router';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { CaptureContext } from '../capture/capture-context';
 import type { CaptureMethod } from '../capture/capture-machine';
 import { useServices } from '../services';
@@ -15,24 +15,16 @@ const METHODS: { id: CaptureMethod; label: string; icon: Glyph }[] = [
   { id: 'link', label: 'Paste meeting link', icon: 'link' },
 ];
 
-// the demo's settings: shown, not applied
-const QUICK_SETTINGS = [
-  ['Language', 'Auto detect', 'Tiếng Việt', 'English'],
-  ['Template', 'General meeting', 'Product sync'],
-  ['Audio source', 'Microphone + system', 'Microphone'],
-  ['Processing', 'On this device', 'Cloud'],
-] as const;
-
 /** "Họp tuần 12.m4a" → "Họp tuần 12" */
 const fileTitle = (file: File) => file.name.replace(/\.[^.]+$/, '').trim();
 
 export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string }) {
   const capture = CaptureContext.useActorRef();
-  const { demo, recorder } = useServices().platform;
+  const { recorder } = useServices().platform;
   const navigate = useNavigate();
   const { closeDialog } = useUiActions();
-  // real data only: offer just the methods this device captures for real
-  const methods = demo ? METHODS : METHODS.filter((m) => recorder?.records(m.id));
+  // offer just the methods this device captures for real
+  const methods = METHODS.filter((m) => recorder?.records(m.id));
   const [method, setMethod] = useState<CaptureMethod>(
     props.method && methods.some((m) => m.id === props.method) ? props.method : 'record',
   );
@@ -41,11 +33,27 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
   const [file, setFile] = useState<File | null>(null);
   const [systemAudio, setSystemAudio] = useState(true);
   const [consent, setConsent] = useState(false);
-  const [quick, setQuick] = useState(false);
-  const quickId = useId();
   const real = recorder?.records(method) ?? false;
   const upload = method === 'upload';
   const canChooseAudio = real && !upload && (recorder?.systemAudio ?? false);
+
+  if (!recorder || !methods.length) {
+    return (
+      <div className="py-4">
+        <p className="text-sm leading-6">
+          Recording, joining and transcribing happen on your computer, so they need the Evidra
+          desktop app.
+        </p>
+        <p className="mt-3 text-sm leading-6 text-secondary">
+          Nothing is recorded or transcribed in the browser. Meetings you capture in the desktop app
+          stay on that computer.
+        </p>
+        <Button variant="secondary" className="mt-5 w-full" onClick={closeDialog}>
+          Close
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <form
@@ -134,34 +142,7 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
           </Select>
         </label>
       )}
-      {demo && (
-        <>
-          <Button
-            type="button"
-            onClick={() => setQuick(!quick)}
-            aria-expanded={quick}
-            aria-controls={quickId}
-            className="my-3 w-full justify-between px-0"
-          >
-            Quick settings<span aria-hidden="true">{quick ? '−' : '+'}</span>
-          </Button>
-          {quick && (
-            <div id={quickId} className="mb-4 grid grid-cols-2 gap-3">
-              {QUICK_SETTINGS.map(([label, ...options]) => (
-                <label className="text-sm" key={label}>
-                  {label}
-                  <Select className={`${field} mt-2 w-full`}>
-                    {options.map((o) => (
-                      <option key={o}>{o}</option>
-                    ))}
-                  </Select>
-                </label>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-      <div className={cn('rounded-lg border border-line bg-canvas p-4', !demo && 'mt-5')}>
+      <div className={'mt-5 rounded-lg border border-line bg-canvas p-4'}>
         <div className="mb-2 flex items-center gap-2 text-sm font-medium">
           <Icon name="shield" className="h-4 w-4" />
           Privacy & consent
@@ -178,16 +159,12 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
         </label>
       </div>
       <p className="my-4 text-xs leading-5 text-secondary">
-        {real
-          ? upload
-            ? 'The file is read and transcribed in Vietnamese on this device (PhoWhisper); nothing is uploaded. Most audio and video files work: MP3, M4A, WAV, MP4, WebM.'
-            : `Records ${canChooseAudio && systemAudio ? 'your microphone and what this computer plays (the other participants)' : 'your microphone'} on this device${method === 'join' ? '; the meeting link opens in your browser' : ''}. The Vietnamese transcript (PhoWhisper) is made here after the meeting; nothing is uploaded.`
-          : recorder
-            ? 'This capture method is not connected yet: the session runs on sample data.'
-            : 'Audio capture is not connected yet: the session runs on sample data.'}
+        {upload
+          ? 'The file is read and transcribed in Vietnamese on this device (PhoWhisper); nothing is uploaded. Most audio and video files work: MP3, M4A, WAV, MP4, WebM.'
+          : `Records ${canChooseAudio && systemAudio ? 'your microphone and what this computer plays (the other participants)' : 'your microphone'} on this device${method === 'join' ? '; the meeting link opens in your browser' : ''}. The Vietnamese transcript (PhoWhisper) is made here after the meeting; nothing is uploaded.`}
       </p>
       <Button type="submit" variant="primary" disabled={!consent} icon="arrow" className="w-full">
-        {upload ? (real ? 'Start transcribing' : 'Start processing') : 'Start recording'}
+        {upload ? 'Start transcribing' : 'Start recording'}
       </Button>
     </form>
   );

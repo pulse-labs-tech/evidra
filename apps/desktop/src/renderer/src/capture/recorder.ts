@@ -25,7 +25,7 @@ type Session = {
   streams: MediaStream[];
 };
 
-/** Record and Join capture this device's audio and uploads are read here; only link is simulated. */
+/** Record and Join capture this device's audio and uploads are read here; a meeting link alone cannot be captured. */
 const RECORDED: ReadonlySet<CaptureMethod> = new Set(['record', 'join', 'upload']);
 
 /**

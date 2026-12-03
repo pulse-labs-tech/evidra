@@ -11,7 +11,7 @@ type Notice = { text: string; icon: Glyph; go: () => Promise<void> };
 
 /**
  * What needs the user, from real state: the capture that just finished or
- * failed, action items without an owner or date, and (demo) the failed sync.
+ * failed, and action items without an owner or date.
  */
 export function useNotifications(): Notice[] {
   const services = useServices();
@@ -20,24 +20,13 @@ export function useNotifications(): Notice[] {
   const result = useCaptureResult();
   const { data: actionItems } = useSuspenseQuery(queries.actionItems(services));
   const { data: meetings } = useSuspenseQuery(queries.meetings(services));
-  const { data: automation } = useSuspenseQuery(queries.automation(services));
   const open = needsAttention(actionItems);
   const openIn = meetings.find(
     (m) => m.id === actionItems.find((a) => !a.done && (!a.owner || !a.due))?.meetingId,
   );
-  const created = result && !result.sample ? meetings.find((m) => m.id === result.meetingId) : null;
+  const created = result ? meetings.find((m) => m.id === result.meetingId) : null;
 
   const notices: (Notice | false | null | undefined)[] = [
-    services.platform.demo && {
-      text: 'Transcript and cited summary ready',
-      icon: 'bell',
-      go: () =>
-        navigate({
-          to: '/meetings/$meetingId',
-          params: { meetingId: 'product' },
-          search: { tab: 'overview' },
-        }),
-    },
     capture.ready &&
       created && {
         text: `Transcript ready · ${created.title}`,
@@ -60,11 +49,6 @@ export function useNotifications(): Notice[] {
             search: { tab: 'actions' },
           }),
       },
-    automation.jiraSync === 'failed' && {
-      text: 'Jira sync needs reconnection',
-      icon: 'warning',
-      go: () => navigate({ to: '/automations', search: { tab: 'history' } }),
-    },
   ];
   return notices.filter((n) => !!n);
 }

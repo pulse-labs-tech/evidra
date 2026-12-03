@@ -1,7 +1,6 @@
 import { createRoute, useNavigate } from '@tanstack/react-router';
 import { AskPanel } from '../components/ask-panel';
 import { rootRoute } from '../routes/root';
-import { useServices } from '../services';
 import { PageTitle } from '../shell/page-title';
 
 export const askRoute = createRoute({
@@ -12,11 +11,10 @@ export const askRoute = createRoute({
 
 function AskScreen() {
   const navigate = useNavigate();
-  const search = useServices().ask.mode === 'search';
   return (
     <>
       <PageTitle
-        text={search ? 'Search your meetings' : 'Ask your workspace'}
+        text="Search your meetings"
         description="Every answer should lead back to evidence."
       />
       {/* each claim names the meeting that holds its evidence */}

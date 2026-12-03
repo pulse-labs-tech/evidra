@@ -2,8 +2,8 @@
 // today it is backed by local storage (createLocalRepository), later by the
 // API client with the same interface.
 
-import { type DayActivity, dailyActivity, sampleHistory } from './activity';
-import { createSampleWorkspace, withoutSampleData } from './sample';
+import { type DayActivity, dailyActivity } from './activity';
+import { withoutSampleData } from './legacy';
 import {
   type ActionItem,
   type ActionItemPatch,
@@ -51,7 +51,7 @@ export interface WorkspaceRepository {
   getAutomation(): Promise<Automation>;
   updateAutomation(patch: Partial<Automation>): Promise<Automation>;
 
-  /** Back to the starting workspace (sample or empty), keeping the profile and connections. */
+  /** Back to an empty workspace, keeping the profile and connections. */
   resetLocalData(): Promise<void>;
 }
 
@@ -93,29 +93,22 @@ export function createLocalRepository({
   storage,
   now = () => new Date(),
   id = () => crypto.randomUUID(),
-  seed = 'sample',
   profile = { name: 'You', workspace: 'My workspace', language: 'auto' },
 }: {
   storage: KeyValueStorage;
   now?: () => Date;
   id?: () => string;
-  /**
-   * 'sample': start from (and reset to) the sample workspace — the web demo.
-   * 'empty': real data only; sample data stored by an earlier version is removed.
-   */
-  seed?: 'sample' | 'empty';
   /** the profile an empty workspace starts with */
   profile?: Profile;
 }): WorkspaceRepository {
-  const fresh = () =>
-    seed === 'sample' ? createSampleWorkspace(now()) : createEmptyWorkspace(profile);
+  const fresh = () => createEmptyWorkspace(profile);
   // Invalid or missing data falls back to a fresh workspace, never to a crash.
   const read = (): WorkspaceDocument => {
     try {
       const raw = storage.getItem(STORAGE_KEY);
       const parsed = raw ? WorkspaceDocumentSchema.safeParse(JSON.parse(raw)) : null;
       if (parsed?.success) {
-        return seed === 'sample' ? parsed.data : withoutSampleData(parsed.data, profile);
+        return withoutSampleData(parsed.data, profile);
       }
     } catch {
       // unreadable JSON: same as missing
@@ -174,13 +167,7 @@ export function createLocalRepository({
         delete d.notes[meetingId];
       }),
 
-    // the sample's made-up history fills the demo's chart; real data has none
-    dailyActivity: async (weeks) =>
-      dailyActivity(doc.meetings, {
-        weeks,
-        now: now(),
-        history: seed === 'sample' ? sampleHistory : undefined,
-      }),
+    dailyActivity: async (weeks) => dailyActivity(doc.meetings, { weeks, now: now() }),
 
     listActionItems: async (meetingId) =>
       clone(meetingId ? doc.actionItems.filter((a) => a.meetingId === meetingId) : doc.actionItems),

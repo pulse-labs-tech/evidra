@@ -29,11 +29,9 @@ import {
 } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
 import { CaptureClock, CaptureProgressValue } from '../capture/capture-clock';
-import { useCaptureResult, useCaptureStatus } from '../capture/capture-context';
+import { useCaptureStatus } from '../capture/capture-context';
 import { StartMeeting } from '../components/start-meeting';
-import { UpcomingMeeting } from '../components/upcoming-meeting';
 import { queries } from '../data/queries';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
@@ -67,10 +65,8 @@ function HomeScreen() {
   const navigate = useNavigate();
   const { openDialog } = useUiActions();
   const capture = useCaptureStatus();
-  const captureResult = useCaptureResult();
   const { data: meetings } = useSuspenseQuery(queries.meetings(services));
   const { data: actionItems } = useSuspenseQuery(queries.actionItems(services));
-  const { data: automation } = useSuspenseQuery(queries.automation(services));
   const { data: profile } = useSuspenseQuery(queries.profile(services));
   const { data: activity } = useSuspenseQuery(queries.dailyActivity(services));
   const weeks = weeklyActivity(activity);
@@ -82,14 +78,10 @@ function HomeScreen() {
     value: w.value,
     label: months[i] !== months[i - 1] ? months[i]! : '',
   }));
-  const [dismissed, setDismissed] = useState(false);
   const open = needsAttention(actionItems);
   // the meeting the first item needing an owner or a date belongs to
   const firstOpen = actionItems.find((a) => !a.done && (!a.owner || !a.due));
   const openMeeting = meetings.find((m) => m.id === firstOpen?.meetingId);
-  const jiraFailed = automation.jiraSync === 'failed';
-  const { demo } = services.platform;
-  const search = services.ask.mode === 'search';
 
   return (
     <>
@@ -105,8 +97,8 @@ function HomeScreen() {
           {/* the actions arrive just after the headline locks (~850ms) */}
           <div className="mt-7 flex flex-wrap gap-3 motion-safe:animate-hero-rise motion-safe:[animation-delay:700ms]">
             <Link to="/ask" className={buttonClass('primary')}>
-              <Icon name={search ? 'search' : 'spark'} />
-              {search ? 'Search meetings' : 'Ask Evidra'}
+              <Icon name="search" />
+              Search meetings
             </Link>
             <Link to="/meetings" className={buttonClass('secondary')}>
               View meetings
@@ -140,26 +132,8 @@ function HomeScreen() {
             Return to recording
           </Link>
         </Panel>
-      ) : !demo ? (
-        // no calendar is connected: nothing is "up next"
-        <StartMeeting />
-      ) : !dismissed ? (
-        <UpcomingMeeting onDismiss={() => setDismissed(true)} />
       ) : (
-        <Panel className="p-6">
-          <Heading>No upcoming meetings</Heading>
-          <p className="mt-2 text-sm text-secondary">
-            Start a recording or upload an existing conversation.
-          </p>
-          <Button
-            variant="primary"
-            className="mt-4"
-            icon="plus"
-            onClick={() => openDialog({ id: 'new-meeting' })}
-          >
-            New meeting
-          </Button>
-        </Panel>
+        <StartMeeting />
       )}
 
       {capture.processing && (
@@ -168,11 +142,7 @@ function HomeScreen() {
             {capture.failed ? (
               'Processing stopped · Your meeting needs attention'
             ) : capture.ready ? (
-              captureResult?.sample === false ? (
-                'Transcript ready · Made on this device'
-              ) : (
-                'Transcript ready · Jira sync needs attention'
-              )
+              'Transcript ready · Made on this device'
             ) : (
               <>
                 Processing your meeting · <CaptureProgressValue />%
@@ -188,7 +158,7 @@ function HomeScreen() {
 
       <div className="mb-4 mt-8 flex items-center gap-2">
         <Heading>Needs attention</Heading>
-        <Badge>{open + (jiraFailed ? 1 : 0)}</Badge>
+        <Badge>{open}</Badge>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         {open > 0 && openMeeting && (
@@ -205,16 +175,7 @@ function HomeScreen() {
             />
           </Link>
         )}
-        {jiraFailed && (
-          <Link to="/automations" search={{ tab: 'history' }} className={cn(cardLink, 'group')}>
-            <AttentionCard
-              icon="workflow"
-              title="Jira sync needs reconnecting"
-              detail="Your transcript and meeting data are safe."
-            />
-          </Link>
-        )}
-        {open === 0 && !jiraFailed && (
+        {open === 0 && (
           <p className="text-sm text-secondary">You’re all caught up. No items need attention.</p>
         )}
       </div>
@@ -301,7 +262,7 @@ function HomeScreen() {
         </Panel>
       )}
 
-      {!capture.recording && (
+      {!capture.recording && services.platform.recorder && (
         <Button
           variant="primary"
           icon="mic"
@@ -310,22 +271,6 @@ function HomeScreen() {
         >
           Record
         </Button>
-      )}
-
-      {/* with real data the start panel above offers the upload */}
-      {demo && (
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-line-strong px-5 py-3">
-          <span className="flex items-center gap-2 text-sm text-secondary">
-            <Icon name="upload" className="h-4 w-4" />
-            Have a recording already? Bring the conversation here.
-          </span>
-          <Button
-            className="group"
-            onClick={() => openDialog({ id: 'new-meeting', method: 'upload' })}
-          >
-            Upload a file <Icon name="arrow" className={cn('h-4 w-4', chevronNudge)} />
-          </Button>
-        </div>
       )}
     </>
   );

@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createSampleAskService, createTranscriptSearch, type TranscriptSource } from './ask';
-import { createSampleWorkspace } from './sample';
+import { createTranscriptSearch, type TranscriptSource } from './ask';
 import type { Meeting, Segment } from './schemas';
-
-const NOW = new Date('2026-12-02T10:00:00');
 
 const meeting = (id: string, startedAt: string): Meeting => ({
   id,
@@ -73,26 +70,5 @@ describe('transcript search', () => {
     expect((await search.ask('Ai thắng trận bóng đá?', 'Entire workspace')).kind).toBe('uncertain');
     // only function words: nothing to look for
     expect((await search.ask('Khi nào thì sao?', 'Entire workspace')).kind).toBe('uncertain');
-  });
-});
-
-describe('sample ask service', () => {
-  const doc = createSampleWorkspace(NOW);
-  const sample = createSampleAskService(source(doc.meetings, doc.segments));
-
-  it('answers topical questions with cited claims', async () => {
-    const answer = await sample.ask('What decisions were made?', 'This meeting');
-    expect(answer).toMatchObject({
-      kind: 'evidence',
-      claims: [
-        { meetingId: 'product', sourceSeconds: 154 },
-        { meetingId: 'product', sourceSeconds: 318 },
-      ],
-    });
-  });
-
-  it('says when there is not enough evidence', async () => {
-    const answer = await sample.ask('Who won the match?', 'Entire workspace');
-    expect(answer.kind).toBe('uncertain');
   });
 });

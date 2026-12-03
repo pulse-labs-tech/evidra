@@ -1,8 +1,7 @@
 // Desktop processMeeting: the recorded take, or the uploaded file decoded into
 // one, is transcribed on this device (PhoWhisper medium in main's utility
 // process) and saved as a new meeting with VAD-timed segments; the meeting
-// keeps the recording's id. A method the recorder does not capture (link)
-// keeps the simulated processor and says so.
+// keeps the recording's id.
 
 import {
   formatTime,
@@ -10,7 +9,7 @@ import {
   transcriptSegments,
   type WorkspaceRepository,
 } from '@evidra/core';
-import { type ProcessMeeting, simulatedProcessing } from '@evidra/workspace';
+import { type ProcessMeeting, unavailableProcessing } from '@evidra/workspace';
 import type { DesktopApi, TranscribeProgress } from '../../../shared/api';
 import type { DesktopRecorder } from './recorder';
 
@@ -37,7 +36,7 @@ export function createProcessMeeting({
   repository: WorkspaceRepository;
 }): ProcessMeeting {
   return (input) => {
-    if (!recorder.records(input.method)) return simulatedProcessing(input);
+    if (!recorder.records(input.method)) return unavailableProcessing(input);
 
     const upload = input.method === 'upload';
     let cancelled = false;
@@ -86,7 +85,6 @@ export function createProcessMeeting({
       recorder.consume();
       input.onDone({
         meetingId: meeting.id,
-        sample: false,
         timing: { audioSeconds: timing.audioSeconds, processingSeconds },
       });
     })().catch((error: unknown) => {

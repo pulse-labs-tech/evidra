@@ -1,6 +1,6 @@
 // Recording playback. With a `src` (a recording on this device) an <audio>
-// element plays it and drives the state; without one (the web demo) the clock
-// is simulated with the same API.
+// element plays it and drives the state; without one there is no audio, so
+// the store is inert and reports the recording as missing.
 //
 // It is an external store, not React state: the position changes every
 // second while playing, and only its readers may re-render on it. Read with
@@ -33,7 +33,7 @@ export function createPlayback(durationSeconds: number, src?: string) {
     playing: false,
     speed: '1',
     volume: 1,
-    failed: false,
+    failed: src === undefined,
   };
   const listeners = new Set<() => void>();
   const emit = (patch: Partial<State>) => {
@@ -111,32 +111,15 @@ export function createPlayback(durationSeconds: number, src?: string) {
     };
   }
 
-  let timer = 0;
-  const set = (patch: Partial<State>) => {
-    const next = { ...state, ...patch };
-    next.position = clamp(next.position);
-    // playback stops by itself at the end of the recording
-    if (next.position >= state.duration) next.playing = false;
-    const restartClock = next.playing !== state.playing || next.speed !== state.speed;
-    emit(next);
-    if (restartClock) {
-      window.clearInterval(timer);
-      if (state.playing) {
-        timer = window.setInterval(
-          () => set({ position: state.position + Number(state.speed) }),
-          1000,
-        );
-      }
-    }
-  };
+  const none = () => {};
   return {
     ...base,
-    connect: () => () => set({ playing: false }),
-    seek: (position: number) => set({ position }),
-    play: () => set({ playing: true }),
-    toggle: () => set({ playing: !state.playing }),
-    setSpeed: (speed: Speed) => set({ speed }),
-    setVolume: (volume: number) => set({ volume }),
+    connect: () => none,
+    seek: none,
+    play: none,
+    toggle: none,
+    setSpeed: none,
+    setVolume: none,
   };
 }
 

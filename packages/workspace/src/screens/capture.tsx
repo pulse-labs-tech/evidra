@@ -14,7 +14,7 @@ import {
 } from '@evidra/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useReadElapsed } from '../capture/capture-clock';
 import {
   CaptureContext,
@@ -26,15 +26,12 @@ import {
   useCaptureStatus,
 } from '../capture/capture-context';
 import type { CaptureMethod, CaptureRecorder } from '../capture/capture-machine';
-import { LiveTranscript, liveSourceId } from '../capture/live-transcript';
 import { RecordingControls } from '../capture/recording-controls';
-import { RecordingNotes } from '../capture/recording-notes';
 import { queries, useSaveNotes } from '../data/queries';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { PageTitle } from '../shell/page-title';
 import { useUiActions } from '../shell/ui-state';
-import { useOnline } from '../shell/use-online';
 
 export const liveRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -64,16 +61,10 @@ function LiveScreen() {
   const capture = useCaptureStatus();
   const send = useCaptureSend();
   const readElapsed = useReadElapsed();
-  const online = useOnline();
   const { openDialog, notify } = useUiActions();
   const { data: notes = '' } = useQuery(queries.notes(services, DRAFT_NOTES));
   const saveNotes = useSaveNotes(DRAFT_NOTES);
-  const method = CaptureContext.useSelector((s) => s.context.method);
   const recorder = services.platform.recorder;
-  // the desktop app records this method for real; everything else is simulated
-  const real = recorder?.records(method) ?? false;
-  // the turn a key moment was opened from (simulated session)
-  const [highlighted, setHighlighted] = useState<number | null>(null);
 
   if (!capture.recording) return <NoSession text="No recording in progress" />;
 
@@ -84,20 +75,10 @@ function LiveScreen() {
     notify(`Bookmark added at ${at} · Saved in your notes`);
   };
 
-  const viewSource = (seconds: number) => {
-    setHighlighted(seconds);
-    const turn = document.getElementById(liveSourceId(seconds));
-    turn?.focus({ preventScroll: true });
-    turn?.scrollIntoView({
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      block: 'center',
-    });
-  };
-
   const controls = (
     <RecordingControls
       paused={capture.paused}
-      meter={real && recorder?.level ? <InputLevel recorder={recorder} /> : undefined}
+      meter={recorder?.level ? <InputLevel recorder={recorder} /> : undefined}
       onBookmark={bookmark}
       onTogglePause={() => send({ type: capture.paused ? 'RESUME' : 'PAUSE' })}
       onStop={() => openDialog({ id: 'end-meeting' })}
@@ -110,79 +91,48 @@ function LiveScreen() {
         <div>
           <Heading level={1}>{capture.title || 'Untitled meeting'}</Heading>
           <p className="mt-2 text-sm text-secondary">
-            {real
-              ? 'Recording on this device · The transcript is made when the meeting ends'
-              : 'Audio capture is not connected yet · The conversation below is a sample, played on the recording clock'}
+            Recording on this device · The transcript is made when the meeting ends
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Badge icon="check">Consent confirmed</Badge>
-          {/* a real recording never leaves the device, online or not */}
-          <Badge icon="shield" tone={online || real ? 'neutral' : 'warning'}>
-            {online || real ? 'On this device' : 'Offline · Will sync'}
-          </Badge>
+          {/* a recording never leaves the device, online or not */}
+          <Badge icon="shield">On this device</Badge>
         </div>
       </div>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        {real ? (
-          <Panel className="flex flex-col p-4 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Heading>Transcript</Heading>
-              <Badge icon={capture.paused ? 'pause' : 'mic'}>
-                {capture.paused ? 'Paused' : 'Recording'}
-              </Badge>
-            </div>
-            <p className="mt-3 max-w-prose text-sm leading-6 text-secondary">
-              When you end the meeting, PhoWhisper transcribes the recording in Vietnamese on this
-              computer, with a timestamp for every passage. Nothing leaves the device. Without a GPU
-              this takes about as long as the meeting itself.
-            </p>
-            {controls}
-          </Panel>
-        ) : (
-          <Panel className="flex min-h-[560px] flex-col p-4 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Heading>Live transcript</Heading>
-              <Badge icon={capture.paused ? 'pause' : 'mic'}>
-                {capture.paused ? 'Paused' : 'Recording'}
-              </Badge>
-            </div>
-            <p className="mb-1 mt-2 text-sm text-secondary">
-              {capture.paused
-                ? 'Paused. Resume when you’re ready to continue.'
-                : 'New turns arrive in calm, readable chunks.'}
-            </p>
-            <LiveTranscript highlighted={highlighted} />
-            {controls}
-          </Panel>
-        )}
-        {real ? (
-          <Panel className="p-5">
-            <div className="flex items-center gap-2">
-              <Icon name="spark" className="text-ai" />
-              <Heading level={3}>Meeting assistant</Heading>
-            </div>
-            <p className="mt-4 text-sm leading-6 text-secondary">
-              AI suggestions are not connected yet. Notes you take here stay with the meeting.
-            </p>
-            <label className="mt-6 block text-sm font-medium">
-              Quick note
-              <textarea
-                aria-label="Live meeting note"
-                value={notes}
-                onChange={(e) => saveNotes.mutate(e.target.value)}
-                className={`${field} mt-2 min-h-32 w-full py-3`}
-              />
-            </label>
-          </Panel>
-        ) : (
-          <RecordingNotes
-            paused={capture.paused}
-            notes={notes}
-            onNotesChange={(text) => saveNotes.mutate(text)}
-            onViewSource={viewSource}
-          />
-        )}
+        <Panel className="flex flex-col p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Heading>Transcript</Heading>
+            <Badge icon={capture.paused ? 'pause' : 'mic'}>
+              {capture.paused ? 'Paused' : 'Recording'}
+            </Badge>
+          </div>
+          <p className="mt-3 max-w-prose text-sm leading-6 text-secondary">
+            When you end the meeting, PhoWhisper transcribes the recording in Vietnamese on this
+            computer, with a timestamp for every passage. Nothing leaves the device. Without a GPU
+            this takes about as long as the meeting itself.
+          </p>
+          {controls}
+        </Panel>
+        <Panel className="p-5">
+          <div className="flex items-center gap-2">
+            <Icon name="spark" className="text-ai" />
+            <Heading level={3}>Meeting assistant</Heading>
+          </div>
+          <p className="mt-4 text-sm leading-6 text-secondary">
+            AI suggestions are not connected yet. Notes you take here stay with the meeting.
+          </p>
+          <label className="mt-6 block text-sm font-medium">
+            Quick note
+            <textarea
+              aria-label="Live meeting note"
+              value={notes}
+              onChange={(e) => saveNotes.mutate(e.target.value)}
+              className={`${field} mt-2 min-h-32 w-full py-3`}
+            />
+          </label>
+        </Panel>
       </div>
     </>
   );
@@ -213,15 +163,6 @@ function InputLevel({ recorder }: { recorder: CaptureRecorder }) {
     </span>
   );
 }
-
-const SAMPLE_STAGES = [
-  'Recording uploaded',
-  'Audio normalized',
-  'Transcribing',
-  'Identifying speakers',
-  'Generating cited summary',
-  'Extracting action items',
-];
 
 /** On-device stages, each complete once progress passes `at`. */
 const deviceStages = (method: CaptureMethod) => [
@@ -297,15 +238,12 @@ function ProcessingFailed({ title, canRetry }: { title: string; canRetry: boolea
 }
 
 function ProcessingScreen() {
-  const services = useServices();
   const { processing, failed, canRetry, title } = useCaptureStatus();
   const progress = useCaptureProgress();
   const result = useCaptureResult();
   const method = CaptureContext.useSelector((s) => s.context.method);
   if (!processing) return <NoSession text="Nothing is processing" />;
   if (failed) return <ProcessingFailed title={title} canRetry={canRetry} />;
-  // recorded and transcribed on this device, or the simulated sample session
-  const real = services.platform.recorder?.records(method) ?? false;
   const done = progress >= 100;
   const timing = result?.timing;
 
@@ -323,32 +261,15 @@ function ProcessingScreen() {
       <Panel className="p-6">
         <div className="mb-5 flex gap-2 text-sm text-secondary">
           <Icon name="shield" />
-          {real ? 'Audio and transcript stay on this device.' : 'Your meeting data is safe.'}
+          Audio and transcript stay on this device.
         </div>
         <ol>
-          {real ? (
-            <>
-              {deviceStages(method).map(({ label, at }, i, stages) => {
-                const before = stages[i - 1]?.at ?? 0;
-                const state =
-                  progress >= at ? 'Complete' : progress >= before ? 'Active' : 'Queued';
-                return <Stage key={label} label={label} state={state} />;
-              })}
-              <Stage label="Speakers, summary and action items" state="Not connected yet" />
-            </>
-          ) : (
-            SAMPLE_STAGES.map((stage, i) => {
-              const complete = progress >= (i + 1) * 15;
-              const active = !complete && progress >= i * 15;
-              return (
-                <Stage
-                  key={stage}
-                  label={stage}
-                  state={complete ? 'Complete' : active ? 'Active' : 'Queued'}
-                />
-              );
-            })
-          )}
+          {deviceStages(method).map(({ label, at }, i, stages) => {
+            const before = stages[i - 1]?.at ?? 0;
+            const state = progress >= at ? 'Complete' : progress >= before ? 'Active' : 'Queued';
+            return <Stage key={label} label={label} state={state} />;
+          })}
+          <Stage label="Speakers, summary and action items" state="Not connected yet" />
         </ol>
         <progress
           aria-label="Meeting processing"
@@ -357,45 +278,15 @@ function ProcessingScreen() {
           className="mt-6 h-2 w-full"
         />
         <p className="mt-2 text-right font-mono text-xs text-secondary">{progress}%</p>
-        {real
-          ? done &&
-            result && (
-              <Link
-                to="/meetings/$meetingId"
-                params={{ meetingId: result.meetingId }}
-                className={`${buttonClass('primary')} mt-5`}
-              >
-                <Icon name="file" />
-                Open transcript
-              </Link>
-            )
-          : progress >= 50 && (
-              <Link
-                to="/meetings/$meetingId"
-                params={{ meetingId: 'product' }}
-                className={`${buttonClass('primary')} mt-5`}
-              >
-                <Icon name="file" />
-                Open sample transcript
-              </Link>
-            )}
-        {done && !real && (
-          <div className="mt-5 rounded-lg bg-warning-subtle p-4">
-            <p className="flex items-center gap-2 text-sm font-medium text-warning">
-              <Icon name="warning" />
-              Partial success · Jira sync failed
-            </p>
-            <p className="mt-2 text-sm leading-6">
-              Your transcript and summary are available. Only the external sync needs attention.
-            </p>
-            <Link
-              to="/automations"
-              search={{ tab: 'history' }}
-              className={`${buttonClass('secondary')} mt-3`}
-            >
-              Review failed step
-            </Link>
-          </div>
+        {done && result && (
+          <Link
+            to="/meetings/$meetingId"
+            params={{ meetingId: result.meetingId }}
+            className={`${buttonClass('primary')} mt-5`}
+          >
+            <Icon name="file" />
+            Open transcript
+          </Link>
         )}
       </Panel>
     </div>

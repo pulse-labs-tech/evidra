@@ -210,7 +210,7 @@ function Setup({ model }: { model: SpeechModel }) {
 
       <p className="mt-10 flex items-center justify-center gap-1.5 text-xs text-secondary">
         <Icon name="shield" className="h-3.5 w-3.5" />
-        Audio capture and AI summaries are not connected yet. Meetings use sample data.
+        AI summaries are not connected yet. Meetings hold only what you record or upload.
       </p>
     </div>
   );

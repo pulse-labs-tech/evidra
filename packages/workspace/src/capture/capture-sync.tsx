@@ -11,9 +11,7 @@ import { CaptureContext, DRAFT_NOTES } from './capture-context';
 export function CaptureSync() {
   const client = useQueryClient();
   const { repository } = useServices();
-  const created = CaptureContext.useSelector((s) =>
-    s.context.result && !s.context.result.sample ? s.context.result.meetingId : null,
-  );
+  const created = CaptureContext.useSelector((s) => s.context.result?.meetingId ?? null);
   const recorded = CaptureContext.useSelector((s) => s.context.method !== 'upload');
   useEffect(() => {
     if (!created) return;

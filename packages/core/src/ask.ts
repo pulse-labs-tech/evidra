@@ -1,9 +1,8 @@
 // Ask-with-evidence. The contract every answer must meet: each claim carries
 // the meeting and transcript second it rests on, and "not enough evidence" is
-// an answer. Two services implement it today:
-// - `createTranscriptSearch` (desktop): finds the transcript passages that
-//   match the question's words, across real meetings. No model; it says so.
-// - `createSampleAskService` (web demo): keyword-matches the sample transcript.
+// an answer. One service implements it today:
+// - `createTranscriptSearch`: finds the transcript passages that match the
+//   question's words, across real meetings. No model; it says so.
 // The AI service (retrieval + model) will implement the same interface.
 
 import type { Meeting, Segment } from './schemas';
@@ -25,8 +24,6 @@ export type Answer =
   | { kind: 'uncertain'; question: string; scope: AskScope };
 
 export interface AskService {
-  /** 'search': claims are transcript passages; 'sample': the demo's canned answers */
-  mode: 'search' | 'sample';
   /** the scopes this service can answer from */
   scopes: readonly AskScope[];
   /** `meetingId` is the open meeting, required for the 'This meeting' scope */
@@ -94,7 +91,6 @@ function score(terms: string[], pairs: string[], segment: Segment) {
 /** Transcript search over real meetings: the best passages for the question, cited. */
 export function createTranscriptSearch(source: TranscriptSource, limit = 4): AskService {
   return {
-    mode: 'search',
     scopes: ['This meeting', 'Entire workspace'],
     async ask(question, scope, meetingId) {
       const all = words(question);
@@ -139,50 +135,6 @@ export function createTranscriptSearch(source: TranscriptSource, limit = 4): Ask
           speaker: segment.speaker,
           excerpt: segment.text,
         })),
-      };
-    },
-  };
-}
-
-const TOPICAL = /decision|launch|next|summar|onboarding|mobile|api/i;
-const SAMPLE_MEETING = 'product';
-
-/** The web demo's canned answers over the sample transcript. */
-export function createSampleAskService(source: TranscriptSource): AskService {
-  return {
-    mode: 'sample',
-    scopes: ASK_SCOPES,
-    async ask(question, scope) {
-      const [meetings, segments] = await Promise.all([
-        source.listMeetings(),
-        source.listSegments(SAMPLE_MEETING),
-      ]);
-      const meeting = meetings.find((m) => m.id === SAMPLE_MEETING);
-      const at = (s: number) => segments.find((x) => x.startSeconds === s);
-      const launch = at(154);
-      const contract = at(318);
-      if (!TOPICAL.test(question) || !meeting || !launch || !contract) {
-        return { kind: 'uncertain', question, scope };
-      }
-      const cite = (segment: Segment, text: string): AnswerClaim => ({
-        text,
-        meetingId: meeting.id,
-        meetingTitle: meeting.title,
-        sourceSeconds: segment.startSeconds,
-        speaker: segment.speaker,
-        excerpt: segment.text,
-      });
-      return {
-        kind: 'evidence',
-        question,
-        scope,
-        claims: [
-          cite(
-            launch,
-            'The team plans to finalize the mobile scope this week and launch on December 10.',
-          ),
-          cite(contract, 'Minh will prepare the API contract by Friday.'),
-        ],
       };
     },
   };

@@ -32,11 +32,7 @@ export function MiniPlayer({ playback }: { playback: Playback }) {
           <span>{formatTime(durationSeconds)}</span>
         </p>
       </div>
-      {playback.src !== undefined ? (
-        <Badge icon="shield">On this device</Badge>
-      ) : (
-        <Badge>Preview</Badge>
-      )}
+      <Badge icon="shield">On this device</Badge>
     </div>
   );
 }

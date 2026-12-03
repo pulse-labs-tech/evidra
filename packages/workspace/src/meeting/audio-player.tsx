@@ -5,8 +5,6 @@ import { Badge, Button, cn, Panel, Range, Select } from '@evidra/ui';
 import { memo } from 'react';
 import { SPEEDS, type Playback, type Speed, usePlaybackValue } from './use-playback';
 
-// the demo's decorative waveform (no audio behind it)
-const BAR_HEIGHTS = ['h-3', 'h-6', 'h-9', 'h-5', 'h-10', 'h-4', 'h-7'];
 export const WAVEFORM_BARS = 44;
 
 export function AudioPlayer({
@@ -16,7 +14,7 @@ export function AudioPlayer({
   className,
 }: {
   playback: Playback;
-  /** the recording's loudness per bar (0–1); omitted → the demo's decorative bars */
+  /** the recording's loudness per bar (0–1); omitted → flat bars until it loads */
   peaks?: number[];
   note: string;
   className?: string;
@@ -27,12 +25,11 @@ export function AudioPlayer({
   const speed = usePlaybackValue(playback, (s) => s.speed);
   const volume = usePlaybackValue(playback, (s) => s.volume);
   const failed = usePlaybackValue(playback, (s) => s.failed);
-  const real = playback.src !== undefined;
   return (
     <Panel className={cn('sticky top-4 p-4', className)}>
       <div className="mb-3 flex items-center justify-between">
         <span className="text-sm font-semibold">Recording</span>
-        {real ? <Badge icon="shield">On this device</Badge> : <Badge>Preview</Badge>}
+        <Badge icon="shield">On this device</Badge>
       </div>
       <Waveform
         played={Math.round((position / Math.max(1, duration)) * WAVEFORM_BARS)}
@@ -120,11 +117,9 @@ const Waveform = memo(function Waveform({
       {Array.from({ length: WAVEFORM_BARS }, (_, i) => (
         <span
           key={i}
-          className={`flex-1 rounded-sm transition-colors duration-300 ${i < played ? 'bg-action' : 'bg-wave'} ${peaks ? '' : BAR_HEIGHTS[i % BAR_HEIGHTS.length]}`}
+          className={`flex-1 rounded-sm transition-colors duration-300 ${i < played ? 'bg-action' : 'bg-wave'}`}
           // a real recording: the bar's height is its loudness (never thinner than a dot)
-          style={
-            peaks ? { height: `${Math.max(8, Math.round((peaks[i] ?? 0) * 100))}%` } : undefined
-          }
+          style={{ height: `${Math.max(8, Math.round((peaks?.[i] ?? 0) * 100))}%` }}
         />
       ))}
     </div>

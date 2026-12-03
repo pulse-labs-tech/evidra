@@ -36,7 +36,7 @@ export function RecordingControls({
   onStop,
 }: {
   paused: boolean;
-  /** a real input meter; omitted → the decorative bars of the simulated session */
+  /** a real input meter; omitted → still bars (the host cannot read a level) */
   meter?: ReactNode;
   onBookmark: () => void;
   onTogglePause: () => void;
