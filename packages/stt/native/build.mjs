@@ -5,7 +5,7 @@
 //   2. cmake-js configures and compiles CMakeLists.txt. The addon uses Node-API
 //      only (ABI-stable), so one build loads in Node and in Electron.
 //
-// Windows: needs MSVC (VS 2019 or 2022 Build Tools with the C++ workload) and
+// Windows: needs MSVC (VS 2019, 2022 or 2026 Build Tools with the C++ workload) and
 // CMake. Neither has to be on PATH: both are found through vswhere.
 // macOS: Xcode command-line tools and CMake (Metal is enabled by whisper.cpp).
 
@@ -71,7 +71,12 @@ if (process.platform === 'win32') {
     process.exit(1);
   }
   const major = Number(vs.installationVersion.split('.')[0]);
-  const generator = { 16: 'Visual Studio 16 2019', 17: 'Visual Studio 17 2022' }[major];
+  // 18 = VS 2026 (GitHub's windows-latest runner); its generator needs CMake 4.2 or newer
+  const generator = {
+    16: 'Visual Studio 16 2019',
+    17: 'Visual Studio 17 2022',
+    18: 'Visual Studio 18 2026',
+  }[major];
   if (!generator) {
     console.error(`Unsupported Visual Studio ${vs.installationVersion}`);
     process.exit(1);

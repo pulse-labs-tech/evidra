@@ -108,6 +108,23 @@ The installed app has no Electron menu (no reload or DevTools) and its Electron 
 targets are configured but not built or tested. Not done yet: speaker identification, summaries and action items (they need an AI
 model), and a tested macOS build (`build:native` is set up for it).
 
+### Cutting a release
+
+`.github/workflows/desktop-release.yml` builds the installer on GitHub's `windows-latest` runner
+and attaches it to a **draft** GitHub Release:
+
+1. Set `version` in `apps/desktop/package.json` (e.g. `0.2.0`) and merge that to `main`.
+2. Tag that commit `desktop-v<version>` and push the tag:
+   `git tag desktop-v0.2.0 && git push origin desktop-v0.2.0`. The job fails if the tag does not
+   match the package version.
+3. When the job is green, open the draft under **Releases**, check the notes and publish it.
+   `Evidra-Setup-<version>.exe` and its `.blockmap` are attached.
+
+**Actions → Desktop release → Run workflow** builds the same installer as a workflow artifact
+without creating a release (GitHub shows that button once the workflow is on `main`). The
+repository is private, so the release and its downloads are visible to members of the GitHub
+organization only; anyone else needs the .exe sent to them.
+
 ## Deploy (web)
 
 The web app deploys to Vercel from the repository root; `vercel.json` holds the whole setup, so
