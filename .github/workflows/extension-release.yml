@@ -1,0 +1,67 @@
+name: Extension release
+
+# Push a tag like extension-v0.1.0 to zip the browser extension and attach it to a draft
+# GitHub Release. "Run workflow" builds the same zip as a workflow artifact only.
+on:
+  push:
+    tags: ['extension-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: extension-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: |
+          version=$(node -p "require('./apps/extension/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tagged="${GITHUB_REF_NAME#extension-v}"
+            if [ "$tagged" != "$version" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match apps/extension/package.json version $version"
+              exit 1
+            fi
+          fi
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # one zip per browser: Chrome (and other Chromium browsers) and Firefox
+      - run: pnpm --filter @evidra/extension zip
+      - run: pnpm --filter @evidra/extension exec wxt zip -b firefox
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Evidra-extension-${{ steps.version.outputs.version }}
+          path: apps/extension/.output/*.zip
+          if-no-files-found: error
+
+      - name: Attach to a draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          files=(apps/extension/.output/*.zip)
+          ls -l "${files[@]}"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" --draft \
+              --title "Evidra extension $VERSION" --generate-notes
+          fi

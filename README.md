@@ -121,6 +121,21 @@ without creating a release (GitHub shows that button once the workflow is on `ma
 repository is private, so the release and its downloads are visible to members of the GitHub
 organization only; anyone else needs the .exe sent to them.
 
+## Extension
+
+`pnpm --filter @evidra/extension build` writes the unpacked Chrome build to
+`apps/extension/.output/chrome-mv3`. In Chrome open `chrome://extensions`, turn on **Developer
+mode**, choose **Load unpacked** and pick that folder. `pnpm dev:extension` opens a Chrome with it
+loaded and reloads on every change. The popup only offers recording on a meeting tab (Meet, Zoom,
+Teams); recording itself happens in the desktop app, which the popup opens through an
+`evidra://meeting/new` link, so that link works once the desktop installer has been run (it
+registers the protocol; `pnpm dev:desktop` does not).
+
+`.github/workflows/extension-release.yml` zips the extension for Chrome and Firefox and attaches
+both to a **draft** release: set `version` in `apps/extension/package.json`, tag the commit
+`extension-v<version>` and push the tag (`git tag extension-v0.1.0 && git push origin extension-v0.1.0`).
+**Actions → Extension release → Run workflow** builds the zips as a workflow artifact only.
+
 ## Deploy (web)
 
 The web app deploys to Vercel from the repository root; `vercel.json` holds the whole setup, so
