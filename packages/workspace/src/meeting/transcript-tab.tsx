@@ -74,6 +74,23 @@ export function TranscriptTab({
     return () => cancelAnimationFrame(frame);
   }, [citedAt]);
 
+  // copies what is shown, so a search or filter narrows what is copied
+  const copyTranscript = async (list: Segment[]) => {
+    const text = list
+      .map((s) => `[${formatTime(s.startSeconds)}] ${s.speaker}: ${s.text}`)
+      .join('\n\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      notify(
+        list.length === segments.length
+          ? 'Transcript copied to clipboard'
+          : `${list.length} of ${segments.length} passages copied`,
+      );
+    } catch {
+      notify('Clipboard is unavailable. Use Export to save the transcript as a file.');
+    }
+  };
+
   const speakers = [ALL_SPEAKERS, ...new Set(segments.map((s) => s.speaker))];
   // on-device transcripts have no topics yet: no filter to offer
   const hasTopics = segments.some((s) => s.topic);
@@ -133,6 +150,14 @@ export function TranscriptTab({
             ))}
           </Select>
         )}
+        <Button
+          variant="secondary"
+          icon="file"
+          disabled={!visible.length}
+          onClick={() => void copyTranscript(visible)}
+        >
+          Copy
+        </Button>
       </div>
       {returnTo && citedAt !== undefined && (
         <div className="mb-4 flex items-center justify-between border-b border-line pb-3 text-sm text-secondary">
