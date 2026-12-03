@@ -2,7 +2,12 @@
 // capture lifecycle), shared by the web app and the desktop renderer.
 
 export { createCaptureMachine, simulatedProcessing } from './capture/capture-machine';
-export type { CaptureMethod, ProcessMeeting } from './capture/capture-machine';
+export type {
+  CaptureMethod,
+  CaptureRecorder,
+  ProcessMeeting,
+  ProcessResult,
+} from './capture/capture-machine';
 export { downloadFile } from './platform';
 export type {
   SpeechModel,

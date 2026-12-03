@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createActor } from 'xstate';
-import { createCaptureMachine, type ProcessMeeting } from './capture-machine';
+import {
+  type CaptureRecorder,
+  createCaptureMachine,
+  type ProcessMeeting,
+  simulatedProcessing,
+} from './capture-machine';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -43,4 +48,84 @@ describe('capture machine', () => {
     actor.stop();
     expect(stop).toHaveBeenCalled();
   });
+
+  it('ends simulated processing on the sample meeting', () => {
+    const actor = createActor(createCaptureMachine()).start();
+    actor.send({ type: 'START', title: '', method: 'upload' });
+    vi.advanceTimersByTime(7000);
+    expect(actor.getSnapshot().context.result).toEqual({ meetingId: 'product', sample: true });
+  });
+
+  it('drives the host recorder: start, pause, resume, stop on END', async () => {
+    const recorder = fakeRecorder();
+    const actor = createActor(createCaptureMachine(simulatedProcessing, recorder)).start();
+    actor.send({ type: 'START', title: '', method: 'record' });
+    actor.send({ type: 'PAUSE' });
+    actor.send({ type: 'RESUME' });
+    actor.send({ type: 'END' });
+    await Promise.resolve();
+    expect(recorder.calls).toEqual(['start:record', 'pause', 'resume', 'stop']);
+  });
+
+  it('leaves methods the recorder does not handle simulated', () => {
+    const recorder = fakeRecorder();
+    const actor = createActor(createCaptureMachine(simulatedProcessing, recorder)).start();
+    actor.send({ type: 'START', title: '', method: 'link' });
+    actor.send({ type: 'END' });
+    expect(recorder.calls).toEqual([]);
+  });
+
+  it('fails a recording that cannot start, without offering a retry', async () => {
+    const recorder = fakeRecorder(() => Promise.reject(new Error('Microphone access is blocked')));
+    const actor = createActor(createCaptureMachine(simulatedProcessing, recorder)).start();
+    actor.send({ type: 'START', title: '', method: 'record' });
+    await vi.waitFor(() => expect(actor.getSnapshot().value).toBe('failed'));
+    expect(actor.getSnapshot().context.error).toBe('Microphone access is blocked');
+    actor.send({ type: 'RETRY' });
+    expect(actor.getSnapshot().value).toBe('failed');
+    actor.send({ type: 'DISMISS' });
+    expect(actor.getSnapshot().value).toBe('idle');
+    expect(recorder.calls.at(-1)).toBe('discard');
+  });
+
+  it('retries failed processing, then finishes with the real meeting', () => {
+    let attempt = 0;
+    const processor: ProcessMeeting = ({ onDone, onError }) => {
+      attempt += 1;
+      if (attempt === 1) onError('Model is not downloaded');
+      else onDone({ meetingId: 'rec-1', sample: false });
+      return () => {};
+    };
+    const actor = createActor(createCaptureMachine(processor)).start();
+    actor.send({ type: 'START', title: '', method: 'upload' });
+    expect(actor.getSnapshot().value).toBe('failed');
+    actor.send({ type: 'RETRY' });
+    expect(actor.getSnapshot().value).toBe('ready');
+    expect(actor.getSnapshot().context.result?.meetingId).toBe('rec-1');
+  });
+
+  it('ignores START while a recording is running', () => {
+    const actor = createActor(createCaptureMachine()).start();
+    actor.send({ type: 'START', title: 'First', method: 'record' });
+    actor.send({ type: 'START', title: 'Second', method: 'upload' });
+    expect(actor.getSnapshot().context.title).toBe('First');
+    expect(actor.getSnapshot().matches('recording')).toBe(true);
+  });
 });
+
+function fakeRecorder(start: () => Promise<void> = () => Promise.resolve()) {
+  const calls: string[] = [];
+  const recorder: CaptureRecorder & { calls: string[] } = {
+    calls,
+    records: (method) => method === 'record' || method === 'join',
+    start: (method) => {
+      calls.push(`start:${method}`);
+      return start();
+    },
+    pause: () => calls.push('pause'),
+    resume: () => calls.push('resume'),
+    stop: () => calls.push('stop'),
+    discard: () => calls.push('discard'),
+  };
+  return recorder;
+}

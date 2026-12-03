@@ -22,6 +22,8 @@ export interface WorkspaceRepository {
   listMeetings(): Promise<Meeting[]>;
   getMeeting(id: string): Promise<Meeting | null>;
   listSegments(meetingId: string): Promise<Segment[]>;
+  /** Stores a captured meeting and its transcript (replaces one with the same id). */
+  addMeeting(meeting: Meeting, segments: Segment[]): Promise<Meeting>;
   /** meetings per day, whole weeks ending with the current one */
   dailyActivity(weeks: number): Promise<DayActivity[]>;
 
@@ -116,6 +118,15 @@ export function createLocalRepository({
           .filter((s) => s.meetingId === meetingId)
           .sort((a, b) => a.startSeconds - b.startSeconds),
       ),
+    addMeeting: async (meeting, segments) =>
+      update((d) => {
+        d.meetings = [...d.meetings.filter((m) => m.id !== meeting.id), meeting];
+        d.segments = [
+          ...d.segments.filter((s) => s.meetingId !== meeting.id),
+          ...segments.map((s) => ({ ...s, meetingId: meeting.id })),
+        ];
+        return clone(meeting);
+      }),
 
     dailyActivity: async (weeks) =>
       dailyActivity(doc.meetings, { weeks, now: now(), history: sampleHistory }),

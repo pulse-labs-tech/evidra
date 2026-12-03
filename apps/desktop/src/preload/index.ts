@@ -2,15 +2,22 @@
 // and nothing else from Node or Electron.
 
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import { PHOWHISPER_MEDIUM } from '@evidra/stt/models';
-import { type DesktopApi, IPC, type ModelStatus } from '../shared/api';
+import { SPEECH_MODELS } from '@evidra/stt/models';
+import {
+  type DesktopApi,
+  IPC,
+  type ModelStatus,
+  type TranscribeProgress,
+  type TranscriptResult,
+} from '../shared/api';
 
 const api: DesktopApi = {
   platform: process.platform,
   saveFile: (name, content) => ipcRenderer.invoke(IPC.saveFile, { name, content }),
   speechModel: {
     name: 'PhoWhisper medium',
-    bytes: PHOWHISPER_MEDIUM.bytes,
+    // PhoWhisper plus the Silero VAD model it needs for timestamps
+    bytes: SPEECH_MODELS.reduce((n, m) => n + m.bytes, 0),
     status: () => ipcRenderer.invoke(IPC.modelStatus) as Promise<ModelStatus>,
     async download(onProgress) {
       const listener = (_e: IpcRendererEvent, received: number, total: number) =>
@@ -22,6 +29,28 @@ const api: DesktopApi = {
         ipcRenderer.removeListener(IPC.modelProgress, listener);
       }
     },
+  },
+  capture: {
+    systemAudio: process.platform === 'win32',
+    start: () => ipcRenderer.invoke(IPC.captureStart) as Promise<string>,
+    append: (recordingId, samples) => ipcRenderer.send(IPC.captureChunk, { recordingId, samples }),
+    finish: (recordingId) =>
+      ipcRenderer.invoke(IPC.captureFinish, recordingId) as Promise<{ seconds: number }>,
+    discard: (recordingId) => ipcRenderer.invoke(IPC.captureDiscard, recordingId) as Promise<void>,
+  },
+  transcription: {
+    async run(recordingId, onProgress) {
+      const listener = (_e: IpcRendererEvent, id: string, progress: TranscribeProgress) => {
+        if (id === recordingId) onProgress(progress);
+      };
+      ipcRenderer.on(IPC.transcribeProgress, listener);
+      try {
+        return (await ipcRenderer.invoke(IPC.transcribe, recordingId)) as TranscriptResult;
+      } finally {
+        ipcRenderer.removeListener(IPC.transcribeProgress, listener);
+      }
+    },
+    cancel: (recordingId) => ipcRenderer.invoke(IPC.transcribeCancel, recordingId) as Promise<void>,
   },
 };
 

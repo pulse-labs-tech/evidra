@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, type RouterHistory, RouterProvider } from '@tanstack/react-router';
 import { CaptureContext } from './capture/capture-context';
 import { createCaptureMachine } from './capture/capture-machine';
+import { CaptureSync } from './capture/capture-sync';
 import type { WorkspaceServices } from './platform';
 import { rootRoute } from './routes/root';
 import { askRoute } from './screens/ask';
@@ -40,7 +41,10 @@ export function createWorkspaceRouter({
   history?: RouterHistory;
   queryClient?: QueryClient;
 }) {
-  const captureLogic = createCaptureMachine(services.platform.processMeeting);
+  const captureLogic = createCaptureMachine(
+    services.platform.processMeeting,
+    services.platform.recorder,
+  );
   return createRouter({
     routeTree,
     history,
@@ -53,6 +57,7 @@ export function createWorkspaceRouter({
       <QueryClientProvider client={queryClient}>
         <ServicesContext value={services}>
           <CaptureContext.Provider logic={captureLogic}>
+            <CaptureSync />
             <UiStateProvider>{children}</UiStateProvider>
           </CaptureContext.Provider>
         </ServicesContext>

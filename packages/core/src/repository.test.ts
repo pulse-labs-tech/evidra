@@ -18,6 +18,30 @@ describe('createLocalRepository', () => {
     expect(await repo.listSegments('product')).toHaveLength(4);
   });
 
+  it('stores a recorded meeting with its transcript, persisted', async () => {
+    const { repo, storage } = setup();
+    const meeting = {
+      id: 'rec-1',
+      title: 'Họp nhóm',
+      tag: 'Recorded',
+      startedAt: '2026-12-03T09:00:00.000Z',
+      durationMinutes: 1,
+      participants: [],
+      shared: false,
+    };
+    await repo.addMeeting(meeting, [
+      { meetingId: 'ignored', speaker: 'Speaker', startSeconds: 4, endSeconds: 9.5, text: 'b' },
+      { meetingId: 'ignored', speaker: 'Speaker', startSeconds: 0, endSeconds: 3.2, text: 'a' },
+    ]);
+    const reopened = setup(storage).repo;
+    expect((await reopened.listMeetings())[0]?.id).toBe('rec-1');
+    const segments = await reopened.listSegments('rec-1');
+    expect(segments.map((s) => [s.meetingId, s.text, s.endSeconds])).toEqual([
+      ['rec-1', 'a', 3.2],
+      ['rec-1', 'b', 9.5],
+    ]);
+  });
+
   it('persists action item changes across instances', async () => {
     const { repo, storage } = setup();
     await repo.updateActionItem('mobile-scope', { owner: 'Minh Tran', due: '2026-12-05' });

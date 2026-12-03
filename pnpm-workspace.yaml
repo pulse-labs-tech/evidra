@@ -22,10 +22,13 @@ catalog:
   '@wxt-dev/module-react': ^1.2.2
   '@xstate/react': ^6.1.0
   babel-plugin-react-compiler: ^1.0.0
+  cmake-js: ^8.0.0
   electron: ^45.5.0
   electron-builder: ^26.18.0
   electron-vite: ^6.0.0
   jsdom: ^31.0.1
+  node-addon-api: ^8.9.2
+  node-api-headers: ^1.9.0
   oxfmt: ^0.81.0
   oxlint: ^1.96.0
   react: ^19.3.1

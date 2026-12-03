@@ -8,7 +8,7 @@ import { SPEEDS, type Playback, type Speed, usePlaybackValue } from './use-playb
 const BAR_HEIGHTS = ['h-3', 'h-6', 'h-9', 'h-5', 'h-10', 'h-4', 'h-7'];
 const BARS = 44;
 
-export function AudioPlayer({ playback }: { playback: Playback }) {
+export function AudioPlayer({ playback, note }: { playback: Playback; note: string }) {
   const position = usePlaybackValue(playback, (s) => s.position);
   const playing = usePlaybackValue(playback, (s) => s.playing);
   const speed = usePlaybackValue(playback, (s) => s.speed);
@@ -62,7 +62,7 @@ export function AudioPlayer({ playback }: { playback: Playback }) {
         Volume
         <Range aria-label="Playback volume" className="min-h-6 w-full" />
       </label>
-      <p className="mt-3 text-xs leading-5 text-secondary">Audio playback arrives with capture.</p>
+      <p className="mt-3 text-xs leading-5 text-secondary">{note}</p>
     </Panel>
   );
 }

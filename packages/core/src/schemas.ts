@@ -23,8 +23,11 @@ export const SegmentSchema = z.object({
   meetingId: z.string(),
   speaker: z.string(),
   startSeconds: z.number().int().nonnegative(),
+  /** set by on-device transcription (from voice activity detection) */
+  endSeconds: z.number().nonnegative().optional(),
   text: z.string(),
-  topic: TopicSchema,
+  /** set by the (sample) AI pass; real transcripts have none yet */
+  topic: TopicSchema.optional(),
 });
 export type Segment = z.infer<typeof SegmentSchema>;
 

@@ -17,4 +17,6 @@ Thumbs.db
 *.bin
 *.part
 packages/stt/native/build/
+packages/stt/native/build-*/
+packages/stt/native/*.log
 packages/stt/native/whisper.cpp/

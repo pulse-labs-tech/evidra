@@ -2,7 +2,7 @@
 // Electron renderer each pass their own implementation to createWorkspaceRouter.
 
 import type { AskService, WorkspaceRepository } from '@evidra/core';
-import type { ProcessMeeting } from './capture/capture-machine';
+import type { CaptureRecorder, ProcessMeeting } from './capture/capture-machine';
 
 export type SpeechModelStatus =
   | { state: 'missing' }
@@ -23,9 +23,11 @@ export type WorkspacePlatform = {
   saveFile(name: string, content: string, type: string): Promise<'saved' | 'cancelled'>;
   /**
    * Turns a finished capture into a meeting, reporting progress 0–100.
-   * Omitted → the simulated processor (no audio is captured yet).
+   * Omitted → the simulated processor, which ends on the sample meeting.
    */
   processMeeting?: ProcessMeeting;
+  /** Real audio capture (desktop). Omitted → recording is simulated. */
+  recorder?: CaptureRecorder;
   speechModel?: SpeechModel;
 };
 

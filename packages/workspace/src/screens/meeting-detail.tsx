@@ -2,7 +2,12 @@
 // `t` is the cited second (the playhead), `from` the tab a citation was
 // opened from, so "Back to Overview" survives a reload or a shared link.
 
-import { exportFileName, meetingToMarkdown, formatMeetingDate } from '@evidra/core';
+import {
+  exportFileName,
+  formatMeetingDate,
+  isRecordedMeeting,
+  meetingToMarkdown,
+} from '@evidra/core';
 import { Avatar, Badge, Button, buttonClass, cn, Heading, Icon, Panel, Tabs } from '@evidra/ui';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute, stripSearchParams, Link, notFound } from '@tanstack/react-router';
@@ -51,6 +56,8 @@ function MeetingDetailScreen() {
   const playback = usePlayback((m?.durationMinutes ?? 1) * 60, t ?? 0);
   // deleted after the loader ran (e.g. a local reset): same as a bad link
   if (!m) throw notFound();
+  // recorded and transcribed on this device: no sample summary, speakers or sync
+  const recorded = isRecordedMeeting(m);
 
   const setTab = (next: DetailTab) =>
     navigate({ search: (prev) => ({ ...prev, tab: next, from: undefined }) });
@@ -142,9 +149,19 @@ function MeetingDetailScreen() {
           {tab === 'activity' && <ActivityTab meetingId={meetingId} />}
         </Panel>
         <aside className="space-y-4">
-          <AudioPlayer playback={playback} />
+          <AudioPlayer
+            playback={playback}
+            note={
+              recorded
+                ? 'The recording is kept on this device; playback is not connected yet.'
+                : 'Audio playback arrives with capture.'
+            }
+          />
           <Panel className="p-5">
             <Heading level={3}>Participants</Heading>
+            {!m.participants.length && (
+              <p className="mt-4 text-sm text-secondary">Speakers are not identified yet.</p>
+            )}
             <ul className="mt-4 space-y-3">
               {m.participants.map((n, i) => (
                 <li key={n} className="flex items-center gap-3 text-sm">
@@ -156,11 +173,23 @@ function MeetingDetailScreen() {
           </Panel>
           <Panel className="p-5">
             <Heading level={3}>Processing status</Heading>
-            <p className="mt-4 flex gap-2 text-sm">
-              <Icon name="check" className="text-success" />
-              Transcript & summary ready
-            </p>
-            {automation.jiraSync === 'failed' ? (
+            {recorded ? (
+              <>
+                <p className="mt-4 flex gap-2 text-sm">
+                  <Icon name="check" className="text-success" />
+                  Transcribed on this device
+                </p>
+                <p className="mt-2 text-sm leading-6 text-secondary">
+                  Summary, action items and syncing are not connected yet.
+                </p>
+              </>
+            ) : (
+              <p className="mt-4 flex gap-2 text-sm">
+                <Icon name="check" className="text-success" />
+                Transcript & summary ready
+              </p>
+            )}
+            {recorded ? null : automation.jiraSync === 'failed' ? (
               <>
                 <p className="mt-4 flex items-center gap-2 text-sm text-warning">
                   <Icon name="warning" />

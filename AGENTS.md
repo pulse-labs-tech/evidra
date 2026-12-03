@@ -33,7 +33,8 @@ rules.
 - Colours: tokens only (`bg-surface`, `text-secondary`…). Light values live in `@theme`, dark in
   `.scheme-dark` (`packages/ui/src/styles.css`). Never `light-dark()`: the production CSS build
   breaks it.
-- Copy must be honest about what is simulated (capture, AI, OAuth are not connected yet).
+- Copy must be honest about what is simulated (AI, OAuth, and capture on the web and for
+  uploads/links are not connected yet; desktop Record/Join capture and transcription are real).
 - WXT auto-imports are excluded from `packages/` (see `apps/extension/wxt.config.ts`); import
   explicitly.
 - Speech-to-text work: follow `.claude/skills/desktop-stt-phowhisper/SKILL.md` exactly.

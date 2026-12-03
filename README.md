@@ -37,7 +37,8 @@ packages/
   ui/          design system: tokens (styles.css) and components ported from ns-ui
   workspace/   the meeting workspace: routes, screens, dialogs, TanStack Query hooks,
                XState capture machine — shared by web and desktop
-  stt/         on-device speech-to-text (Node only): pinned models, verified download
+  stt/         on-device speech-to-text (Node only): pinned models, verified download,
+               the whisper.cpp v1.9.1 N-API addon (native/)
 ```
 
 ## Architecture
@@ -48,9 +49,10 @@ packages/
   (`packages/workspace/src/data/queries.ts`); route loaders prefetch with the same options.
 - **Navigation state lives in the URL**: `/meetings/:id?tab=transcript&t=154&from=overview`
   reopens the exact cited moment. Search params are validated with Zod.
-- **Capture** is an XState machine (`idle → recording ⇄ paused → processing → ready`). Hosts plug
-  in the processor: the web app simulates it; desktop will run local transcription.
-- **Platform seam**: `WorkspacePlatform` (save file, speech model, processor). Web downloads a
+- **Capture** is an XState machine (`idle → recording ⇄ paused → processing → ready | failed`).
+  Hosts plug in a recorder and the processor: the web app simulates both and ends on the sample
+  meeting; desktop records audio and transcribes it on device.
+- **Platform seam**: `WorkspacePlatform` (save file, speech model, recorder, processor). Web downloads a
   blob; desktop opens a native save dialog over IPC.
 - **Desktop security**: `sandbox`, `contextIsolation`, no Node in the renderer, a typed
   `window.evidra` bridge, IPC sender checks + Zod payload validation, renderer served from
@@ -59,10 +61,22 @@ packages/
 
 ## Speech-to-text (desktop)
 
-Read `.claude/skills/desktop-stt-phowhisper/SKILL.md` before touching transcription. Done:
-pinned model URL + SHA-256, resumable verified download (`packages/stt`), decode settings, and
-the Settings panel that installs the model. Next: the whisper.cpp v1.9.1 N-API addon in
-`packages/stt/native`, then the desktop `processMeeting` that feeds the capture machine.
+Read `.claude/skills/desktop-stt-phowhisper/SKILL.md` before touching transcription. On desktop,
+Record now and Join meeting capture the microphone (plus system audio through loopback on
+Windows) as 16 kHz mono float32 in an AudioWorklet and stream it to main
+(`<userData>/recordings/<id>.f32`). On End, a utility process runs PhoWhisper medium with Silero
+VAD through the addon; segments keep their VAD timestamps. Upload and meeting links stay
+simulated.
+
+```sh
+pnpm --filter @evidra/stt build:native   # once: clones whisper.cpp v1.9.1, builds the addon
+pnpm dev:desktop                         # Settings → Speech recognition → Download, then record
+```
+
+Windows needs Visual Studio 2019 or 2022 Build Tools with the C++ workload; CMake comes from PATH
+or the copy Visual Studio bundles. `native/smoke.mjs` (in `packages/stt`) checks a build outside
+Electron. Not done yet: speaker identification, recording playback, uploads, and a tested macOS
+build (`build:native` is set up for it).
 
 ## Deploy (web)
 
@@ -75,8 +89,9 @@ preview.
 
 ## Status
 
-The workspace runs on a sample workspace: audio capture, the AI model, OAuth integrations and
-email delivery are not connected yet, and the UI says so where it matters. The mobile app
+The workspace runs on a sample workspace. The desktop app records and transcribes meetings on
+device; on the web, capture stays simulated. The AI model, OAuth integrations and email delivery
+are not connected yet, and the UI says so where it matters. The mobile app
 (Expo) is not started.
 
 ## Attribution

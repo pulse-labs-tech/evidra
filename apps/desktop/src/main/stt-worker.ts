@@ -1,0 +1,63 @@
+// Utility process that owns the whisper.cpp addon. Model load (~1 s) and
+// decoding (≈ the length of the meeting on CPU) happen here, off Electron's
+// main thread. The model is loaded once and reused for every job; main ends
+// this process after a quiet period, and exit frees the native memory.
+
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import type { NativeTranscriber, WhisperAddon } from '@evidra/stt';
+import type { FromWorker, ToWorker } from './stt-protocol';
+
+const port = process.parentPort;
+const send = (message: FromWorker) => port.postMessage(message);
+
+let transcriber: NativeTranscriber | null = null;
+let loadedWith = '';
+
+/** The .f32 file as a Float32Array (copied if the Buffer is not 4-byte aligned). */
+async function readPcm(path: string) {
+  const bytes = await readFile(path);
+  if (bytes.byteOffset % 4 === 0) {
+    return new Float32Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.length / 4));
+  }
+  return new Float32Array(new Uint8Array(bytes).buffer, 0, Math.floor(bytes.length / 4));
+}
+
+async function transcribe(job: Extract<ToWorker, { type: 'transcribe' }>) {
+  const key = `${job.modelPath}|${job.vadModelPath}|${job.threads}`;
+  if (!transcriber || loadedWith !== key) {
+    transcriber?.free();
+    const started = performance.now();
+    const addon = createRequire(__filename)(job.addonPath) as WhisperAddon;
+    transcriber = new addon.Transcriber({
+      model: job.modelPath,
+      vadModel: job.vadModelPath,
+      threads: job.threads,
+    });
+    loadedWith = key;
+    send({
+      type: 'loaded',
+      loadMs: performance.now() - started,
+      whisperVersion: addon.whisperVersion,
+    });
+  } else {
+    send({ type: 'loaded', loadMs: 0, whisperVersion: '' });
+  }
+  const samples = await readPcm(job.pcmPath);
+  const stats = await transcriber.transcribe(samples, job.options, (segment) =>
+    send({ type: 'segment', segment }),
+  );
+  send({ type: 'done', stats });
+}
+
+port.on('message', ({ data }: { data: ToWorker }) => {
+  if (data.type === 'abort') {
+    transcriber?.abort();
+    return;
+  }
+  transcribe(data).catch((error: unknown) =>
+    send({ type: 'error', message: error instanceof Error ? error.message : String(error) }),
+  );
+});
+
+process.on('exit', () => transcriber?.free());

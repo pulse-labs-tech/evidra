@@ -8,6 +8,10 @@ files:
   - package.json
 # speech models are downloaded on first run (verified by SHA-256), never bundled
 asar: true
+# the whisper.cpp addon (pnpm --filter @evidra/stt build:native) loads from disk, outside the asar
+extraResources:
+  - from: ../../packages/stt/native/build/Release/evidra_whisper.node
+    to: native/evidra_whisper.node
 win:
   target: nsis
 nsis:

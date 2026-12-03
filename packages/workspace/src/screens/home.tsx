@@ -29,7 +29,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { CaptureClock, CaptureProgressValue } from '../capture/capture-clock';
-import { useCaptureStatus } from '../capture/capture-context';
+import { useCaptureResult, useCaptureStatus } from '../capture/capture-context';
 import { UpcomingMeeting } from '../components/upcoming-meeting';
 import { queries } from '../data/queries';
 import { rootRoute } from '../routes/root';
@@ -61,6 +61,7 @@ function HomeScreen() {
   const navigate = useNavigate();
   const { openDialog } = useUiActions();
   const capture = useCaptureStatus();
+  const captureResult = useCaptureResult();
   const { data: meetings } = useSuspenseQuery(queries.meetings(services));
   const { data: actionItems } = useSuspenseQuery(queries.actionItems(services));
   const { data: automation } = useSuspenseQuery(queries.automation(services));
@@ -150,8 +151,14 @@ function HomeScreen() {
       {capture.processing && (
         <Panel className="mt-5 flex flex-wrap items-center justify-between gap-3 p-5">
           <span className="text-sm">
-            {capture.ready ? (
-              'Transcript ready · Jira sync needs attention'
+            {capture.failed ? (
+              'Processing stopped · Your meeting needs attention'
+            ) : capture.ready ? (
+              captureResult?.sample === false ? (
+                'Transcript ready · Made on this device'
+              ) : (
+                'Transcript ready · Jira sync needs attention'
+              )
             ) : (
               <>
                 Processing your meeting · <CaptureProgressValue />%

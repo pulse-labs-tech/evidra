@@ -9,11 +9,15 @@
     "./models": "./src/models.ts"
   },
   "scripts": {
+    "build:native": "node native/build.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "cmake-js": "catalog:",
+    "node-addon-api": "catalog:",
+    "node-api-headers": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

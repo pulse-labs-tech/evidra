@@ -64,12 +64,26 @@ Phía Android chưa làm phần này. Evidra đã đo (Silero v6.2.0, 20 câu FL
 - VAD mặc định (đệm 30 ms) **cắt đầu câu** ("argentina" → "hazard irina") và gây **lặp từ** ("bôn bôn bôn bôn").
 - Thông số đã chỉnh: `speech_pad_ms = 200` (`-vp 200`), `min_silence_duration_ms = 300` (`-vsd 300`). Với medium, VAD đã chỉnh còn tốt hơn không VAD.
 - VAD vẫn là rủi ro: phân đoạn tệ làm xấu transcript. Đo lại trên audio họp thật trước khi chốt.
+- **Gộp đoạn VAD trước khi decode** (Evidra, 03/12/2026, đã cài trong `packages/stt/native/src/addon.cc`):
+  mỗi lần gọi `whisper_full` encode nguyên cửa sổ 30 s (~11 s CPU trên i5-10400) dù đoạn ngắn
+  bao nhiêu. Gọi một lần cho mỗi mảnh VAD: RTF 2,19 và câu bị cắt vụn ("hươu cao cổ" → "hú câu cổ").
+  Gộp các đoạn cách nhau < 1 s (`mergeGapMs = 1000`) thành nhóm ≤ 28 s (`max_speech_duration_s = 28`,
+  cộng 2 × 200 ms pad vẫn dưới 30 s); mốc của nhóm lấy từ VAD. Kết quả trên 20 câu FLEURS: **WER 7,5%
+  (45/600)**, trùng số của cấu hình VAD đã chỉnh trên v1.9.1.
 
 ## Hiệu năng (số của Evidra, chưa có trong tài liệu)
 
 Intel i5-10400 (6 nhân), 16 GB, Windows, chỉ CPU, greedy, 6 luồng, model nạp một lần:
 - medium: **RTF 0,89** (1 giờ họp ≈ 53 phút xử lý), peak ~835–848 MB (v1.9.1 và b5907 như nhau).
 - small: RTF 0,33 (chỉ để tham khảo; desktop không dùng small).
+
+Addon của Evidra (N-API, whisper.cpp v1.9.1, static, AVX2, không OpenMP, 6 luồng), cùng máy, 03/12/2026:
+- Nạp model 0,5–0,6 s; peak RSS ~900 MB. OpenMP bật không nhanh hơn (RTF 0,87 so với 0,83) nên tắt
+  (khỏi phụ thuộc `vcomp140.dll`).
+- RTF phụ thuộc độ dài nhóm vì mỗi lần gọi tốn một cửa sổ 30 s: câu FLEURS đơn lẻ (~11 s) RTF 1,13;
+  38 s ghép 3 câu RTF 0,83; nhóm gần 28 s thì ~0,4.
+- Trong app (ghi âm qua loopback, 104 s, 3 đoạn lời): VAD 1,7 s + decode 34,4 s → RTF 0,35 trên cả bản
+  ghi; lần thứ hai dùng lại model đã nạp (load 0 s).
 
 Hệ quả cho UX: trên máy chỉ có CPU, transcript là **xử lý sau buổi họp**, không phải live. Hướng tăng tốc chưa đo: build `-DGGML_BLAS=ON`, nhiều luồng hơn, GPU (Metal/CUDA). Chưa đo: PhoWhisper-large (chưa ai convert), beam search `beam_size = 5`.
 

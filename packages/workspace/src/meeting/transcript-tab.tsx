@@ -70,6 +70,8 @@ export function TranscriptTab({
   }, [citedAt]);
 
   const speakers = [ALL_SPEAKERS, ...new Set(segments.map((s) => s.speaker))];
+  // on-device transcripts have no topics yet: no filter to offer
+  const hasTopics = segments.some((s) => s.topic);
   const visible = segments.filter(
     (s) =>
       (speaker === ALL_SPEAKERS || s.speaker === speaker) &&
@@ -109,16 +111,18 @@ export function TranscriptTab({
             <option key={s}>{s}</option>
           ))}
         </Select>
-        <Select
-          aria-label="Filter topic"
-          className={field}
-          value={topic}
-          onChange={(e) => setTopic(e.target.value)}
-        >
-          {[ALL_TOPICS, ...TopicSchema.options].map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </Select>
+        {hasTopics && (
+          <Select
+            aria-label="Filter topic"
+            className={field}
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+          >
+            {[ALL_TOPICS, ...TopicSchema.options].map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </Select>
+        )}
       </div>
       {returnTo && citedAt !== undefined && (
         <div className="mb-4 flex items-center justify-between border-b border-line pb-3 text-sm text-secondary">
@@ -155,7 +159,7 @@ export function TranscriptTab({
               <Highlighted text={s.text} query={query} />
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Badge>{s.topic}</Badge>
+              {s.topic && <Badge>{s.topic}</Badge>}
               <Button
                 icon="bookmark"
                 className="text-xs"

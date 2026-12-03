@@ -7,12 +7,47 @@ export const IPC = {
   modelStatus: 'stt:model-status',
   modelDownload: 'stt:model-download',
   modelProgress: 'stt:model-progress',
+  captureStart: 'capture:start',
+  captureChunk: 'capture:chunk',
+  captureFinish: 'capture:finish',
+  captureDiscard: 'capture:discard',
+  transcribe: 'stt:transcribe',
+  transcribeProgress: 'stt:transcribe-progress',
+  transcribeCancel: 'stt:transcribe-cancel',
 } as const;
+
+/** Capture format: 16 kHz mono float32 in [-1, 1] (what whisper.cpp expects). */
+export const CAPTURE_SAMPLE_RATE = 16_000;
+/** Largest chunk main accepts in one message (10 s). */
+export const MAX_CHUNK_SAMPLES = CAPTURE_SAMPLE_RATE * 10;
 
 export type ModelStatus =
   | { state: 'missing' }
   | { state: 'partial'; bytes: number; total: number }
   | { state: 'ready' };
+
+export type TranscribeProgress = {
+  phase: 'loading' | 'transcribing';
+  /** seconds of audio transcribed so far */
+  position: number;
+  duration: number;
+};
+
+export type TranscriptSpan = { start: number; end: number; text: string };
+
+export type TranscriptTiming = {
+  audioSeconds: number;
+  /** model load, 0 when the worker already had it loaded */
+  loadSeconds: number;
+  vadSeconds: number;
+  decodeSeconds: number;
+  /** (vad + decode) / audio; the skill's measured medium figure is 0.89 */
+  realTimeFactor: number;
+  threads: number;
+  whisperVersion: string;
+};
+
+export type TranscriptResult = { spans: TranscriptSpan[]; timing: TranscriptTiming };
 
 export type DesktopApi = {
   platform: NodeJS.Platform;
@@ -22,5 +57,23 @@ export type DesktopApi = {
     bytes: number;
     status(): Promise<ModelStatus>;
     download(onProgress: (received: number, total: number) => void): Promise<ModelStatus>;
+  };
+  /** Recording: the renderer captures and converts, main writes it to disk. */
+  capture: {
+    /** whether system audio (loopback) can be captured next to the microphone */
+    systemAudio: boolean;
+    /** Opens a recording file; returns its id. */
+    start(): Promise<string>;
+    append(recordingId: string, samples: Float32Array): void;
+    finish(recordingId: string): Promise<{ seconds: number }>;
+    discard(recordingId: string): Promise<void>;
+  };
+  /** On-device transcription (PhoWhisper medium, whisper.cpp v1.9.1) in a utility process. */
+  transcription: {
+    run(
+      recordingId: string,
+      onProgress: (progress: TranscribeProgress) => void,
+    ): Promise<TranscriptResult>;
+    cancel(recordingId: string): Promise<void>;
   };
 };

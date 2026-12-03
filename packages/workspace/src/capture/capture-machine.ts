@@ -2,35 +2,82 @@
 //
 //   idle ──START(record|join|link)──▶ recording.running ⇄ recording.paused
 //     │                                   │ END
-//     └──START(upload)──────────────▶ processing ──(progress 100)──▶ ready
+//     └──START(upload)──────────────▶ processing ──DONE──▶ ready
+//                                         │ FAILED          ▲
+//                                         ▼                 │
+//                                       failed ──RETRY──────┘ (via processing)
 //
-// The elapsed clock and processing progress are invoked actors, so the timers
-// stop exactly when their state is left. Processing is a `processMeeting`
-// actor the host can replace (the desktop app plugs in local transcription).
+// The elapsed clock, the host's audio recorder and processing are invoked
+// actors, so each stops exactly when its state is left. Hosts plug in their
+// own recorder and `processMeeting` (the desktop app records audio and
+// transcribes it on device); without them the session is simulated.
 
 import { assign, fromCallback, setup } from 'xstate';
 
 export type CaptureMethod = 'record' | 'join' | 'upload' | 'link';
 
-/** Reports progress 0–100; returns a cleanup that stops the work. */
+export type ProcessResult = {
+  meetingId: string;
+  /** true when nothing was transcribed and the meeting shown is sample data */
+  sample: boolean;
+  /** on-device timing, shown after processing */
+  timing?: { audioSeconds: number; processingSeconds: number };
+};
+
+/** Reports progress 0–100, then exactly one of onDone / onError; returns a cleanup that stops the work. */
 export type ProcessMeeting = (input: {
   title: string;
   method: CaptureMethod;
   onProgress: (percent: number) => void;
+  onDone: (result: ProcessResult) => void;
+  onError: (message: string) => void;
 }) => () => void;
 
-/** Ten steps of 10% every 700 ms: the stand-in until audio capture exists. */
-export const simulatedProcessing: ProcessMeeting = ({ onProgress }) => {
+/** Real audio capture, supplied by hosts that have it (desktop). */
+export type CaptureRecorder = {
+  /** Whether this method records real audio here; other methods stay simulated. */
+  records(method: CaptureMethod): boolean;
+  /** Starts capturing; rejects with a user-facing message (e.g. microphone blocked). */
+  start(method: CaptureMethod): Promise<void>;
+  pause(): void;
+  resume(): void;
+  /** Ends capture and keeps the take for processMeeting. */
+  stop(): void;
+  /** Drops the kept take (a failed capture the user dismissed). */
+  discard(): void;
+  /** Input level 0–1 right now; read it in an animation frame, never in render state. */
+  level?(): number;
+};
+
+/** Ten steps of 10% every 700 ms, ending on the sample meeting. */
+export const simulatedProcessing: ProcessMeeting = ({ onProgress, onDone }) => {
   let percent = 0;
   const timer = setInterval(() => {
     percent = Math.min(100, percent + 10);
     onProgress(percent);
-    if (percent === 100) clearInterval(timer);
+    if (percent === 100) {
+      clearInterval(timer);
+      onDone({ meetingId: 'product', sample: true });
+    }
   }, 700);
   return () => clearInterval(timer);
 };
 
-type Context = { title: string; method: CaptureMethod; elapsed: number; progress: number };
+const START_CAPTURE = [
+  { guard: 'isUpload', target: 'processing', actions: 'begin' },
+  { target: 'recording', actions: 'begin' },
+] as const;
+
+type Context = {
+  title: string;
+  method: CaptureMethod;
+  elapsed: number;
+  progress: number;
+  result: ProcessResult | null;
+  error: string | null;
+  /** a failed recording cannot be retried; a failed processing can */
+  failedWhile: 'recording' | 'processing' | null;
+};
 type Events =
   | { type: 'START'; title: string; method: CaptureMethod }
   | { type: 'PAUSE' }
@@ -38,9 +85,15 @@ type Events =
   | { type: 'END' }
   | { type: 'TICK' }
   | { type: 'PROGRESS'; percent: number }
+  | { type: 'DONE'; result: ProcessResult }
+  | { type: 'FAILED'; message: string }
+  | { type: 'RETRY' }
   | { type: 'DISMISS' };
 
-export const createCaptureMachine = (processMeeting: ProcessMeeting = simulatedProcessing) =>
+export const createCaptureMachine = (
+  processMeeting: ProcessMeeting = simulatedProcessing,
+  recorder?: CaptureRecorder,
+) =>
   setup({
     types: { context: {} as Context, events: {} as Events },
     actors: {
@@ -48,40 +101,71 @@ export const createCaptureMachine = (processMeeting: ProcessMeeting = simulatedP
         const timer = setInterval(() => sendBack({ type: 'TICK' }), 1000);
         return () => clearInterval(timer);
       }),
+      recorder: fromCallback<Events, { method: CaptureMethod }>(({ sendBack, input }) => {
+        if (!recorder?.records(input.method)) return;
+        recorder.start(input.method).catch((error: unknown) =>
+          sendBack({
+            type: 'FAILED',
+            message: error instanceof Error ? error.message : 'Recording could not start',
+          }),
+        );
+        return () => recorder.stop();
+      }),
       processor: fromCallback<Events, { title: string; method: CaptureMethod }>(
         ({ sendBack, input }) =>
           processMeeting({
             ...input,
             onProgress: (percent) => sendBack({ type: 'PROGRESS', percent }),
+            onDone: (result) => sendBack({ type: 'DONE', result }),
+            onError: (message) => sendBack({ type: 'FAILED', message }),
           }),
       ),
     },
     guards: {
       isUpload: ({ event }) => event.type === 'START' && event.method === 'upload',
-      isDone: ({ context }) => context.progress >= 100,
+      canRetry: ({ context }) => context.failedWhile === 'processing',
     },
     actions: {
       begin: assign(({ event }) =>
         event.type === 'START'
-          ? { title: event.title.trim(), method: event.method, elapsed: 0, progress: 0 }
+          ? {
+              title: event.title.trim(),
+              method: event.method,
+              elapsed: 0,
+              progress: 0,
+              result: null,
+              error: null,
+              failedWhile: null,
+            }
           : {},
       ),
+      pauseRecorder: ({ context }) => {
+        if (recorder?.records(context.method)) recorder.pause();
+      },
+      resumeRecorder: ({ context }) => {
+        if (recorder?.records(context.method)) recorder.resume();
+      },
+      discardTake: ({ context }) => {
+        if (recorder?.records(context.method)) recorder.discard();
+      },
     },
   }).createMachine({
     id: 'capture',
     initial: 'idle',
-    context: { title: '', method: 'record', elapsed: 0, progress: 0 },
+    context: {
+      title: '',
+      method: 'record',
+      elapsed: 0,
+      progress: 0,
+      result: null,
+      error: null,
+      failedWhile: null,
+    },
     states: {
-      idle: {
-        on: {
-          START: [
-            { guard: 'isUpload', target: 'processing', actions: 'begin' },
-            { target: 'recording', actions: 'begin' },
-          ],
-        },
-      },
+      idle: { on: { START: START_CAPTURE } },
       recording: {
         initial: 'running',
+        invoke: { src: 'recorder', input: ({ context }) => ({ method: context.method }) },
         states: {
           running: {
             invoke: { src: 'clock' },
@@ -90,26 +174,50 @@ export const createCaptureMachine = (processMeeting: ProcessMeeting = simulatedP
               PAUSE: 'paused',
             },
           },
-          paused: { on: { RESUME: 'running' } },
+          paused: {
+            entry: 'pauseRecorder',
+            exit: 'resumeRecorder',
+            on: { RESUME: 'running' },
+          },
         },
-        on: { END: 'processing' },
+        on: {
+          END: 'processing',
+          FAILED: {
+            target: 'failed',
+            actions: assign({
+              error: ({ event }) => event.message,
+              failedWhile: 'recording',
+            }),
+          },
+        },
       },
       processing: {
-        entry: assign({ progress: 0 }),
+        entry: assign({ progress: 0, error: null, failedWhile: null }),
         invoke: {
           src: 'processor',
           input: ({ context }) => ({ title: context.title, method: context.method }),
         },
-        on: { PROGRESS: { actions: assign({ progress: ({ event }) => event.percent }) } },
-        always: { guard: 'isDone', target: 'ready' },
-      },
-      ready: {
         on: {
-          DISMISS: 'idle',
-          START: [
-            { guard: 'isUpload', target: 'processing', actions: 'begin' },
-            { target: 'recording', actions: 'begin' },
-          ],
+          PROGRESS: { actions: assign({ progress: ({ event }) => event.percent }) },
+          DONE: {
+            target: 'ready',
+            actions: assign({ progress: 100, result: ({ event }) => event.result }),
+          },
+          FAILED: {
+            target: 'failed',
+            actions: assign({
+              error: ({ event }) => event.message,
+              failedWhile: 'processing',
+            }),
+          },
+        },
+      },
+      ready: { on: { DISMISS: 'idle', START: START_CAPTURE } },
+      failed: {
+        on: {
+          RETRY: { guard: 'canRetry', target: 'processing' },
+          DISMISS: { target: 'idle', actions: 'discardTake' },
+          START: START_CAPTURE,
         },
       },
     },

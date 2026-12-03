@@ -1,7 +1,9 @@
 // @evidra/stt — on-device Vietnamese speech-to-text for the desktop app
-// (Node/Electron main process only). Today: pinned models, decode settings
-// and the verified model download. Next: the whisper.cpp v1.9.1 N-API addon
-// (native/), driven by PHOWHISPER_DECODE.
+// (Node/Electron only): pinned models and decode settings, the verified
+// model download, WAV helpers, and the types of the whisper.cpp v1.9.1 N-API
+// addon in native/ (built with `pnpm --filter @evidra/stt build:native`).
 
 export * from './model-store';
 export * from './models';
+export * from './native';
+export * from './wav';

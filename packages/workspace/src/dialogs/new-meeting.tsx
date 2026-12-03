@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { CaptureContext } from '../capture/capture-context';
 import type { CaptureMethod } from '../capture/capture-machine';
+import { useServices } from '../services';
 import { useUiActions } from '../shell/ui-state';
 
 const METHODS: { id: CaptureMethod; label: string; icon: Glyph }[] = [
@@ -23,6 +24,7 @@ const QUICK_SETTINGS = [
 
 export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string }) {
   const capture = CaptureContext.useActorRef();
+  const { recorder } = useServices().platform;
   const navigate = useNavigate();
   const { closeDialog } = useUiActions();
   const [method, setMethod] = useState<CaptureMethod>(props.method ?? 'record');
@@ -126,7 +128,11 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
         </label>
       </div>
       <p className="my-4 text-xs leading-5 text-secondary">
-        Audio capture is not connected yet: the session runs on sample data.
+        {recorder?.records(method)
+          ? 'Records your microphone (and system audio where available) on this device. The Vietnamese transcript is made here after the meeting; nothing is uploaded.'
+          : recorder
+            ? 'This capture method is not connected yet: the session runs on sample data.'
+            : 'Audio capture is not connected yet: the session runs on sample data.'}
       </p>
       <Button type="submit" variant="primary" disabled={!consent} icon="arrow" className="w-full">
         Start {method === 'upload' ? 'processing' : 'recording'}

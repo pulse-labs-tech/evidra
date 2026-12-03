@@ -1,13 +1,30 @@
 // Electron main process: one hardened window, the app:// protocol, and the
 // IPC handlers behind window.evidra.
 
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  desktopCapturer,
+  dialog,
+  ipcMain,
+  nativeTheme,
+  session,
+  shell,
+} from 'electron';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createModelStore, PHOWHISPER_MEDIUM } from '@evidra/stt';
+import {
+  ADDON_FILE,
+  createModelStore,
+  PHOWHISPER_MEDIUM,
+  SILERO_VAD,
+  SPEECH_MODELS,
+} from '@evidra/stt';
 import { z } from 'zod';
-import { IPC, type ModelStatus } from '../shared/api';
+import { IPC, MAX_CHUNK_SAMPLES, type ModelStatus, type TranscribeProgress } from '../shared/api';
 import { APP_ORIGIN, registerAppScheme, serveRenderer } from './protocol';
+import { createRecordingStore } from './recordings';
+import { createTranscriptionService } from './transcription';
 
 const DEV_URL = process.env['ELECTRON_RENDERER_URL'];
 const appUrl = DEV_URL ?? `${APP_ORIGIN}/`;
@@ -24,6 +41,20 @@ const SaveFileRequest = z.object({
   name: z.string().min(1).max(200),
   content: z.string().max(20_000_000),
 });
+const RecordingId = z.uuid();
+const CaptureChunk = z.object({
+  recordingId: RecordingId,
+  samples: z.instanceof(Float32Array).refine((s) => s.length > 0 && s.length <= MAX_CHUNK_SAMPLES),
+});
+
+// Windows can capture what the speakers play (loopback) next to the mic.
+const SYSTEM_AUDIO = process.platform === 'win32';
+
+// The whisper.cpp addon: built by `pnpm --filter @evidra/stt build:native`,
+// shipped next to the app (it cannot load from inside the asar archive).
+const addonPath = app.isPackaged
+  ? join(process.resourcesPath, 'native', ADDON_FILE)
+  : join(app.getAppPath(), '../../packages/stt/native/build/Release', ADDON_FILE);
 
 function createWindow() {
   window = new BrowserWindow({
@@ -59,14 +90,40 @@ function createWindow() {
 }
 
 /** Only our own renderer may call the main process. */
-const trusted = (event: Electron.IpcMainInvokeEvent) =>
+const trusted = (event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent) =>
   event.senderFrame?.url.startsWith(appUrl) ?? false;
+
+/** getDisplayMedia from our renderer gets the screen's audio (loopback); the video is dropped there. */
+function allowSystemAudio() {
+  session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+    if (!SYSTEM_AUDIO || !request.frame?.url.startsWith(appUrl)) return callback({});
+    void desktopCapturer
+      .getSources({ types: ['screen'] })
+      .then(([screen]) => callback(screen ? { video: screen, audio: 'loopback' } : {}))
+      .catch(() => callback({}));
+  });
+}
 
 function registerIpc() {
   const models = createModelStore(join(app.getPath('userData'), 'models'));
+  const recordings = createRecordingStore(join(app.getPath('userData'), 'recordings'));
+  const transcription = createTranscriptionService({
+    workerPath: join(__dirname, 'stt-worker.js'),
+    addonPath,
+  });
+  app.on('will-quit', () => transcription.dispose());
+
+  // PhoWhisper and the VAD model download and report as one "speech model"
+  const totalBytes = SPEECH_MODELS.reduce((n, m) => n + m.bytes, 0);
   const publicStatus = async (): Promise<ModelStatus> => {
-    const s = await models.status(PHOWHISPER_MEDIUM);
-    return s.state === 'ready' ? { state: 'ready' } : s;
+    const states = await Promise.all(SPEECH_MODELS.map((m) => models.status(m)));
+    if (states.every((s) => s.state === 'ready')) return { state: 'ready' };
+    const bytes = states.reduce(
+      (n, s, i) =>
+        n + (s.state === 'ready' ? SPEECH_MODELS[i]!.bytes : s.state === 'partial' ? s.bytes : 0),
+      0,
+    );
+    return bytes ? { state: 'partial', bytes, total: totalBytes } : { state: 'missing' };
   };
 
   ipcMain.handle(IPC.saveFile, async (event, payload: unknown) => {
@@ -93,17 +150,84 @@ function registerIpc() {
   let downloading: Promise<ModelStatus> | null = null;
   ipcMain.handle(IPC.modelDownload, (event) => {
     if (!trusted(event)) throw new Error('Untrusted sender');
-    downloading ??= models
-      .download(PHOWHISPER_MEDIUM, {
-        onProgress: ({ received, total }) => {
-          if (!event.sender.isDestroyed()) event.sender.send(IPC.modelProgress, received, total);
-        },
-      })
+    const downloadAll = async () => {
+      let before = 0;
+      for (const model of SPEECH_MODELS) {
+        await models.download(model, {
+          onProgress: ({ received }) => {
+            if (!event.sender.isDestroyed()) {
+              event.sender.send(IPC.modelProgress, before + received, totalBytes);
+            }
+          },
+        });
+        before += model.bytes;
+      }
+    };
+    downloading ??= downloadAll()
       .then(publicStatus)
       .finally(() => {
         downloading = null;
       });
     return downloading;
+  });
+
+  ipcMain.handle(IPC.captureStart, (event) => {
+    if (!trusted(event)) throw new Error('Untrusted sender');
+    return recordings.start();
+  });
+
+  ipcMain.on(IPC.captureChunk, (event, payload: unknown) => {
+    if (!trusted(event)) return;
+    const chunk = CaptureChunk.safeParse(payload);
+    if (chunk.success) recordings.append(chunk.data.recordingId, chunk.data.samples);
+  });
+
+  ipcMain.handle(IPC.captureFinish, (event, payload: unknown) => {
+    if (!trusted(event)) throw new Error('Untrusted sender');
+    return recordings.finish(RecordingId.parse(payload));
+  });
+
+  ipcMain.handle(IPC.captureDiscard, (event, payload: unknown) => {
+    if (!trusted(event)) throw new Error('Untrusted sender');
+    return recordings.discard(RecordingId.parse(payload));
+  });
+
+  let transcribing: string | null = null;
+  ipcMain.handle(IPC.transcribe, async (event, payload: unknown) => {
+    if (!trusted(event)) throw new Error('Untrusted sender');
+    const recordingId = RecordingId.parse(payload);
+    if (!recordings.has(recordingId)) throw new Error('This recording is no longer available.');
+    const [model, vad] = await Promise.all([
+      models.status(PHOWHISPER_MEDIUM),
+      models.status(SILERO_VAD),
+    ]);
+    if (model.state !== 'ready' || vad.state !== 'ready') {
+      throw new Error('Download the speech model in Settings to transcribe on this device.');
+    }
+    const { seconds } = await recordings.finish(recordingId);
+    transcribing = recordingId;
+    try {
+      return await transcription.transcribe(
+        {
+          pcmPath: recordings.path(recordingId),
+          modelPath: model.path,
+          vadModelPath: vad.path,
+          onProgress: (progress: TranscribeProgress) => {
+            if (!event.sender.isDestroyed()) {
+              event.sender.send(IPC.transcribeProgress, recordingId, progress);
+            }
+          },
+        },
+        seconds,
+      );
+    } finally {
+      if (transcribing === recordingId) transcribing = null;
+    }
+  });
+
+  ipcMain.handle(IPC.transcribeCancel, (event, payload: unknown) => {
+    if (!trusted(event)) throw new Error('Untrusted sender');
+    if (transcribing === RecordingId.parse(payload)) transcription.abort();
   });
 }
 
@@ -120,6 +244,7 @@ app.on('window-all-closed', () => {
 void app.whenReady().then(() => {
   if (!DEV_URL) serveRenderer(join(__dirname, '../renderer'));
   registerIpc();
+  allowSystemAudio();
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
