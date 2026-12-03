@@ -131,8 +131,22 @@ The web app deploys to Vercel from the repository root; `vercel.json` holds the 
 the Vercel project needs no Root Directory or build overrides. It installs only `@evidra/web` and
 its workspace dependencies (no Electron or WXT), builds with Vite, serves `apps/web/dist`,
 rewrites every route to `index.html` (client-side routing) and caches hashed `/assets/*` for a
-year. With the GitHub integration, `main` deploys to production and every pull request gets a
-preview.
+year.
+
+`.github/workflows/web-deploy.yml` deploys to production after CI passes on `main` (and from
+**Actions → Web deploy → Run workflow**). It builds with the Vercel CLI on the runner and
+uploads the result, so it works on any Vercel plan; Vercel's GitHub integration cannot deploy a
+private repository owned by a GitHub organization on the Hobby plan. One-time setup, in
+**Settings → Secrets and variables → Actions → New repository secret**:
+
+- `VERCEL_TOKEN`: a token from vercel.com → Account Settings → Tokens, scoped to the team that
+  owns the project.
+- `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`: run `vercel link` in the repository root and copy
+  `orgId` and `projectId` from `.vercel/project.json` (gitignored), or take them from the
+  project's Settings → General on vercel.com.
+
+If the Vercel project is also connected to this repository through the GitHub integration, every
+push to `main` deploys twice; disconnect it under the project's Settings → Git.
 
 ## Status
 
