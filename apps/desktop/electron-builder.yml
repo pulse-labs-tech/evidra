@@ -55,11 +55,20 @@ mac:
       - CFBundleURLName: Evidra
         CFBundleURLSchemes:
           - evidra
+# Linux: a .deb (double-click opens the software installer; it registers evidra:// links, installs
+# the sandbox helper and the menu entry) and an AppImage for other distributions (a downloaded
+# AppImage has to be allowed to run first, so it is the second choice)
 linux:
   target:
+    - target: deb
+      arch: x64
     - target: AppImage
       arch: x64
   category: Office
+  maintainer: Pulse Labs <evidra@users.noreply.github.com>
+  synopsis: Meetings transcribed on your computer
+  mimeTypes:
+    - x-scheme-handler/evidra
   # the default comes from the package name (@evidra/desktop), whose @ and / are not allowed
   executableName: evidra
   # fixed "x64": for an AppImage ${arch} expands to x86_64, which the workflows do not look for

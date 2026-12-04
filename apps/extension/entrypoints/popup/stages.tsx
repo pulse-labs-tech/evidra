@@ -208,20 +208,25 @@ export function LaunchStage({ onBack, onRetry }: { onBack: () => void; onRetry: 
         Download for {download().label}
       </a>
       <p className="mt-2 text-center text-xs text-secondary">
-        Always the newest version · {download().requirements}.{' '}
-        {download().os === 'mac' && (
-          <>
+        Always the newest version · {download().requirements}
+      </p>
+      <p className="mt-2 rounded-lg bg-subtle px-3 py-2 text-xs leading-5 text-secondary">
+        {download().steps}
+      </p>
+      <p className="mt-2 text-center text-xs text-secondary">
+        {download().others.map((file) => (
+          <span key={file.url}>
             <a
-              href={DESKTOP_DOWNLOADS.macIntel.url}
+              href={file.url}
               target="_blank"
               rel="noreferrer"
               className="underline underline-offset-2 hover:text-ink focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
-              Intel Mac
+              {file.label}
             </a>
             {' · '}
-          </>
-        )}
+          </span>
+        ))}
         <a
           href={DESKTOP_LATEST_URL}
           target="_blank"

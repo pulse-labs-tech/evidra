@@ -34,9 +34,22 @@ describe('detectDesktopOs', () => {
 });
 
 describe('DESKTOP_DOWNLOADS', () => {
-  it('points every system at its own file on the desktop-latest release', () => {
-    const urls = Object.values(DESKTOP_DOWNLOADS).map((d) => d.url);
-    expect(new Set(urls).size).toBe(4);
-    for (const url of urls) expect(url).toContain('/releases/download/desktop-latest/');
+  const files = Object.values(DESKTOP_DOWNLOADS).flatMap((d) => [
+    d.url,
+    ...d.others.map((o) => o.url),
+  ]);
+
+  it('points every file at its own name on the desktop-latest release', () => {
+    expect(new Set(files).size).toBe(5);
+    for (const url of files) expect(url).toContain('/releases/download/desktop-latest/');
+  });
+
+  it('gives every system install steps, since none of the installers is signed yet', () => {
+    for (const d of Object.values(DESKTOP_DOWNLOADS)) expect(d.steps.length).toBeGreaterThan(20);
+  });
+
+  it('offers the .deb on Linux, which opens with a double-click, and the AppImage as the other', () => {
+    expect(DESKTOP_DOWNLOADS.linux.url).toMatch(/.deb$/);
+    expect(DESKTOP_DOWNLOADS.linux.others[0]?.url).toMatch(/.AppImage$/);
   });
 });

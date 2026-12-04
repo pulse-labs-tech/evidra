@@ -39,7 +39,7 @@ jobs:
           # glibc and anything newer
           - name: linux-x64
             os: ubuntu-22.04
-            files: 'Evidra-*-linux-x64.AppImage'
+            files: 'Evidra-*-linux-x64.*'
     defaults:
       run:
         shell: bash
@@ -112,6 +112,22 @@ jobs:
           if [ "$code" != 124 ]; then echo "::error::the app exited early with code $code"; exit 1; fi
           echo "app started and stayed up"
 
+      # what a person on Ubuntu does: install the .deb (apt resolves its dependencies) and open the
+      # app from the installed copy, with Chromium's sandbox on
+      - name: Check that the .deb installs and starts (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          deb="$(ls apps/desktop/release/*/Evidra-*-linux-x64.deb)"
+          dpkg-deb --info "$deb" | grep -E "Package|Version|Depends"
+          sudo apt-get install -y -qq "$deb"
+          test -x /usr/bin/evidra || test -x /opt/Evidra/evidra
+          grep -q "x-scheme-handler/evidra" /usr/share/applications/*.desktop && echo "evidra:// handler registered"
+          set +e
+          xvfb-run -a timeout 20 evidra --disable-gpu
+          code=$?
+          if [ "$code" != 124 ]; then echo "::error::the installed app exited early with code $code"; exit 1; fi
+          echo "installed app started and stayed up"
+
       - name: Check that the app starts (macOS)
         if: runner.os == 'macOS'
         run: |
@@ -155,5 +171,5 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" dist/* --draft \
               --title "Evidra $version" --generate-notes \
-              --notes "Installers for Windows, macOS (Apple silicon and Intel) and Linux (AppImage). None is code-signed. macOS and Linux builds are made by CI and have not been run on real hardware yet: macOS says the app cannot be opened on first launch: open System Settings > Privacy & Security and choose Open Anyway (older macOS: right-click > Open). On Linux make the AppImage executable first."
+              --notes "Installers for Windows, macOS (Apple silicon and Intel) and Linux (.deb and AppImage). None is code-signed. macOS and Linux builds are made by CI and have not been run on real hardware yet: macOS says the app cannot be opened on first launch: open System Settings > Privacy & Security and choose Open Anyway (older macOS: right-click > Open). On Linux install the .deb by double-clicking it; the AppImage has to be allowed to run first (Properties, Permissions)."
           fi

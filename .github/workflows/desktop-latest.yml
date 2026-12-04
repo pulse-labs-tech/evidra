@@ -2,7 +2,7 @@ name: Desktop latest
 
 # Keeps stable download links pointing at the newest desktop installers:
 #   https://github.com/<repo>/releases/download/desktop-latest/<fixed name>
-#     Evidra-Setup.exe  Evidra-mac-arm64.dmg  Evidra-mac-x64.dmg  Evidra-linux-x86_64.AppImage
+#     Evidra-Setup.exe  Evidra-mac-arm64.dmg  Evidra-mac-x64.dmg  Evidra-linux-amd64.deb  Evidra-linux-x86_64.AppImage
 # When a desktop-v* release is published (the draft the Desktop release workflow
 # creates), its installers are copied, under those fixed names, to the `desktop-latest`
 # release. The web app and the extension link to them (packages/core/src/links.ts),
@@ -44,6 +44,7 @@ jobs:
             'Evidra-*-mac-arm64.dmg|Evidra-mac-arm64.dmg'
             'Evidra-*-mac-x64.dmg|Evidra-mac-x64.dmg'
             'Evidra-*-linux-x64.AppImage|Evidra-linux-x86_64.AppImage'
+            'Evidra-*-linux-x64.deb|Evidra-linux-amd64.deb'
           )
           for pair in "${pairs[@]}"; do
             pattern="${pair%%|*}"; fixed="${pair##*|}"

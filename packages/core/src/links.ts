@@ -7,15 +7,26 @@
 const RELEASES = 'https://github.com/pulse-labs-tech/evidra/releases';
 const LATEST = `${RELEASES}/download/desktop-latest`;
 
-export type DesktopOs = 'windows' | 'mac' | 'macIntel' | 'linux';
+export type DesktopOs = 'windows' | 'mac' | 'linux';
+
+export interface DesktopFile {
+  /** "Intel Mac", "AppImage" … */
+  label: string;
+  url: string;
+}
 
 export interface DesktopDownload {
   os: DesktopOs;
-  /** "Windows", "macOS (Apple silicon)" … */
+  /** "Windows", "macOS", "Linux" */
   label: string;
+  /** The file most people on that system want. */
   url: string;
   /** What the computer needs, one line. */
   requirements: string;
+  /** How to install it once downloaded: none of these installers is code-signed yet. */
+  steps: string;
+  /** Other files for the same system (another CPU, another package format). */
+  others: DesktopFile[];
 }
 
 export const DESKTOP_DOWNLOADS: Record<DesktopOs, DesktopDownload> = {
@@ -24,24 +35,26 @@ export const DESKTOP_DOWNLOADS: Record<DesktopOs, DesktopDownload> = {
     label: 'Windows',
     url: `${LATEST}/Evidra-Setup.exe`,
     requirements: 'Windows 10/11, 64-bit',
+    steps: 'Run the installer. If Windows protects your PC, choose More info, then Run anyway.',
+    others: [],
   },
   mac: {
     os: 'mac',
     label: 'macOS',
     url: `${LATEST}/Evidra-mac-arm64.dmg`,
     requirements: 'macOS 13 or newer, Apple silicon (M1 and later)',
-  },
-  macIntel: {
-    os: 'macIntel',
-    label: 'macOS (Intel)',
-    url: `${LATEST}/Evidra-mac-x64.dmg`,
-    requirements: 'macOS 13 or newer, Intel Mac',
+    steps:
+      'Open the .dmg and drag Evidra to Applications. The first time, open System Settings, Privacy & Security, and choose Open Anyway.',
+    others: [{ label: 'Intel Mac', url: `${LATEST}/Evidra-mac-x64.dmg` }],
   },
   linux: {
     os: 'linux',
     label: 'Linux',
-    url: `${LATEST}/Evidra-linux-x86_64.AppImage`,
-    requirements: 'Linux x86-64 (AppImage)',
+    url: `${LATEST}/Evidra-linux-amd64.deb`,
+    requirements: 'Ubuntu, Debian and others that use .deb, x86-64',
+    steps:
+      'Double-click the .deb (or run sudo apt install ./Evidra-linux-amd64.deb). On other systems use the AppImage: allow it to run in Properties, Permissions, then open it.',
+    others: [{ label: 'AppImage', url: `${LATEST}/Evidra-linux-x86_64.AppImage` }],
   },
 };
 
