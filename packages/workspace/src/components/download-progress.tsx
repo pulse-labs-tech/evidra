@@ -8,6 +8,9 @@ export function DownloadProgressBar({ model }: { model: SpeechModel }) {
   const progress = useDownloadProgress(model);
   // before the first tick the total is unknown: an indeterminate bar
   if (!progress) return <progress aria-label="Model download" className="h-2 w-full" />;
+  const percent = progress.total
+    ? Math.min(100, Math.floor((progress.received / progress.total) * 100))
+    : 0;
   return (
     <>
       <progress
@@ -16,8 +19,11 @@ export function DownloadProgressBar({ model }: { model: SpeechModel }) {
         max={progress.total}
         className="h-2 w-full"
       />
-      <p className="mt-2 text-right font-mono text-xs text-secondary">
-        {formatMegabytes(progress.received)} / {formatMegabytes(progress.total)}
+      <p className="mt-2 flex justify-between font-mono text-xs tabular-nums text-secondary">
+        <span>
+          {formatMegabytes(progress.received)} / {formatMegabytes(progress.total)}
+        </span>
+        <strong className="font-medium text-ink">{percent}%</strong>
       </p>
     </>
   );

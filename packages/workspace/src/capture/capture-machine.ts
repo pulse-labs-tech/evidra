@@ -92,6 +92,7 @@ type Events =
       /** default true: microphone and system audio where the recorder can */
       systemAudio?: boolean;
     }
+  | { type: 'RENAME'; title: string }
   | { type: 'PAUSE' }
   | { type: 'RESUME' }
   | { type: 'END' }
@@ -202,6 +203,8 @@ export const createCaptureMachine = (
           },
         },
         on: {
+          // the title can change while recording; it names the meeting made on END
+          RENAME: { actions: assign({ title: ({ event }) => event.title.slice(0, 200) }) },
           END: 'processing',
           FAILED: {
             target: 'failed',

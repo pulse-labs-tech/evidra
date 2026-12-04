@@ -1,49 +1,30 @@
-// Capture screens: the live recording and post-meeting processing. Both read
-// the shared capture actor; with no active session they point back home.
+// The live recording screen. It reads the shared capture actor; with no active
+// session it points back home. Processing after the meeting ends is a dialog
+// (dialogs/processing.tsx), not a page.
 
 import { formatTime } from '@evidra/core';
-import {
-  Badge,
-  Button,
-  buttonClass,
-  field,
-  Heading,
-  Icon,
-  Panel,
-  ProcessingChip,
-} from '@evidra/ui';
+import { Badge, buttonClass, field, Heading, Icon, Input, Panel } from '@evidra/ui';
 import { useQuery } from '@tanstack/react-query';
-import { createRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createRoute, Link } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
-import { useReadElapsed } from '../capture/capture-clock';
+import { CaptureClock, useReadElapsed } from '../capture/capture-clock';
 import {
   CaptureContext,
   DRAFT_NOTES,
-  useCaptureError,
-  useCaptureProgress,
-  useCaptureResult,
   useCaptureSend,
   useCaptureStatus,
 } from '../capture/capture-context';
 import type { CaptureRecorder } from '../capture/capture-machine';
-import { ProcessingStages } from '../capture/processing-stages';
 import { RecordingControls } from '../capture/recording-controls';
 import { queries, useSaveNotes } from '../data/queries';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
-import { PageTitle } from '../shell/page-title';
 import { useUiActions } from '../shell/ui-state';
 
 export const liveRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/capture/live',
   component: LiveScreen,
-});
-
-export const processingRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/capture/processing',
-  component: ProcessingScreen,
 });
 
 function NoSession({ text }: { text: string }) {
@@ -66,8 +47,17 @@ function LiveScreen() {
   const { data: notes = '' } = useQuery(queries.notes(services, DRAFT_NOTES));
   const saveNotes = useSaveNotes(DRAFT_NOTES);
   const recorder = services.platform.recorder;
+  const method = CaptureContext.useSelector((s) => s.context.method);
+  const wantsSystemAudio = CaptureContext.useSelector((s) => s.context.systemAudio);
 
   if (!capture.recording) return <NoSession text="No recording in progress" />;
+
+  // what this device is really capturing: nothing is listed that is not recorded
+  const captures = recorder?.records(method) ?? false;
+  const sources = [
+    'Microphone',
+    ...(captures && recorder?.systemAudio && wantsSystemAudio ? ['System audio'] : []),
+  ];
 
   const bookmark = () => {
     const at = formatTime(readElapsed());
@@ -89,9 +79,16 @@ function LiveScreen() {
   return (
     <>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Heading level={1}>{capture.title || 'Untitled meeting'}</Heading>
-          <p className="mt-2 text-sm text-secondary">
+        <div className="min-w-0 flex-1">
+          <Input
+            aria-label="Meeting title"
+            placeholder="Untitled meeting"
+            maxLength={200}
+            value={capture.title}
+            onChange={(e) => send({ type: 'RENAME', title: e.target.value })}
+            className="-ml-3 w-full max-w-xl border-transparent bg-transparent px-3 text-2xl font-bold tracking-tight"
+          />
+          <p className="mt-1 text-sm text-secondary">
             Recording on this device · The transcript is made when the meeting ends
           </p>
         </div>
@@ -104,12 +101,24 @@ function LiveScreen() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Panel className="flex flex-col p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Heading>Transcript</Heading>
+            <Heading>Recording</Heading>
             <Badge icon={capture.paused ? 'pause' : 'mic'}>
               {capture.paused ? 'Paused' : 'Recording'}
             </Badge>
           </div>
-          <p className="mt-3 max-w-prose text-sm leading-6 text-secondary">
+          <div className="flex flex-col items-center py-10 text-center">
+            <CaptureClock className="font-mono text-5xl font-medium tabular-nums tracking-tight" />
+            <p className="mt-3 flex items-center gap-2 text-sm text-secondary">
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full ${capture.paused ? 'bg-secondary' : 'bg-danger motion-safe:animate-pulse'}`}
+              />
+              {capture.paused ? 'Paused · Resume when you are ready' : 'Listening'}
+              {captures && <span aria-hidden="true">·</span>}
+              {captures && sources.join(' + ')}
+            </p>
+          </div>
+          <p className="max-w-prose text-sm leading-6 text-secondary">
             When you end the meeting, PhoWhisper transcribes the recording in Vietnamese on this
             computer, with a timestamp for every passage. Nothing leaves the device. Without a GPU
             this takes about as long as the meeting itself.
@@ -125,7 +134,7 @@ function LiveScreen() {
             AI suggestions are not connected yet. Notes you take here stay with the meeting.
           </p>
           <label className="mt-6 block text-sm font-medium">
-            Quick note
+            Your notes
             <textarea
               aria-label="Live meeting note"
               value={notes}
@@ -133,6 +142,7 @@ function LiveScreen() {
               className={`${field} mt-2 min-h-32 w-full py-3`}
             />
           </label>
+          <p className="mt-2 text-xs leading-5 text-secondary">Saved on this device · Not shared</p>
         </Panel>
       </div>
     </>
@@ -162,91 +172,5 @@ function InputLevel({ recorder }: { recorder: CaptureRecorder }) {
         <span ref={bar} className="block h-full origin-left scale-x-0 rounded-full bg-success" />
       </span>
     </span>
-  );
-}
-
-function ProcessingFailed({ title, canRetry }: { title: string; canRetry: boolean }) {
-  const error = useCaptureError();
-  const send = useCaptureSend();
-  const navigate = useNavigate();
-  const upload = CaptureContext.useSelector((s) => s.context.method === 'upload');
-  return (
-    <div className="mx-auto max-w-2xl">
-      <PageTitle
-        text={canRetry ? 'The transcript could not be made' : 'Recording did not start'}
-        description={title || 'Untitled meeting'}
-      />
-      <Panel className="p-6">
-        <p className="flex items-start gap-2 text-sm leading-6">
-          <Icon name="warning" className="mt-0.5 shrink-0 text-warning" />
-          {error}
-        </p>
-        {canRetry && (
-          <p className="mt-2 text-sm leading-6 text-secondary">
-            {upload
-              ? 'Try again once the problem is fixed, or discard this upload.'
-              : 'The recording is kept on this device until you try again or discard it.'}
-          </p>
-        )}
-        <div className="mt-5 flex flex-wrap gap-3">
-          {canRetry && (
-            <Button variant="primary" onClick={() => send({ type: 'RETRY' })}>
-              Try again
-            </Button>
-          )}
-          <Button
-            variant="secondary"
-            onClick={() => {
-              send({ type: 'DISMISS' });
-              void navigate({ to: '/' });
-            }}
-          >
-            {!canRetry ? 'Back to Home' : upload ? 'Discard upload' : 'Discard recording'}
-          </Button>
-        </div>
-      </Panel>
-    </div>
-  );
-}
-
-function ProcessingScreen() {
-  const { processing, failed, canRetry, title } = useCaptureStatus();
-  const progress = useCaptureProgress();
-  const result = useCaptureResult();
-  const method = CaptureContext.useSelector((s) => s.context.method);
-  if (!processing) return <NoSession text="Nothing is processing" />;
-  if (failed) return <ProcessingFailed title={title} canRetry={canRetry} />;
-  const done = progress >= 100;
-  const timing = result?.timing;
-
-  return (
-    <div className="mx-auto max-w-2xl">
-      {!done && <ProcessingChip label={`Processing · ${progress}%`} className="mb-4" />}
-      <PageTitle
-        text={done ? 'Your transcript is ready' : `Preparing ${title || 'your meeting'}`}
-        description={
-          done && timing
-            ? `Transcribed ${formatTime(timing.audioSeconds)} of audio in ${formatTime(timing.processingSeconds)} on this device.`
-            : 'You can leave this screen. Progress continues in the background.'
-        }
-      />
-      <Panel className="p-6">
-        <div className="mb-5 flex gap-2 text-sm text-secondary">
-          <Icon name="shield" />
-          Audio and transcript stay on this device.
-        </div>
-        <ProcessingStages method={method} progress={progress} />
-        {done && result && (
-          <Link
-            to="/meetings/$meetingId"
-            params={{ meetingId: result.meetingId }}
-            className={`${buttonClass('primary')} mt-5`}
-          >
-            <Icon name="file" />
-            Open transcript
-          </Link>
-        )}
-      </Panel>
-    </div>
   );
 }

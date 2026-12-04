@@ -70,7 +70,7 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
         if (real && method === 'join') window.open(url, '_blank', 'noopener,noreferrer');
         if (upload) openDialog({ id: 'processing' });
         else closeDialog();
-        void navigate({ to: upload ? '/capture/processing' : '/capture/live' });
+        void navigate({ to: upload ? '/' : '/capture/live' });
       }}
     >
       <p className="mb-5 text-sm text-secondary">Choose how to capture your conversation.</p>

@@ -37,6 +37,10 @@ import { usePlayback } from '../meeting/use-playback';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { useUiActions } from '../shell/ui-state';
+import { useWide } from '../shell/use-wide';
+
+/** the tabs beside the transcript, where "Transcript" is its own column */
+const SIDE_TABS = (Object.keys(DETAIL_TABS) as DetailTab[]).filter((k) => k !== 'transcript');
 
 export const meetingRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -72,15 +76,90 @@ function MeetingDetailScreen() {
     enabled: src !== undefined,
   });
   const playback = usePlayback((m?.durationMinutes ?? 1) * 60, t ?? 0, src);
+  const wide = useWide();
   // deleted after the loader ran (e.g. a local reset): same as a bad link
   if (!m) throw notFound();
 
   const setTab = (next: DetailTab) =>
     navigate({ search: (prev) => ({ ...prev, tab: next, from: undefined }) });
+  // beside the transcript, "Transcript" is not one of the tabs: it opens on Overview
+  const sideTab: DetailTab = tab === 'transcript' ? 'overview' : tab;
   const cite = (seconds: number) =>
     navigate({
-      search: { tab: 'transcript', t: seconds, from: tab === 'transcript' ? from : tab },
+      search: wide
+        ? { tab, t: seconds, from: undefined }
+        : { tab: 'transcript', t: seconds, from: tab === 'transcript' ? from : tab },
     });
+
+  const tabContent = (current: DetailTab) => (
+    <>
+      {current === 'transcript' && (
+        <TranscriptTab
+          meetingId={meetingId}
+          segments={segments}
+          playback={playback}
+          citedAt={t}
+          returnTo={from}
+          onReturn={() => from && setTab(from)}
+        />
+      )}
+      {current === 'overview' && <OverviewTab meeting={m} segments={segments} onCite={cite} />}
+      {current === 'actions' && (
+        <>
+          <Heading>Action items</Heading>
+          <p className="mt-4 max-w-prose text-sm leading-6 text-secondary">
+            Action items are extracted by AI, which is not connected yet. Use Notes to keep your
+            own, and “Save to notes” in the transcript to quote a passage with its time.
+          </p>
+        </>
+      )}
+      {current === 'notes' && <NotesTab meetingId={meetingId} />}
+      {current === 'ask' && (
+        <AskPanel
+          meetingId={meetingId}
+          onCite={(claim) =>
+            claim.meetingId === meetingId
+              ? cite(claim.sourceSeconds)
+              : navigate({
+                  to: '/meetings/$meetingId',
+                  params: { meetingId: claim.meetingId },
+                  search: { tab: 'transcript', t: claim.sourceSeconds },
+                })
+          }
+        />
+      )}
+      {current === 'activity' && <ActivityTab meetingId={meetingId} />}
+    </>
+  );
+
+  const details = (
+    <>
+      <Panel className="p-5">
+        <Heading level={3}>Participants</Heading>
+        {!m.participants.length && (
+          <p className="mt-4 text-sm text-secondary">Speakers are not identified yet.</p>
+        )}
+        <ul className="mt-4 space-y-3">
+          {m.participants.map((n, i) => (
+            <li key={n} className="flex items-center gap-3 text-sm">
+              <Avatar name={n} index={i} />
+              {n}
+            </li>
+          ))}
+        </ul>
+      </Panel>
+      <Panel className="p-5">
+        <Heading level={3}>Processing status</Heading>
+        <p className="mt-4 flex gap-2 text-sm">
+          <Icon name="check" className="text-success" />
+          Transcribed on this device
+        </p>
+        <p className="mt-2 text-sm leading-6 text-secondary">
+          Speakers, summary and action items are not connected yet.
+        </p>
+      </Panel>
+    </>
+  );
 
   const exportMeeting = async () => {
     const summary = await queryClient.ensureQueryData(queries.summary(services, meetingId));
@@ -132,83 +211,59 @@ function MeetingDetailScreen() {
         </div>
       </div>
       <MiniPlayer playback={playback} />
-      <Tabs
-        values={Object.values(DETAIL_TABS)}
-        value={DETAIL_TABS[tab]}
-        change={(label) => void setTab(tabFromLabel(label))}
-      />
-      <div className="mt-6 grid items-start gap-5 xl:grid-cols-[minmax(560px,1fr)_300px]">
-        <Panel className="p-5 sm:p-6">
-          {tab === 'transcript' && (
-            <TranscriptTab
-              meetingId={meetingId}
-              segments={segments}
+      {wide ? (
+        // review layout: the transcript stays beside whichever other tab is open
+        <div className="mt-6 grid items-start gap-5 xl:grid-cols-2">
+          <Panel className="p-5 sm:p-6">
+            <div className="mb-5 flex flex-wrap items-center gap-3">
+              <Heading className="flex-1">Transcript</Heading>
+              <Badge icon="file">Original source</Badge>
+            </div>
+            <div className="max-h-[calc(100dvh-16rem)] overflow-y-auto pr-1">
+              <TranscriptTab
+                meetingId={meetingId}
+                segments={segments}
+                playback={playback}
+                citedAt={t}
+                returnTo={undefined}
+                onReturn={() => {}}
+                showHeader={false}
+              />
+            </div>
+          </Panel>
+          <div className="space-y-4">
+            <AudioPlayer
+              className="static"
               playback={playback}
-              citedAt={t}
-              returnTo={from}
-              onReturn={() => from && setTab(from)}
+              peaks={src ? (peaks ?? undefined) : undefined}
+              note="Played from the recording on this device."
             />
-          )}
-          {tab === 'overview' && <OverviewTab meeting={m} segments={segments} onCite={cite} />}
-          {tab === 'actions' && (
-            <>
-              <Heading>Action items</Heading>
-              <p className="mt-4 max-w-prose text-sm leading-6 text-secondary">
-                Action items are extracted by AI, which is not connected yet. Use Notes to keep your
-                own, and “Save to notes” in the transcript to quote a passage with its time.
-              </p>
-            </>
-          )}
-          {tab === 'notes' && <NotesTab meetingId={meetingId} />}
-          {tab === 'ask' && (
-            <AskPanel
-              meetingId={meetingId}
-              onCite={(claim) =>
-                claim.meetingId === meetingId
-                  ? cite(claim.sourceSeconds)
-                  : navigate({
-                      to: '/meetings/$meetingId',
-                      params: { meetingId: claim.meetingId },
-                      search: { tab: 'transcript', t: claim.sourceSeconds },
-                    })
-              }
-            />
-          )}
-          {tab === 'activity' && <ActivityTab meetingId={meetingId} />}
-        </Panel>
-        <aside className="space-y-4">
-          <AudioPlayer
-            className="hidden xl:block"
-            playback={playback}
-            peaks={src ? (peaks ?? undefined) : undefined}
-            note="Played from the recording on this device."
+            <Panel className="overflow-hidden">
+              <div className="border-b border-line px-4 pt-2">
+                <Tabs
+                  values={SIDE_TABS.map((k) => DETAIL_TABS[k])}
+                  value={DETAIL_TABS[sideTab]}
+                  change={(label) => void setTab(tabFromLabel(label))}
+                />
+              </div>
+              <div className="p-5 sm:p-6">{tabContent(sideTab)}</div>
+            </Panel>
+            {details}
+          </div>
+        </div>
+      ) : (
+        <>
+          <Tabs
+            values={Object.values(DETAIL_TABS)}
+            value={DETAIL_TABS[tab]}
+            change={(label) => void setTab(tabFromLabel(label))}
           />
-          <Panel className="p-5">
-            <Heading level={3}>Participants</Heading>
-            {!m.participants.length && (
-              <p className="mt-4 text-sm text-secondary">Speakers are not identified yet.</p>
-            )}
-            <ul className="mt-4 space-y-3">
-              {m.participants.map((n, i) => (
-                <li key={n} className="flex items-center gap-3 text-sm">
-                  <Avatar name={n} index={i} />
-                  {n}
-                </li>
-              ))}
-            </ul>
-          </Panel>
-          <Panel className="p-5">
-            <Heading level={3}>Processing status</Heading>
-            <p className="mt-4 flex gap-2 text-sm">
-              <Icon name="check" className="text-success" />
-              Transcribed on this device
-            </p>
-            <p className="mt-2 text-sm leading-6 text-secondary">
-              Speakers, summary and action items are not connected yet.
-            </p>
-          </Panel>
-        </aside>
-      </div>
+          <div className="mt-6 grid items-start gap-5">
+            <Panel className="p-5 sm:p-6">{tabContent(tab)}</Panel>
+            <aside className="space-y-4">{details}</aside>
+          </div>
+        </>
+      )}
     </>
   );
 }

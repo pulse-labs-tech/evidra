@@ -2,7 +2,7 @@
 // leads to the desktop app, which captures on the device and keeps everything
 // there.
 
-import { Badge, Button, Heading, Icon, Panel } from '@evidra/ui';
+import { Badge, Button, Heading, Icon, Panel, ProcessingChip } from '@evidra/ui';
 import type { MeetingApp } from './meeting-tab';
 
 export const RELEASES_URL = 'https://github.com/pulse-labs-tech/evidra/releases';
@@ -132,12 +132,26 @@ export function AudioStage({ onBack }: { onBack: () => void }) {
 export function LaunchStage({ onBack, onRetry }: { onBack: () => void; onRetry: () => void }) {
   return (
     <>
-      <Badge icon="panel">Desktop app</Badge>
+      <ProcessingChip label="Waiting for the desktop app" />
       <Heading className="mt-4">Continue in Evidra.</Heading>
       <p className="mt-3 text-sm leading-7 text-secondary">
-        Your browser asked to open the Evidra desktop app. If it asks, allow it. If nothing opens,
-        the app may not be installed.
+        Your browser asked to open the Evidra desktop app. If nothing opens, the app may not be
+        installed.
       </p>
+      <ol className="mt-4 space-y-3 text-sm">
+        {[
+          'Allow the browser to open Evidra',
+          'The meeting opens prefilled in the app',
+          'Confirm consent and start recording there',
+        ].map((step, i) => (
+          <li key={step} className="flex items-center gap-3">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-subtle font-mono text-xs text-secondary">
+              {i + 1}
+            </span>
+            {step}
+          </li>
+        ))}
+      </ol>
       <Button variant="primary" icon="arrow" className="mt-5 w-full" onClick={onRetry}>
         Try again
       </Button>

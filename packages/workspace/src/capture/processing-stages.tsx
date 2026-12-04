@@ -1,5 +1,4 @@
-// The on-device processing steps and progress bar, shared by the processing
-// screen and the processing dialog.
+// The on-device processing steps and progress bar shown in the processing dialog.
 
 import { Icon } from '@evidra/ui';
 import type { CaptureMethod } from './capture-machine';

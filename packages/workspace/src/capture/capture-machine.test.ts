@@ -38,6 +38,22 @@ describe('capture machine', () => {
     expect(snap.context).toMatchObject({ title: 'Sync', elapsed: 5 });
   });
 
+  it('renames the meeting while recording and processes it under the new title', () => {
+    let processed = '';
+    const processor: ProcessMeeting = ({ title }) => {
+      processed = title;
+      return () => {};
+    };
+    const actor = createActor(createCaptureMachine(processor)).start();
+    actor.send({ type: 'START', title: 'Draft', method: 'record' });
+    actor.send({ type: 'RENAME', title: 'Weekly sync' });
+    expect(actor.getSnapshot().context.title).toBe('Weekly sync');
+    actor.send({ type: 'END' });
+    actor.send({ type: 'RENAME', title: 'Too late' });
+    expect(processed).toBe('Weekly sync');
+    expect(actor.getSnapshot().context.title).toBe('Weekly sync');
+  });
+
   it('processes after the recording ends and becomes ready at 100%', () => {
     const actor = createActor(createCaptureMachine(steppedProcessing)).start();
     actor.send({ type: 'START', title: '', method: 'record' });

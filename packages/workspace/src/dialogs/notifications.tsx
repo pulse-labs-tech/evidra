@@ -16,6 +16,7 @@ type Notice = { text: string; icon: Glyph; go: () => Promise<void> };
 export function useNotifications(): Notice[] {
   const services = useServices();
   const navigate = useNavigate();
+  const { openDialog } = useUiActions();
   const capture = useCaptureStatus();
   const result = useCaptureResult();
   const { data: actionItems } = useSuspenseQuery(queries.actionItems(services));
@@ -36,7 +37,7 @@ export function useNotifications(): Notice[] {
     capture.failed && {
       text: `${capture.title || 'Your meeting'} needs attention`,
       icon: 'warning',
-      go: () => navigate({ to: '/capture/processing' }),
+      go: () => Promise.resolve(openDialog({ id: 'processing' })),
     },
     open > 0 &&
       openIn && {

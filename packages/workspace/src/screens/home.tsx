@@ -149,10 +149,10 @@ function HomeScreen() {
               </>
             )}
           </span>
-          <Link to="/capture/processing" className={cn(buttonClass(), 'group')}>
-            View progress
+          <Button className="group" onClick={() => openDialog({ id: 'processing' })}>
+            {capture.ready ? 'View result' : 'View progress'}
             <Icon name="arrow" className={chevronNudge} />
-          </Link>
+          </Button>
         </Panel>
       )}
 

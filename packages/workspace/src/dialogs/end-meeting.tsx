@@ -21,7 +21,8 @@ export function EndMeetingDialog() {
           onClick={() => {
             send({ type: 'END' });
             openDialog({ id: 'processing' });
-            void navigate({ to: '/capture/processing' });
+            // processing runs in the popup; the page behind it is Home
+            void navigate({ to: '/' });
           }}
         >
           End & process meeting

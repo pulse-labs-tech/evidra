@@ -146,7 +146,7 @@ function TranscriptFacts({
           {meeting.tag === UPLOADED_TAG ? 'Uploaded file' : 'Recorded on this device'}
         </Badge>
       </div>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
         {facts.map(([label, value]) => (
           <div key={label} className="rounded-lg border border-line p-4">
             <dt className="text-xs text-secondary">{label}</dt>

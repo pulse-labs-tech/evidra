@@ -247,7 +247,12 @@ function Stepper({ current }: { current: 2 | 3 }) {
                     : 'bg-subtle text-secondary',
               )}
             >
-              {done ? <Icon name="check" className="h-4 w-4" /> : n}
+              {/* done → check; otherwise the step's own glyph (the model comes down) */}
+              <Icon
+                name={done ? 'check' : n === 2 ? 'spark' : 'upload'}
+                className={cn('h-4 w-4', !done && n === 3 && 'rotate-180')}
+              />
+              <span className="sr-only">{done ? `Step ${n} done` : `Step ${n}`}</span>
             </span>
             {n < 3 && (
               <span
