@@ -119,7 +119,7 @@ jobs:
         run: |
           deb="$(ls apps/desktop/release/*/Evidra-*-linux-x64.deb)"
           dpkg-deb --info "$deb" | grep -E "Package|Version|Depends"
-          sudo apt-get install -y -qq "$deb"
+          sudo apt-get install -y -qq "./$deb"
           test -x /usr/bin/evidra || test -x /opt/Evidra/evidra
           grep -q "x-scheme-handler/evidra" /usr/share/applications/*.desktop && echo "evidra:// handler registered"
           set +e
