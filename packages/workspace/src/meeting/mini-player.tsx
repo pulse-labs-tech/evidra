@@ -3,7 +3,7 @@
 // bar re-renders while playing.
 
 import { formatTime } from '@evidra/core';
-import { Badge, Button, Range } from '@evidra/ui';
+import { Button, Range } from '@evidra/ui';
 import { type Playback, usePlaybackValue } from './use-playback';
 
 export function MiniPlayer({ playback }: { playback: Playback }) {
@@ -16,7 +16,7 @@ export function MiniPlayer({ playback }: { playback: Playback }) {
         aria-label={playing ? 'Pause playback' : 'Play'}
         icon={playing ? 'pause' : 'play'}
         onClick={playback.toggle}
-        className="bg-action-subtle text-action hover:bg-action-subtle hover:text-action-hover"
+        className="rounded-full bg-action text-on-action hover:bg-action-hover hover:text-on-action"
       />
       <div className="min-w-0 flex-1">
         <Range
@@ -28,11 +28,10 @@ export function MiniPlayer({ playback }: { playback: Playback }) {
           className="min-h-6 w-full"
         />
         <p className="flex justify-between font-mono text-xs tabular-nums text-secondary">
-          <span>{formatTime(position)}</span>
+          <span className="font-medium text-accent">{formatTime(position)}</span>
           <span>{formatTime(durationSeconds)}</span>
         </p>
       </div>
-      <Badge icon="shield">On this device</Badge>
     </div>
   );
 }

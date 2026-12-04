@@ -190,7 +190,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="dialog-title"
-        className={`${mobile ? 'max-h-[92%] rounded-t-2xl pb-8' : 'max-h-[90dvh] rounded-2xl'} w-full max-w-xl overflow-y-auto overscroll-contain border border-line bg-surface p-6 shadow-2xl shadow-slate-950/20`}
+        className={`${mobile ? 'max-h-[92%] rounded-t-xl pb-8' : 'max-h-[90dvh] rounded-xl'} w-full max-w-xl overflow-y-auto overscroll-contain border border-line bg-surface p-6 shadow-modal`}
       >
         {mobile && <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line-strong" />}
         <div className="mb-5 flex items-center justify-between">

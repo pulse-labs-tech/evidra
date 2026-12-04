@@ -1,7 +1,7 @@
 // Button and `buttonClass` (the same styling for router links).
 // States, shared by every variant:
 // - hover: a quiet step (ghost → subtle fill + ink text, secondary → darker
-//   border); none of it applies while disabled
+//   border, tonal → a stronger tint); none of it applies while disabled
 // - focus-visible: 2px focus ring with a 2px surface offset, so it reads on
 //   the primary fill too
 // - active: scale 0.97 (pressable feel); large surfaces use `cardLink`/`listRow`
@@ -14,18 +14,19 @@ import { cn } from '../lib/cn';
 import { type Glyph, Icon } from './icon';
 import { tooltipProps } from './tooltip';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'tonal' | 'ghost' | 'danger';
 
 const BASE =
-  'inline-flex min-h-11 shrink-0 select-none items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium outline-none transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 motion-reduce:transition-none motion-reduce:active:scale-100';
+  'inline-flex min-h-11 shrink-0 select-none items-center justify-center gap-2 rounded-md px-3 text-sm font-medium outline-none transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 motion-reduce:transition-none motion-reduce:active:scale-100';
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary:
-    'bg-action text-on-action shadow-sm shadow-action/25 hover:bg-action-hover disabled:hover:bg-action',
-  danger:
-    'bg-danger text-white shadow-sm shadow-danger/25 hover:bg-danger-hover disabled:hover:bg-danger',
+  primary: 'bg-action text-on-action hover:bg-action-hover disabled:hover:bg-action',
+  danger: 'bg-danger-fill text-white hover:bg-danger-fill-hover disabled:hover:bg-danger-fill',
   secondary:
     'border border-line bg-surface text-ink hover:border-line-strong hover:bg-subtle disabled:hover:border-line disabled:hover:bg-surface',
+  // the main feature's secondary controls (transport, pause): the accent tint
+  // steps up on hover instead of changing hue
+  tonal: 'bg-accent-subtle text-accent hover:bg-accent/15 disabled:hover:bg-accent-subtle',
   ghost:
     'text-secondary hover:bg-subtle hover:text-ink disabled:hover:bg-transparent disabled:hover:text-secondary',
 };

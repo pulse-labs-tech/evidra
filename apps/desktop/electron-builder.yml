@@ -3,7 +3,7 @@ productName: Evidra
 copyright: Copyright © 2026 Pulse Labs
 directories:
   output: release/${version}
-  # icon.png (512 px, the brand mark); electron-builder derives .ico / .icns from it
+  # icon.png (1024 px, the brand mark; `pnpm icons` draws it); electron-builder derives .ico / .icns from it
   buildResources: build
 files:
   - out/**

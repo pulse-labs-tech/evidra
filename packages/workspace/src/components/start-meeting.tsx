@@ -15,7 +15,7 @@ export function StartMeeting() {
   return (
     <Panel className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-6 p-6">
-        <div className="hidden h-14 w-14 items-center justify-center rounded-xl border border-line bg-action-subtle text-action sm:flex">
+        <div className="hidden h-14 w-14 items-center justify-center rounded-lg bg-accent-subtle text-accent sm:flex">
           <Icon name="mic" className="h-7 w-7" />
         </div>
         <div className="min-w-0 flex-1">

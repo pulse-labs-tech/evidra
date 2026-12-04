@@ -1,7 +1,7 @@
 // The recording player. Only this panel re-renders while playing.
 
 import { formatTime } from '@evidra/core';
-import { Badge, Button, cn, Panel, Range, Select } from '@evidra/ui';
+import { Button, cn, Icon, Panel, Range, Select } from '@evidra/ui';
 import { memo } from 'react';
 import { SPEEDS, type Playback, type Speed, usePlaybackValue } from './use-playback';
 
@@ -28,8 +28,10 @@ export function AudioPlayer({
   return (
     <Panel className={cn('sticky top-4 p-4', className)}>
       <div className="mb-3 flex items-center justify-between">
-        <span className="text-sm font-semibold">Recording</span>
-        <Badge icon="shield">On this device</Badge>
+        <span className="flex items-center gap-2 text-sm font-semibold">
+          <Icon name="mic" className="h-4 w-4 text-accent" />
+          Recording
+        </span>
       </div>
       <Waveform
         played={Math.round((position / Math.max(1, duration)) * WAVEFORM_BARS)}
@@ -44,11 +46,14 @@ export function AudioPlayer({
         onChange={(e) => playback.seek(Number(e.target.value))}
         className="mt-2 min-h-6 w-full"
       />
-      <div className="flex items-center justify-between gap-1">
+      {/* the transport sits on an accent tint: skip is quiet accent text, play is
+          the one solid, round control */}
+      <div className="mt-3 flex items-center justify-between gap-1 rounded-lg bg-accent-subtle p-1.5">
         <Button
           aria-label="Skip back 10 seconds"
           disabled={failed}
           onClick={() => playback.seek(position - 10)}
+          className="font-mono text-accent hover:bg-accent/10 hover:text-accent disabled:hover:bg-transparent disabled:hover:text-accent"
         >
           −10
         </Button>
@@ -57,12 +62,13 @@ export function AudioPlayer({
           icon={playing ? 'pause' : 'play'}
           disabled={failed}
           onClick={playback.toggle}
-          className="bg-action-subtle text-action hover:bg-action-subtle hover:text-action-hover"
+          className="h-12 w-12 rounded-full bg-action text-on-action hover:bg-action-hover hover:text-on-action"
         />
         <Button
           aria-label="Skip forward 10 seconds"
           disabled={failed}
           onClick={() => playback.seek(position + 10)}
+          className="font-mono text-accent hover:bg-accent/10 hover:text-accent disabled:hover:bg-transparent disabled:hover:text-accent"
         >
           +10
         </Button>
@@ -81,7 +87,7 @@ export function AudioPlayer({
         </Select>
       </div>
       <p className="mt-2 flex justify-between font-mono text-xs tabular-nums text-secondary">
-        <span>{formatTime(position)}</span>
+        <span className="font-medium text-accent">{formatTime(position)}</span>
         <span>{formatTime(duration)}</span>
       </p>
       <label className="mt-3 flex items-center gap-3 text-xs text-secondary">

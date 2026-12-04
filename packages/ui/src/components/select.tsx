@@ -195,7 +195,7 @@ export function Select({
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKey}
         className={cn(
-          'inline-flex min-h-11 items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm text-ink transition-[border-color,box-shadow] duration-150 outline-none hover:border-line-strong focus-visible:border-action focus-visible:ring-3 focus-visible:ring-action/15 aria-expanded:border-action aria-expanded:ring-3 aria-expanded:ring-action/15 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line',
+          'inline-flex min-h-11 items-center justify-between gap-2 rounded-md border border-line bg-surface px-3 text-left text-sm text-ink transition-[border-color,box-shadow] duration-150 outline-none hover:border-line-strong focus-visible:border-focus focus-visible:ring-3 focus-visible:ring-focus/20 aria-expanded:border-focus aria-expanded:ring-3 aria-expanded:ring-focus/20 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line',
           className,
         )}
       >
@@ -212,7 +212,7 @@ export function Select({
         createPortal(
           <div
             ref={panel}
-            className="fixed z-[100] max-w-[calc(100vw-16px)] overflow-hidden rounded-xl border border-line bg-surface p-1 font-sans text-sm text-ink shadow-lg shadow-slate-950/10"
+            className="fixed z-[100] max-w-[calc(100vw-16px)] overflow-hidden rounded-lg border border-line bg-surface p-1 font-sans text-sm text-ink shadow-menu"
           >
             <div
               id={`${id}-list`}
@@ -230,12 +230,12 @@ export function Select({
                   onPointerEnter={() => setActive(i)}
                   onPointerDown={(e) => e.preventDefault()}
                   onClick={() => commit(i)}
-                  className="flex min-h-9 cursor-pointer items-center gap-3 rounded-lg px-2.5 text-ink data-active:bg-subtle aria-selected:font-medium"
+                  className="flex min-h-9 cursor-pointer items-center gap-3 rounded-md px-2.5 text-ink data-active:bg-subtle aria-selected:font-medium"
                 >
                   <span className="min-w-0 flex-1 truncate whitespace-nowrap">{o.label}</span>
                   <Icon
                     name="check"
-                    className={cn('h-4 w-4 text-action', i !== selected && 'invisible')}
+                    className={cn('h-4 w-4 text-accent', i !== selected && 'invisible')}
                   />
                 </div>
               ))}

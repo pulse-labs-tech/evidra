@@ -14,7 +14,7 @@ import { cn } from '../lib/cn';
 //
 // Project adaptations (algorithm unchanged):
 // - ink is read from this project's Tailwind theme tokens (--color-canvas,
-//   --color-ink, --color-action, --color-line, --color-secondary), resolved
+//   --color-ink, --color-accent, --color-line, --color-secondary), resolved
 //   by the browser on a probe inside the hero, so the scheme-dark/scheme-light
 //   token overrides apply exactly as they do to the DOM around it;
 // - the theme flips through the `scheme` prop (the app toggles color-scheme
@@ -125,9 +125,9 @@ const SLEEP_EPS = 0.001; // max per-filing angular delta below which we sleep
 type Cta = { label: string; href?: string; onClick?: () => void };
 
 const primaryClass =
-  'inline-flex min-h-11 items-center justify-center rounded-lg bg-action px-5 py-2.5 text-sm font-medium text-on-action transition-colors duration-200 hover:bg-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none';
+  'inline-flex min-h-11 items-center justify-center rounded-md bg-action px-5 py-2.5 text-sm font-medium text-on-action transition-colors duration-200 hover:bg-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none';
 const secondaryClass =
-  'inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-5 py-2.5 text-sm font-medium text-secondary transition-colors duration-200 hover:border-ink/20 hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none';
+  'inline-flex min-h-11 items-center justify-center rounded-md border border-line px-5 py-2.5 text-sm font-medium text-secondary transition-colors duration-200 hover:border-ink/20 hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none';
 
 export function HeroDipoleField({
   eyebrow = 'FIELD-ALIGNED INFRASTRUCTURE',
@@ -215,11 +215,11 @@ export function HeroDipoleField({
         probe.style.color = `var(${name})`;
         return parseColor(getComputedStyle(probe).color);
       };
-      const bg = token('--color-canvas') ?? [248, 250, 252];
-      const fg = token('--color-ink') ?? [15, 23, 42];
-      const accent = token('--color-action') ?? [79, 70, 229];
-      const border = token('--color-line') ?? [226, 232, 240];
-      const muted = token('--color-secondary') ?? [71, 85, 105];
+      const bg = token('--color-canvas') ?? [250, 250, 250];
+      const fg = token('--color-ink') ?? [28, 27, 25];
+      const accent = token('--color-accent') ?? [121, 40, 202];
+      const border = token('--color-line') ?? [230, 230, 230];
+      const muted = token('--color-secondary') ?? [102, 102, 102];
       probe.remove();
       // ambient ink leans toward the border on light themes so sparse filings
       // stay whisper-quiet against white instead of reading as dust

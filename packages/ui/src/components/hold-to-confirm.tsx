@@ -41,7 +41,7 @@ export function HoldToConfirm({
     from: 0,
     raf: 0,
     last: 0,
-    ink: [15, 23, 42] as Rgb,
+    ink: [28, 27, 25] as Rgb,
     w: 0,
     h: 0,
     dpr: 1,
@@ -185,7 +185,7 @@ export function HoldToConfirm({
         if (e.key === ' ' || e.key === 'Enter') release();
       }}
       className={cn(
-        `relative isolate inline-flex min-h-11 touch-none select-none items-center justify-center overflow-hidden rounded-lg border border-ink/70 bg-surface px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus`,
+        `relative isolate inline-flex min-h-11 touch-none select-none items-center justify-center overflow-hidden rounded-md border border-ink/70 bg-surface px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus`,
         className,
       )}
     >

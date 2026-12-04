@@ -14,30 +14,44 @@
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
   --breakpoint-md: 50rem;
-  --color-canvas: #f8fafc;
+  /* Palette: Geist neutrals (the dark values are read off vercel.com) and ONE
+     accent hue, a deep violet kept at low chroma on purpose: saturated purple
+     is what reads as gaudy, a pastel fill reads washed out. Light: a dark
+     aubergine fill (#4c2a85, 10.6:1 under white text); dark: a mid-tone violet
+     fill (#7655cc, 5.3:1 under white) with lavender text (#c4b0f5, 10:1).
+     Spent only on the product's main features: the primary
+     action, the current place (nav, tab, selection), playback, citations,
+     the AI mark, the chart's series. Three jobs, three tokens:
+       action        a fill (buttons, checked controls) · text on it: on-action
+                     (on-action-soft: the quieter second tone on it, the logo's dot)
+       accent        purple as text or an icon (AA on surface and on its tint)
+       accent-subtle the tint behind a selected or AI-made thing
+     Semantic colours (success, warning, danger) only ever mean state. */
+  --color-canvas: #f6f6f3;
   --color-surface: #ffffff;
-  --color-subtle: #f1f5f9;
-  --color-line: #e2e8f0;
-  --color-line-strong: #cbd5e1;
-  --color-ink: #0f172a;
-  --color-secondary: #475569;
-  --color-action: #4f46e5;
-  --color-action-hover: #4338ca;
+  --color-subtle: #eeeee9;
+  --color-line: #e5e5e0;
+  --color-line-strong: #c8c8c1;
+  --color-ink: #1c1b19;
+  --color-secondary: #62625b;
+  --color-action: #4c2a85;
+  --color-action-hover: #402373;
   --color-on-action: #ffffff;
-  --color-action-subtle: #eef2ff;
-  --color-ai: #7c3aed;
-  --color-ai-subtle: #f5f3ff;
-  --color-success: #047857;
-  --color-success-subtle: #ecfdf5;
-  --color-warning: #92400e;
-  --color-warning-subtle: #fffbeb;
-  --color-danger: #dc2626;
-  --color-danger-hover: #b91c1c;
-  --color-danger-subtle: #fef2f2;
-  --color-focus: #4f46e5;
-  --color-wave: #cbd5e1;
-  --color-highlight: #fde68a;
-  --color-overlay: #02061780;
+  --color-on-action-soft: #c4b0f5;
+  --color-accent: #4c2a85;
+  --color-accent-subtle: #f1ebfb;
+  --color-success: #297a3a;
+  --color-success-subtle: #effbef;
+  --color-warning: #a35200;
+  --color-warning-subtle: #fff6e6;
+  --color-danger: #cb2a2f;
+  --color-danger-subtle: #fff0f0;
+  --color-danger-fill: #cb2a2f;
+  --color-danger-fill-hover: #b02327;
+  --color-focus: #4c2a85;
+  --color-wave: #d6d6d0;
+  --color-highlight: #ffe8a3;
+  --color-overlay: #00000066;
 
   /* hero entrance — rise for free-standing copy, fade for elements whose
      rects feed the hero's letter-mask/anchor pole (no transforms there) */
@@ -111,61 +125,96 @@
   }
 }
 
+/* Elevation: a neutral two-layer lift for what floats (menus, tooltips,
+   dialogs, the thumb of a control). Cards never get one; they sit on a border.
+   Plain variables and `@utility`, not `@theme --shadow-*`: Tailwind inlines
+   theme shadows into the utility, so a dark scheme could not swap them. */
+@layer base {
+  :root {
+    --shadow-menu: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 14px 28px -8px rgb(0 0 0 / 0.14);
+    --shadow-modal: 0 8px 16px -4px rgb(0 0 0 / 0.08), 0 28px 56px -12px rgb(0 0 0 / 0.26);
+    --shadow-thumb: 0 1px 2px rgb(0 0 0 / 0.2);
+  }
+}
+@utility shadow-menu {
+  box-shadow: var(--shadow-menu);
+}
+@utility shadow-modal {
+  box-shadow: var(--shadow-modal);
+}
+@utility shadow-thumb {
+  box-shadow: var(--shadow-thumb);
+}
+
 /* Dark theme: the same tokens, swapped inside any `scheme-dark` subtree (the
    app root, and portals that copy its scheme). Plain values rather than
    light-dark(): the production CSS build lowers light-dark() into fallback
    variables that resolve at :root and leave every colour empty. `scheme-light`
    restores the light values for a light island inside a dark subtree. */
 @layer base {
+  /* Geist dark, as measured on vercel.com: background-200 #000 (canvas),
+     background-100 #0a0a0a (surface), gray-100/200/400/500 for fills and
+     borders, gray-900 #a1a1a1 and gray-1000 #ededed for text; the purple is
+     Geist's purple-700 / purple-900. */
   .scheme-dark {
-    --color-canvas: #020617;
-    --color-surface: #0f172a;
-    --color-subtle: #1e293b;
-    --color-line: #334155;
-    --color-line-strong: #64748b;
-    --color-ink: #f8fafc;
-    --color-secondary: #cbd5e1;
-    --color-action: #a5b4fc;
-    --color-action-hover: #c7d2fe;
-    --color-on-action: #0f172a;
-    --color-action-subtle: #1e2448;
-    --color-ai: #c4b5fd;
-    --color-ai-subtle: #2e1065;
-    --color-success: #6ee7b7;
-    --color-success-subtle: #022c22;
-    --color-warning: #fcd34d;
-    --color-warning-subtle: #392211;
-    --color-danger: #dc2626;
-    --color-danger-hover: #b91c1c;
-    --color-danger-subtle: #3b1520;
-    --color-focus: #a5b4fc;
-    --color-wave: #475569;
-    --color-highlight: #854d0e;
+    --color-canvas: #000000;
+    --color-surface: #0a0a0a;
+    --color-subtle: #1a1a1a;
+    --color-line: #2e2e2e;
+    --color-line-strong: #454545;
+    --color-ink: #ededed;
+    --color-secondary: #a1a1a1;
+    --color-action: #7655cc;
+    --color-action-hover: #6847c0;
+    --color-on-action: #ffffff;
+    --color-on-action-soft: #e4d9fb;
+    --color-accent: #c4b0f5;
+    --color-accent-subtle: #271c45;
+    --color-success: #62c073;
+    --color-success-subtle: #0b2212;
+    --color-warning: #ffb224;
+    --color-warning-subtle: #291800;
+    --color-danger: #ff6166;
+    --color-danger-subtle: #2a1314;
+    --color-danger-fill: #d6393e;
+    --color-danger-fill-hover: #bd2f34;
+    --color-focus: #c4b0f5;
+    --color-wave: #454545;
+    --color-highlight: #594100;
+    --color-overlay: #00000099;
+    --shadow-menu: 0 0 0 1px rgb(255 255 255 / 0.04), 0 14px 28px -8px rgb(0 0 0 / 0.75);
+    --shadow-modal: 0 0 0 1px rgb(255 255 255 / 0.06), 0 28px 56px -12px rgb(0 0 0 / 0.9);
+    --shadow-thumb: 0 1px 2px rgb(0 0 0 / 0.6);
   }
   .scheme-light {
-    --color-canvas: #f8fafc;
+    --color-canvas: #f6f6f3;
     --color-surface: #ffffff;
-    --color-subtle: #f1f5f9;
-    --color-line: #e2e8f0;
-    --color-line-strong: #cbd5e1;
-    --color-ink: #0f172a;
-    --color-secondary: #475569;
-    --color-action: #4f46e5;
-    --color-action-hover: #4338ca;
+    --color-subtle: #eeeee9;
+    --color-line: #e5e5e0;
+    --color-line-strong: #c8c8c1;
+    --color-ink: #1c1b19;
+    --color-secondary: #62625b;
+    --color-action: #4c2a85;
+    --color-action-hover: #402373;
     --color-on-action: #ffffff;
-    --color-action-subtle: #eef2ff;
-    --color-ai: #7c3aed;
-    --color-ai-subtle: #f5f3ff;
-    --color-success: #047857;
-    --color-success-subtle: #ecfdf5;
-    --color-warning: #92400e;
-    --color-warning-subtle: #fffbeb;
-    --color-danger: #dc2626;
-    --color-danger-hover: #b91c1c;
-    --color-danger-subtle: #fef2f2;
-    --color-focus: #4f46e5;
-    --color-wave: #cbd5e1;
-    --color-highlight: #fde68a;
+    --color-on-action-soft: #c4b0f5;
+    --color-accent: #4c2a85;
+    --color-accent-subtle: #f1ebfb;
+    --color-success: #297a3a;
+    --color-success-subtle: #effbef;
+    --color-warning: #a35200;
+    --color-warning-subtle: #fff6e6;
+    --color-danger: #cb2a2f;
+    --color-danger-subtle: #fff0f0;
+    --color-danger-fill: #cb2a2f;
+    --color-danger-fill-hover: #b02327;
+    --color-focus: #4c2a85;
+    --color-wave: #d6d6d0;
+    --color-highlight: #ffe8a3;
+    --color-overlay: #00000066;
+    --shadow-menu: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 14px 28px -8px rgb(0 0 0 / 0.14);
+    --shadow-modal: 0 8px 16px -4px rgb(0 0 0 / 0.08), 0 28px 56px -12px rgb(0 0 0 / 0.26);
+    --shadow-thumb: 0 1px 2px rgb(0 0 0 / 0.2);
   }
 }
 
@@ -202,7 +251,7 @@
   }
 
   ::selection {
-    background-color: var(--color-action-subtle);
+    background-color: color-mix(in srgb, var(--color-accent) 28%, transparent);
     color: var(--color-ink);
   }
 
@@ -294,7 +343,7 @@
     border: 2px solid var(--color-action);
     border-radius: 999px;
     background: var(--color-surface);
-    box-shadow: 0 1px 3px rgb(2 6 23 / 0.25);
+    box-shadow: var(--shadow-thumb);
     transition:
       transform 0.2s var(--ease-out-expo),
       box-shadow 0.2s var(--ease-out-expo);
@@ -306,7 +355,7 @@
     border: 2px solid var(--color-action);
     border-radius: 999px;
     background: var(--color-surface);
-    box-shadow: 0 1px 3px rgb(2 6 23 / 0.25);
+    box-shadow: var(--shadow-thumb);
     transition:
       transform 0.2s var(--ease-out-expo),
       box-shadow 0.2s var(--ease-out-expo);
@@ -320,14 +369,14 @@
   input[type='range']:active::-webkit-slider-thumb {
     transform: scale(1.3);
     box-shadow:
-      0 1px 3px rgb(2 6 23 / 0.25),
-      0 0 0 6px color-mix(in srgb, var(--color-action) 18%, transparent);
+      var(--shadow-thumb),
+      0 0 0 6px color-mix(in srgb, var(--color-action) 14%, transparent);
   }
   input[type='range']:active::-moz-range-thumb {
     transform: scale(1.3);
     box-shadow:
-      0 1px 3px rgb(2 6 23 / 0.25),
-      0 0 0 6px color-mix(in srgb, var(--color-action) 18%, transparent);
+      var(--shadow-thumb),
+      0 0 0 6px color-mix(in srgb, var(--color-action) 14%, transparent);
   }
   input[type='range']:focus-visible {
     outline: none;

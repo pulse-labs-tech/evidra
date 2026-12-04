@@ -100,7 +100,9 @@ function createWindow() {
     minHeight: 600,
     show: false,
     title: 'Evidra',
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#020617' : '#f8fafc',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#000000' : '#f6f6f3',
+    // the installed app carries its icon in the executable; a dev run needs it here
+    icon: app.isPackaged ? undefined : join(app.getAppPath(), 'build/icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

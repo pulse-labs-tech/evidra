@@ -84,7 +84,7 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
             className={cn(
               'min-h-24 flex-col items-start justify-between border p-4 text-left active:scale-[0.98]',
               method === m.id
-                ? 'border-action bg-action-subtle text-action hover:bg-action-subtle hover:text-action'
+                ? 'border-action bg-accent-subtle text-accent hover:bg-accent-subtle hover:text-accent'
                 : 'border-line hover:border-line-strong',
             )}
             icon={m.icon}

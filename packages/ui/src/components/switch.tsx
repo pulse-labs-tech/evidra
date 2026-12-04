@@ -28,7 +28,7 @@ export function Switch({
         className={`flex h-6 w-11 items-center rounded-full p-0.5 transition-colors duration-200 group-focus-visible:ring-2 group-focus-visible:ring-focus group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-surface ${checked ? 'bg-action' : 'bg-line-strong'}`}
       >
         <span
-          className={`h-5 w-5 rounded-full bg-white shadow-sm shadow-slate-950/25 transition-[translate,width] duration-300 ease-out-expo group-active:w-6 motion-reduce:transition-none ${checked ? 'translate-x-5 group-active:translate-x-4' : 'translate-x-0'}`}
+          className={`h-5 w-5 rounded-full shadow-thumb transition-[translate,width] duration-300 ease-out-expo group-active:w-6 motion-reduce:transition-none ${checked ? 'translate-x-5 bg-on-action group-active:translate-x-4' : 'translate-x-0 bg-white'}`}
         />
       </span>
     </button>

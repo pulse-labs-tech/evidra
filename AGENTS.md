@@ -17,6 +17,13 @@ rules.
 - Visual components → `packages/ui`, one per file, exported from `src/index.ts`. Ports of ns-ui
   (design.helpmarq.com) keep their timings and name the source in a header comment. ns-ui is the
   first place to look for any new UI or motion.
+- The logo (a lowercase "e" drawn as one stroke, with the full stop in its opening) has one
+  source, `packages/ui/src/brand/mark.json`. In the UI it is `<Logo>` / `<LogoMark>` only (token
+  colours, so it follows the theme): never redraw it, never put `Icon name="file"` in a tile.
+  Static files (favicon.svg/.ico, apple-touch-icon, desktop `build/icon.png`, extension
+  `public/icon/*`) are generated: change `mark.json`, run `pnpm icons`, commit the output.
+  Aubergine tile where the surface is light or unknown (desktop icon, iOS), violet where it may be
+  dark (extension toolbar); the tab icon switches with the OS scheme.
 - Screens, dialogs, data hooks → `packages/workspace`. A route lives in its screen file
   (`createRoute` + component); `router.tsx` assembles the tree.
 - Anything that differs between web and desktop goes through `WorkspacePlatform`.
@@ -33,6 +40,30 @@ rules.
 - Colours: tokens only (`bg-surface`, `text-secondary`…). Light values live in `@theme`, dark in
   `.scheme-dark` (`packages/ui/src/styles.css`). Never `light-dark()`: the production CSS build
   breaks it.
+- Palette (ns-ui anti-slop rules, Geist values; the dark ones are measured on vercel.com): neutral
+  greys and **one** purple, spent on the main features only: the primary action (`bg-action` +
+  `text-on-action`), the current place (nav, tab, selection: `bg-accent-subtle text-accent`),
+  playback, citations, the AI mark, the chart series. Purple as text is `text-accent`, never
+  `text-action` (that is a fill). The record and audio controls are where colour is richest:
+  the `tonal` Button variant, red only for "on air" and stop. No second accent hue, no
+  gradients, no coloured shadows; floating surfaces use `shadow-menu` / `shadow-modal`. Success,
+  warning and danger only ever mean state. Radii: controls `rounded-md`, cards `rounded-lg`,
+  dialogs `rounded-xl`, picture cards (a cover with a caption below, `coverLink`) `rounded-2xl`.
+  Light neutrals are warm (canvas `#f6f6f3`, line `#e5e5e0`, Pinterest's grayscale); dark stays
+  Vercel's pure neutrals. Pinterest's red is not used: red means on-air and stop only.
+- Meeting covers (`MeetingCover`) are generated art, not photos: no stock imagery, nothing that
+  pretends to show what was said. Like a photo they are content, not chrome, so their palettes
+  are the one place hues other than the accent appear (and they are eased down on dark). The
+  interface around them stays neutral. They are decorative, never derived from the transcript.
+- Icons: only through `<Icon name=… />` (`packages/ui/src/components/icon.tsx`, Iconsax: Linear
+  by default, `duotone` = Bulk for the selected item). Never import an icon set elsewhere. No
+  sparkle glyph (the generic "AI" mark): the assistant and summary use `summary`, Ask uses `ask`.
+  Iconsax has no bare tick or cross; `check` and `close` are drawn in that file on the same grid.
+- Toasts and other floating surfaces use the page's own surface with a hairline border (as ns-ui
+  does), never an inverted ink slab. The purple is tonal and low-chroma (saturated purple reads
+  gaudy, pastel washed out): light fill is the aubergine `#4c2a85`, dark fill the violet
+  `#7655cc`, dark text/icons the lavender `#c4b0f5`. Never hardcode `text-white` on `bg-action`:
+  use `text-on-action`.
 - Copy must be honest about what is simulated. The web app is the demo (`platform.demo`, sample
   data, simulated capture). Desktop shows real data only: Record, Join and Upload are captured and
   transcribed on device; AI (summaries, action items, answers), OAuth and meeting-link capture

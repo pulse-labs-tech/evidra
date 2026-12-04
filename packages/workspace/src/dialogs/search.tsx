@@ -37,7 +37,7 @@ export function SearchDialog() {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      <p className="mb-2 mt-5 text-xs font-medium tracking-wider text-secondary">MEETINGS</p>
+      <p className="mb-2 mt-5 text-xs font-medium text-secondary">Meetings</p>
       {results.map((m) => (
         <Button
           key={m.id}

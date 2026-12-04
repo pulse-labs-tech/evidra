@@ -119,7 +119,7 @@ export function NotificationBell({
         <span
           ref={badge}
           aria-hidden="true"
-          className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 font-mono text-[10px] font-semibold leading-none text-surface ring-2 ring-surface"
+          className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-action px-1 font-mono text-[10px] font-semibold leading-none text-on-action ring-2 ring-surface"
         >
           {count > 9 ? '9+' : count}
         </span>

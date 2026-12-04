@@ -7,6 +7,7 @@
     "dev:desktop": "turbo run dev --filter=@evidra/desktop",
     "dev:extension": "turbo run dev --filter=@evidra/extension",
     "package:desktop": "pnpm --filter @evidra/stt build:native && pnpm --filter @evidra/desktop run package",
+    "icons": "node scripts/build-icons.mjs",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
@@ -16,6 +17,7 @@
     "check": "pnpm lint && pnpm format:check && turbo run typecheck test build"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "turbo": "catalog:",

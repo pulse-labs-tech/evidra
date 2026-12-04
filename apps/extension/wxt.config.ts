@@ -14,6 +14,15 @@ export default defineConfig({
     description: 'Capture meetings with consent and keep the evidence behind every decision.',
     // activeTab: read the current tab's URL only when the user opens the popup
     permissions: ['activeTab'],
-    action: { default_title: 'Evidra' },
+    // the toolbar button; `icons` (16–128) is filled in from public/icon/ by wxt
+    action: {
+      default_title: 'Evidra',
+      default_icon: {
+        16: 'icon/16.png',
+        32: 'icon/32.png',
+        48: 'icon/48.png',
+        128: 'icon/128.png',
+      },
+    },
   },
 });

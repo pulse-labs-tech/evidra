@@ -6,7 +6,7 @@
 // Evidra changes: instead of the eclipse discs, the 64×32 track carries a Sun
 // and a Moon from the app's own icon set (Phosphor, same size and weight) with
 // even padding, and a raised thumb slides under the current one. The current
-// glyph (both bold) takes its colour (warm sun, violet moon) and turns upright; the other
+// glyph (both bold) takes its colour (warm sun, accent-purple moon) and turns upright; the other
 // rests grey, rotated a quarter, so the change reads at a glance. The track
 // sits inside a 44px-tall button for the hit target (hover border and focus
 // ring reach it through group variants); toggling goes through the native
@@ -156,7 +156,7 @@ export function ThemeSwitch({
       >
         <span
           ref={thumbRef}
-          className="absolute rounded-full bg-surface shadow-sm shadow-slate-950/15 ring-1 ring-line"
+          className="absolute rounded-full bg-surface shadow-thumb ring-1 ring-line-strong"
           style={{ left: INSET, top: INSET, width: THUMB, height: THUMB }}
         />
         {/* each glyph centred on a thumb-sized slot, so the thumb lands exactly
@@ -174,7 +174,7 @@ export function ThemeSwitch({
             className="flex items-center justify-center"
             style={{ width: THUMB, height: THUMB }}
           >
-            <span className={cn(glyph(dark), dark && 'text-ai')}>
+            <span className={cn(glyph(dark), dark && 'text-accent')}>
               <Icon name="moon" weight="bold" className="h-4 w-4" />
             </span>
           </span>

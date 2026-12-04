@@ -26,7 +26,7 @@ const tooltip = (() => {
     root.className = 'pointer-events-none fixed left-0 top-0';
     root.style.visibility = 'hidden';
     root.innerHTML =
-      `<span class="absolute inset-0 bg-surface shadow-md shadow-slate-950/10"></span>` +
+      `<span class="absolute inset-0 bg-surface shadow-menu"></span>` +
       `<span class="absolute inset-x-0 top-0 h-px bg-line-strong"></span><span class="absolute inset-x-0 bottom-0 h-px bg-line-strong"></span>` +
       `<span class="absolute inset-y-0 left-0 w-px bg-line-strong"></span><span class="absolute inset-y-0 right-0 w-px bg-line-strong"></span>` +
       `<span class="relative block"></span>`;

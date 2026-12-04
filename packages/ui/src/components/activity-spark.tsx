@@ -3,13 +3,13 @@
 // says what it is measured against, and the series it came from drawn
 // underneath. ns-ui reveals the baseline guide on hover/focus over 150ms;
 // here that guide scrubs every point.
-// Evidra changes: one large tile instead of a row, and colour carries the
-// trend: the line runs --color-ai → --color-action, the area fades out of the
-// action colour, the peak is marked in the AI violet and the latest point
-// pulses. The line is a monotone curve (never overshoots a real count) that
+// Evidra changes: one large tile instead of a row. The series is drawn in the
+// accent, its area fades out of the same hue, the peak is a plain ink dot with
+// its count, and the latest point, the one that matters, is the accent dot
+// and pulses. The line is a monotone curve (never overshoots a real count) that
 // draws itself in over 900ms ease-out-expo on mount. Pointer or ←/→ scrubs a
 // point with a dashed guide and a value pill; Home/End jump. The delta chip
-// stays in the action tint, never green/red: more meetings is not good or bad
+// stays in the accent tint, never green/red: more meetings is not good or bad
 // news by itself.
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
@@ -150,7 +150,7 @@ export function ActivitySpark({
           <span className="text-sm text-secondary">{unit}</span>
         </p>
         {delta && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-action-subtle px-2.5 py-1 font-mono text-[11px] tabular-nums text-action">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-subtle px-2.5 py-1 font-mono text-[11px] tabular-nums text-accent">
             {delta.value === 0 ? (
               'no change'
             ) : (
@@ -221,19 +221,8 @@ export function ActivitySpark({
           >
             <defs>
               <linearGradient id={`${uid}-area`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" style={{ stopColor: 'var(--color-action)', stopOpacity: 0.42 }} />
+                <stop offset="0%" style={{ stopColor: 'var(--color-action)', stopOpacity: 0.24 }} />
                 <stop offset="100%" style={{ stopColor: 'var(--color-action)', stopOpacity: 0 }} />
-              </linearGradient>
-              <linearGradient
-                id={`${uid}-line`}
-                gradientUnits="userSpaceOnUse"
-                x1={PAD_X}
-                y1="0"
-                x2={width - PAD_X}
-                y2="0"
-              >
-                <stop offset="0%" style={{ stopColor: 'var(--color-ai)' }} />
-                <stop offset="100%" style={{ stopColor: 'var(--color-action)' }} />
               </linearGradient>
             </defs>
 
@@ -266,13 +255,13 @@ export function ActivitySpark({
               pathLength={1}
               strokeDasharray="1"
               fill="none"
-              stroke={`url(#${uid}-line)`}
-              strokeWidth={2.25}
+              style={{ stroke: 'var(--color-action)' }}
+              strokeWidth={2}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
 
-            {/* peak, in the AI violet */}
+            {/* peak, a plain ink dot with its count */}
             {peak !== last && (
               <g>
                 <circle
@@ -280,14 +269,14 @@ export function ActivitySpark({
                   cy={ys[peak]}
                   r={3.5}
                   strokeWidth={2}
-                  style={{ fill: 'var(--color-ai)', stroke: 'var(--color-surface)' }}
+                  style={{ fill: 'var(--color-ink)', stroke: 'var(--color-surface)' }}
                 />
                 <text
                   x={xs[peak]}
                   y={ys[peak]! - 9}
                   textAnchor="middle"
                   className="font-mono text-[10px] font-medium"
-                  style={{ fill: 'var(--color-ai)' }}
+                  style={{ fill: 'var(--color-ink)' }}
                 >
                   {points[peak]!.value}
                 </text>
@@ -302,7 +291,7 @@ export function ActivitySpark({
                 y1={ys[active]}
                 y2={CHART_H}
                 strokeDasharray="2 3"
-                style={{ stroke: 'var(--color-action)' }}
+                style={{ stroke: 'var(--color-secondary)' }}
               />
             )}
 
@@ -312,14 +301,14 @@ export function ActivitySpark({
               cy={ys[last]}
               r={4}
               className="origin-center opacity-40 [transform-box:fill-box] motion-safe:animate-ping"
-              style={{ fill: 'var(--color-action)' }}
+              style={{ fill: 'var(--color-accent)' }}
             />
             <circle
               cx={xs[last]}
               cy={ys[last]}
               r={4}
               strokeWidth={2}
-              style={{ fill: 'var(--color-action)', stroke: 'var(--color-surface)' }}
+              style={{ fill: 'var(--color-accent)', stroke: 'var(--color-surface)' }}
             />
 
             {active !== null && active !== last && (

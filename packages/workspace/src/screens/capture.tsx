@@ -127,7 +127,7 @@ function LiveScreen() {
         </Panel>
         <Panel className="p-5">
           <div className="flex items-center gap-2">
-            <Icon name="spark" className="text-ai" />
+            <Icon name="summary" className="text-secondary" />
             <Heading level={3}>Meeting assistant</Heading>
           </div>
           <p className="mt-4 text-sm leading-6 text-secondary">
@@ -165,11 +165,11 @@ function InputLevel({ recorder }: { recorder: CaptureRecorder }) {
     return () => cancelAnimationFrame(frame);
   }, [recorder]);
   return (
-    <span className="flex items-center gap-2 text-xs text-secondary">
+    <span className="flex items-center gap-2 text-xs">
       <Icon name="mic" className="h-4 w-4" />
       <span className="sr-only">Input level</span>
-      <span aria-hidden="true" className="h-1.5 w-20 overflow-hidden rounded-full bg-subtle">
-        <span ref={bar} className="block h-full origin-left scale-x-0 rounded-full bg-success" />
+      <span aria-hidden="true" className="h-1.5 w-16 overflow-hidden rounded-full bg-current/15">
+        <span ref={bar} className="block h-full origin-left scale-x-0 rounded-full bg-current" />
       </span>
     </span>
   );

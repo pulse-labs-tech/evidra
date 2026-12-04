@@ -4,7 +4,9 @@
   "installCommand": "pnpm install --frozen-lockfile --filter @evidra/web...",
   "buildCommand": "pnpm --filter @evidra/web build",
   "outputDirectory": "apps/web/dist",
-  "rewrites": [{ "source": "/((?!assets/|favicon\\.svg).*)", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/((?!assets/|favicon\\.|apple-touch-icon\\.).*)", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/assets/(.*)",

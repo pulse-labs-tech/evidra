@@ -1,6 +1,9 @@
-// The floating control pill under the live transcript: elapsed time, a level
-// meter, bookmark, pause/resume and "Stop & review". It sticks to the viewport
-// bottom (above the tab bar on a phone) while the page scrolls.
+// The floating control pill under the live transcript: a live chip (elapsed
+// time and level meter), bookmark, pause/resume and "Stop & review". It sticks
+// to the viewport bottom (above the tab bar on a phone) while the page scrolls.
+// The one place colour is spent freely, each hue for what it means: the red
+// chip is "on air" (it goes grey while paused), pause/resume is the accent's
+// tonal control, and stopping is the solid red action.
 
 import { Button, cn } from '@evidra/ui';
 import type { ReactNode } from 'react';
@@ -17,10 +20,8 @@ function LevelBars({ paused }: { paused: boolean }) {
           key={i}
           style={paused ? undefined : { animationDelay: `${delay}s` }}
           className={cn(
-            'h-6 w-0.5 origin-center rounded-full',
-            paused
-              ? 'scale-y-20 bg-secondary'
-              : 'scale-y-60 bg-danger motion-safe:animate-level motion-reduce:scale-y-60',
+            'h-6 w-0.5 origin-center rounded-full bg-current',
+            paused ? 'scale-y-20' : 'scale-y-60 motion-safe:animate-level motion-reduce:scale-y-60',
           )}
         />
       ))}
@@ -46,16 +47,21 @@ export function RecordingControls({
     <div
       role="region"
       aria-label="Recording controls"
-      className="sticky bottom-24 z-10 mx-auto mt-4 flex w-full flex-wrap items-center justify-center gap-2 rounded-3xl border border-line-strong bg-surface p-2 shadow-lg shadow-slate-950/10 sm:w-fit sm:rounded-full md:bottom-6"
+      className="sticky bottom-24 z-10 mx-auto mt-4 flex w-full flex-wrap items-center justify-center gap-2 rounded-3xl border border-line-strong bg-surface p-2 shadow-menu sm:w-fit sm:rounded-full md:bottom-6"
     >
-      <div className="flex min-h-11 items-center gap-2.5 px-3">
+      <div
+        className={cn(
+          'flex min-h-11 items-center gap-2.5 rounded-full px-3.5 transition-colors duration-300 motion-reduce:transition-none',
+          paused ? 'bg-subtle text-secondary' : 'bg-danger-subtle text-danger',
+        )}
+      >
         <span
           className={cn(
-            'h-2.5 w-2.5 shrink-0 rounded-full',
-            paused ? 'bg-secondary' : 'bg-danger motion-safe:animate-pulse',
+            'h-2.5 w-2.5 shrink-0 rounded-full bg-current',
+            !paused && 'motion-safe:animate-pulse',
           )}
         />
-        <CaptureClock className="font-mono text-sm font-medium tabular-nums" />
+        <CaptureClock className="font-mono text-sm font-semibold tabular-nums" />
         {meter ?? <LevelBars paused={paused} />}
       </div>
       <Button icon="bookmark" variant="secondary" className="rounded-full" onClick={onBookmark}>
@@ -63,17 +69,14 @@ export function RecordingControls({
       </Button>
       <Button
         icon={paused ? 'play' : 'pause'}
-        variant="secondary"
+        variant="tonal"
         className="rounded-full"
         aria-pressed={paused}
         onClick={onTogglePause}
       >
         {paused ? 'Resume' : 'Pause'}
       </Button>
-      <Button
-        className="rounded-full bg-ink px-4 text-surface hover:bg-secondary hover:text-surface"
-        onClick={onStop}
-      >
+      <Button variant="danger" className="rounded-full px-4" onClick={onStop}>
         <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-sm bg-current" />
         Stop & review
       </Button>

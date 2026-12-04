@@ -10,6 +10,8 @@ import {
   cn,
   type Glyph,
   Icon,
+  Logo,
+  LogoMark,
   NotificationBell,
   ThemeSwitch,
   Toast,
@@ -37,13 +39,13 @@ type NavItem = {
 const NAV: NavItem[] = [
   { to: '/', label: 'Home', icon: 'home' },
   { to: '/meetings', label: 'Meetings', icon: 'meeting' },
-  { to: '/ask', label: 'Ask', icon: 'spark' },
+  { to: '/ask', label: 'Ask', icon: 'ask' },
 ];
 // TanStack Link marks the current route with data-status="active"; styling that
 // attribute (rather than activeProps, which concatenates classes without
 // tailwind-merge) makes the active colours win over the base hover reliably.
 const NAV_ACTIVE =
-  'data-[status=active]:bg-action-subtle data-[status=active]:text-action data-[status=active]:hover:bg-action-subtle data-[status=active]:hover:text-action';
+  'data-[status=active]:bg-accent-subtle data-[status=active]:text-accent data-[status=active]:hover:bg-accent-subtle data-[status=active]:hover:text-accent';
 
 const MOBILE_NAV: NavItem[] = [
   ...NAV.slice(0, 3),
@@ -78,14 +80,7 @@ export function AppShell() {
     return (
       <div className="min-h-dvh overflow-x-clip bg-canvas font-sans text-ink">
         <header className="flex h-14 items-center justify-between border-b border-line bg-surface px-4 sm:px-8">
-          <span className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-action text-on-action">
-              <Icon name="file" />
-            </span>
-            <span className="text-xl font-bold tracking-tight">
-              evidra<span className="text-action">.</span>
-            </span>
-          </span>
+          <Logo />
           <ThemeSwitch dark={dark} onDarkChange={(next) => setTheme(next ? 'dark' : 'light')} />
         </header>
         <main id="main-content" tabIndex={-1} className="outline-none">
@@ -100,7 +95,7 @@ export function AppShell() {
     <div className="min-h-dvh overflow-x-clip bg-canvas font-sans text-ink">
       <a
         href="#main-content"
-        className="fixed -top-20 left-4 z-[80] rounded-lg bg-action px-4 py-3 text-on-action focus:top-4"
+        className="fixed -top-20 left-4 z-[80] rounded-md bg-action px-4 py-3 text-on-action focus:top-4"
       >
         Skip to content
       </a>
@@ -112,15 +107,8 @@ export function AppShell() {
           rail ? 'w-16' : 'w-60',
         )}
       >
-        <div className={cn('flex h-16 items-center gap-2.5', rail ? 'justify-center' : 'px-5')}>
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-action text-on-action">
-            <Icon name="file" />
-          </span>
-          {!rail && (
-            <span className="text-xl font-bold tracking-tight">
-              evidra<span className="text-action">.</span>
-            </span>
-          )}
+        <div className={cn('flex h-16 items-center', rail ? 'justify-center' : 'px-5')}>
+          <Logo wordmark={!rail} />
         </div>
         {!rail && (
           <div className="px-3 pb-6 pt-3">
@@ -140,9 +128,7 @@ export function AppShell() {
                 className="h-4 w-4 text-secondary transition-[translate,color] duration-150 group-hover:translate-x-0.5 group-hover:text-ink"
               />
             </Link>
-            <p className="ml-3 mt-5 text-xs font-medium tracking-widest text-secondary">
-              WORKSPACE
-            </p>
+            <p className="ml-3 mt-5 text-xs font-medium text-secondary">Workspace</p>
           </div>
         )}
         <nav aria-label="Main navigation" className="flex flex-col gap-1 px-2">
@@ -172,14 +158,12 @@ export function AppShell() {
         </nav>
         <div className="mt-auto p-2">
           {!rail && (
-            <div className="mx-2 mb-5 whitespace-normal rounded-lg border border-line bg-canvas p-3">
-              <div className="flex items-center gap-2 text-xs font-medium">
+            <div className="mx-3 mb-4 whitespace-normal text-xs leading-5 text-secondary">
+              <p className="flex items-center gap-2 font-medium text-ink">
                 <Icon name="shield" className="h-4 w-4 text-secondary" />
                 Private workspace
-              </div>
-              <p className="mt-2 text-xs leading-5 text-secondary">
-                Your evidence stays in your control.
               </p>
+              <p className="mt-1 pl-6">Your evidence stays in your control.</p>
             </div>
           )}
           <Link
@@ -222,7 +206,7 @@ export function AppShell() {
         onClick={() => setRail(!rail)}
         className={cn(
           // 24px visible, 44px hit area through the ::before
-          'fixed top-5 z-40 hidden h-6 min-h-6 w-6 rounded-full text-secondary shadow-sm shadow-slate-950/5 before:absolute before:-inset-2.5 hover:text-ink md:inline-flex',
+          'fixed top-5 z-40 hidden h-6 min-h-6 w-6 rounded-full text-secondary before:absolute before:-inset-2.5 hover:text-ink md:inline-flex',
           'transition-[left,color,background-color,border-color,box-shadow,scale] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
           '[&>svg]:h-3 [&>svg]:w-3[&>svg]:transition-transform [&>svg]:duration-300 [&>svg]:ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:[&>svg]:transition-none',
           rail ? 'left-[52px]' : 'left-[228px] [&>svg]:rotate-180',
@@ -237,12 +221,7 @@ export function AppShell() {
       >
         <header className="flex h-14 items-center gap-4 border-b border-line bg-surface px-4 md:pl-8 lg:px-8">
           {/* brand mark while the sidebar (and its logo) is hidden */}
-          <span
-            aria-hidden="true"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-action text-on-action md:hidden"
-          >
-            <Icon name="file" className="h-4 w-4" />
-          </span>
+          <LogoMark className="md:hidden" />
           <Button
             icon="search"
             aria-label="Search meetings, people, or evidence"
@@ -333,7 +312,7 @@ export function AppShell() {
             activeOptions={{ exact: n.to === '/' }}
             className={cn(
               buttonClass(),
-              'flex-col gap-1 py-2 text-xs hover:bg-transparent data-[status=active]:text-action data-[status=active]:hover:text-action',
+              'flex-col gap-1 py-2 text-xs hover:bg-transparent data-[status=active]:text-accent data-[status=active]:hover:text-accent',
             )}
           >
             {({ isActive }) => (

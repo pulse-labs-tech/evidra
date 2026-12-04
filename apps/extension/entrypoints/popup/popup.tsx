@@ -2,7 +2,7 @@
 // recording to the desktop app (an evidra:// link carrying the title and URL).
 // The extension itself records and simulates nothing.
 
-import { Badge, Icon } from '@evidra/ui';
+import { Badge, Icon, Logo } from '@evidra/ui';
 import { useState } from 'react';
 import { browser } from 'wxt/browser';
 import { useMeetingTab } from './meeting-tab';
@@ -34,10 +34,7 @@ export function Popup() {
   return (
     <section aria-label="Evidra" className="bg-surface font-sans text-ink">
       <header className="flex items-center gap-2.5 border-b border-line px-5 py-4">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-action text-on-action">
-          <Icon name="file" className="h-4 w-4" />
-        </span>
-        <span className="text-lg font-bold tracking-tight">evidra.</span>
+        <Logo />
         <Badge>Extension</Badge>
       </header>
       <div className="max-h-[540px] overflow-y-auto p-5">

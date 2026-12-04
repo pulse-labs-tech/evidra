@@ -3,18 +3,14 @@
 
 import {
   firstName,
-  formatMeetingDate,
   greeting,
   needsAttention,
-  RECORDED_TAG,
   todayLabel,
-  UPLOADED_TAG,
   weeklyActivity,
   weekToDate,
 } from '@evidra/core';
 import {
   ActivitySpark,
-  Avatar,
   Badge,
   Button,
   buttonClass,
@@ -24,15 +20,16 @@ import {
   Heading,
   Icon,
   LetterpressHeadline,
-  listRow,
   Panel,
 } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute, Link, useNavigate } from '@tanstack/react-router';
 import { CaptureClock, CaptureProgressValue } from '../capture/capture-clock';
 import { useCaptureStatus } from '../capture/capture-context';
+import { EmptyMeetings } from '../components/empty-meetings';
 import { StartMeeting } from '../components/start-meeting';
 import { queries } from '../data/queries';
+import { MeetingCard } from '../meeting/meeting-card';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { useUiActions } from '../shell/ui-state';
@@ -191,75 +188,17 @@ function HomeScreen() {
         </Link>
       </div>
       {!meetings.length ? (
-        <Panel className="p-10 text-center">
-          <Icon name="file" className="mx-auto mb-4 text-secondary" />
-          <Heading>No meetings yet</Heading>
+        <EmptyMeetings title="No meetings yet">
           <p className="mt-2 text-sm text-secondary">
             Record or upload your first meeting; its transcript appears here.
           </p>
-        </Panel>
+        </EmptyMeetings>
       ) : (
-        <Panel className="overflow-hidden">
-          <div className="hidden grid-cols-[1fr_112px_136px_64px] gap-4 border-b border-line bg-canvas px-5 py-3 text-xs font-medium text-secondary lg:grid">
-            <span>MEETING</span>
-            <span>PARTICIPANTS</span>
-            <span>WHEN</span>
-            <span>DURATION</span>
-          </div>
-          {meetings.slice(0, RECENT).map((m, i) => (
-            <Link
-              key={m.id}
-              to="/meetings/$meetingId"
-              params={{ meetingId: m.id }}
-              className={cn(
-                listRow,
-                'group grid min-h-24 grid-cols-[1fr_auto] items-center gap-4 border-b border-line px-5 py-4 text-sm last:border-0 lg:grid-cols-[1fr_112px_136px_64px]',
-              )}
-            >
-              <span className="flex min-w-0 items-center gap-4">
-                <span className="hidden rounded-lg border border-line p-2.5 text-secondary sm:block">
-                  <Icon
-                    name={
-                      m.tag === UPLOADED_TAG
-                        ? 'upload'
-                        : m.tag === RECORDED_TAG
-                          ? 'mic'
-                          : i === 3
-                            ? 'users'
-                            : 'file'
-                    }
-                  />
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate font-semibold text-ink decoration-line-strong underline-offset-4 group-hover:underline">
-                    {m.title}
-                  </span>
-                  <span className="mt-1.5 flex items-center gap-2 whitespace-nowrap text-xs text-secondary">
-                    <Icon name="check" className="h-3.5 w-3.5 text-success" />
-                    Transcript ready<span className="text-line-strong">·</span>
-                    {m.tag}
-                  </span>
-                </span>
-              </span>
-              <span className="hidden -space-x-2 lg:flex">
-                {m.participants.map((n, j) => (
-                  <Avatar key={n} name={n} index={j} />
-                ))}
-                {!m.participants.length && (
-                  <span className="text-sm text-secondary" title="Speakers are not identified yet">
-                    —
-                  </span>
-                )}
-              </span>
-              <span className="hidden text-sm font-normal text-secondary lg:block">
-                {formatMeetingDate(m.startedAt)}
-              </span>
-              <span className="font-mono text-xs font-normal text-secondary">
-                {m.durationMinutes} min
-              </span>
-            </Link>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-3">
+          {meetings.slice(0, RECENT).map((m) => (
+            <MeetingCard key={m.id} meeting={m} />
           ))}
-        </Panel>
+        </div>
       )}
 
       {!capture.recording && services.platform.recorder && (
@@ -267,7 +206,7 @@ function HomeScreen() {
           variant="primary"
           icon="mic"
           onClick={() => openDialog({ id: 'new-meeting', method: 'record' })}
-          className="fixed bottom-24 right-4 z-30 min-h-14 rounded-2xl px-5 shadow-lg shadow-action/25 md:hidden"
+          className="fixed bottom-24 right-4 z-30 min-h-14 rounded-lg px-5 shadow-menu md:hidden"
         >
           Record
         </Button>

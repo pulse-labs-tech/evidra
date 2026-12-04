@@ -174,15 +174,14 @@ export function TranscriptTab({
             aria-label={`${s.speaker}, ${formatTime(s.startSeconds)}`}
             aria-current={active ? 'true' : undefined}
             key={s.startSeconds}
-            className={`mb-3 rounded-lg border p-4 outline-none transition-[background-color,border-color,box-shadow] duration-300 focus:ring-2 focus:ring-focus/50 motion-reduce:transition-none ${active ? 'border-action/30 bg-action-subtle' : 'border-transparent'}`}
+            className={`mb-3 rounded-lg border p-4 outline-none transition-[background-color,border-color,box-shadow] duration-300 focus:ring-2 focus:ring-focus/50 motion-reduce:transition-none ${active ? 'border-accent/30 bg-accent-subtle' : 'border-transparent'}`}
           >
             <div className="mb-3 flex items-center gap-2.5">
-              {/* one colour per speaker, not per passage */}
-              <Avatar name={s.speaker} index={speakers.indexOf(s.speaker) - 1} />
+              <Avatar name={s.speaker} />
               <span className="text-sm font-semibold">{s.speaker}</span>
               <Button
                 aria-label={`Play from ${formatTime(s.startSeconds)}`}
-                className="ml-auto font-mono text-xs text-action"
+                className="ml-auto font-mono text-xs text-accent hover:text-accent"
                 onClick={() => {
                   playback.seek(s.startSeconds);
                   playback.play();

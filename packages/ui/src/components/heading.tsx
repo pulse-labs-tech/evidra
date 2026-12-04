@@ -16,7 +16,7 @@ export function Heading({
   return (
     <Tag
       className={cn(
-        `${level === 1 ? 'text-2xl font-bold tracking-tight' : level === 2 ? 'text-lg font-semibold' : 'text-base font-semibold'}`,
+        `${level === 1 ? 'text-2xl font-semibold tracking-[-0.03em]' : level === 2 ? 'text-lg font-semibold tracking-[-0.02em]' : 'text-base font-semibold tracking-[-0.01em]'}`,
         className,
       )}
     >

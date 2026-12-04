@@ -17,6 +17,7 @@ import {
   Heading,
   Icon,
   Input,
+  MeetingCover,
   Panel,
   Tabs,
 } from '@evidra/ui';
@@ -31,6 +32,7 @@ import { AudioPlayer, WAVEFORM_BARS } from '../meeting/audio-player';
 import { MiniPlayer } from '../meeting/mini-player';
 import { NotesTab } from '../meeting/notes-tab';
 import { OverviewTab } from '../meeting/overview-tab';
+import { sourceGlyph } from '../meeting/source-glyph';
 import { DETAIL_TABS, type DetailTab, DetailTabSchema, tabFromLabel } from '../meeting/tabs';
 import { TranscriptTab } from '../meeting/transcript-tab';
 import { usePlayback } from '../meeting/use-playback';
@@ -140,9 +142,9 @@ function MeetingDetailScreen() {
           <p className="mt-4 text-sm text-secondary">Speakers are not identified yet.</p>
         )}
         <ul className="mt-4 space-y-3">
-          {m.participants.map((n, i) => (
+          {m.participants.map((n) => (
             <li key={n} className="flex items-center gap-3 text-sm">
-              <Avatar name={n} index={i} />
+              <Avatar name={n} />
               {n}
             </li>
           ))}
@@ -181,21 +183,26 @@ function MeetingDetailScreen() {
         Meetings
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          {/* keyed: a rename form opened on one meeting never carries over to another */}
-          <MeetingTitle key={meetingId} meetingId={meetingId} title={m.title} />
-          <div className="mb-6 mt-3 flex flex-wrap items-center gap-3 text-sm text-secondary">
-            <span>{formatMeetingDate(m.startedAt)}</span>
-            <span aria-hidden="true">·</span>
-            <span>{m.durationMinutes} min</span>
-            {m.participants.length > 0 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{m.participants.length} participants</span>
-              </>
-            )}
-            <Badge icon="mic">{m.tag}</Badge>
-            <Badge icon="shield">Stored on this device</Badge>
+        <div className="flex min-w-0 flex-1 items-start gap-5">
+          <span className="hidden h-24 w-32 shrink-0 overflow-hidden rounded-xl border border-line sm:block">
+            <MeetingCover seed={meetingId} />
+          </span>
+          <div className="min-w-0 flex-1">
+            {/* keyed: a rename form opened on one meeting never carries over to another */}
+            <MeetingTitle key={meetingId} meetingId={meetingId} title={m.title} />
+            <div className="mb-6 mt-3 flex flex-wrap items-center gap-3 text-sm text-secondary">
+              <span>{formatMeetingDate(m.startedAt)}</span>
+              <span aria-hidden="true">·</span>
+              <span>{m.durationMinutes} min</span>
+              {m.participants.length > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{m.participants.length} participants</span>
+                </>
+              )}
+              <Badge icon={sourceGlyph(m.tag)}>{m.tag}</Badge>
+              <Badge icon="shield">Stored on this device</Badge>
+            </div>
           </div>
         </div>
         <div className="flex gap-2">

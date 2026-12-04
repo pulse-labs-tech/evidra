@@ -215,7 +215,7 @@ export function LetterpressHeadline({
           ref={blockRef}
           aria-hidden="true"
           className="relative z-10 block font-semibold leading-[1.08] text-ink"
-          style={{ fontSize: 'clamp(2rem, 4.6vw, 3.25rem)', letterSpacing: `${BASE_TRACKING}em` }}
+          style={{ fontSize: 'clamp(2.25rem, 5.2vw, 4rem)', letterSpacing: `${BASE_TRACKING}em` }}
         >
           {text.split('\n').map((line, l) => (
             <span key={l} className="block whitespace-pre">

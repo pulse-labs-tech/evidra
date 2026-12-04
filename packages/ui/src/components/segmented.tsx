@@ -314,7 +314,7 @@ export function Segmented({
       ref={root}
       role="radiogroup"
       aria-label={label}
-      className={`relative flex gap-1 p-1 ${vertical ? 'flex-col' : 'items-center'} ${floating ? 'rounded-xl border border-line bg-surface/85 shadow-lg shadow-slate-950/10 backdrop-blur-xl backdrop-saturate-150' : 'rounded-lg border border-line bg-canvas'}`}
+      className={`relative flex gap-1 p-1 ${vertical ? 'flex-col' : 'items-center'} ${floating ? 'rounded-lg border border-line bg-surface shadow-menu' : 'rounded-md border border-line bg-canvas'}`}
       onKeyDown={(e) => {
         const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'];
         if (!keys.includes(e.key)) return;
@@ -329,7 +329,7 @@ export function Segmented({
       <span
         ref={pill}
         aria-hidden="true"
-        className="group/pill pointer-events-none absolute left-0 top-0 rounded-md bg-surface shadow-sm shadow-slate-950/10 ring-1 ring-line transition-[scale,box-shadow] duration-200 ease-out-expo data-[hover]:scale-[1.03] data-[drag]:scale-[1.06] data-[drag]:shadow-md data-[drag]:shadow-slate-950/15 motion-reduce:transition-none"
+        className="group/pill pointer-events-none absolute left-0 top-0 rounded bg-surface shadow-thumb ring-1 ring-line-strong transition-[scale,box-shadow] duration-200 ease-out-expo data-[hover]:scale-[1.03] data-[drag]:scale-[1.06] data-[drag]:shadow-menu motion-reduce:transition-none"
       >
         {/* six-dot grip — the pill advertises that it can be grabbed */}
         <span
@@ -370,7 +370,7 @@ export function Segmented({
           }}
           onFocus={(e) => segTip(o.label).onFocus(e)}
           onBlur={(e) => segTip(o.label).onBlur(e)}
-          className={`relative z-10 inline-flex min-h-10 min-w-10 select-none items-center justify-center gap-2 rounded-md px-2.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${local === o.value ? `cursor-grab active:cursor-grabbing ${vertical ? 'touch-pan-x' : 'touch-pan-y'}` : ''} ${shown === o.value ? 'text-action' : 'text-secondary hover:text-ink'}`}
+          className={`relative z-10 inline-flex min-h-10 min-w-10 select-none items-center justify-center gap-2 rounded-md px-2.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${local === o.value ? `cursor-grab active:cursor-grabbing ${vertical ? 'touch-pan-x' : 'touch-pan-y'}` : ''} ${shown === o.value ? 'text-accent' : 'text-secondary hover:text-ink'}`}
         >
           {o.icon && <Icon name={o.icon} className="h-[18px] w-[18px]" />}
           <span className={labelClass}>{o.label}</span>

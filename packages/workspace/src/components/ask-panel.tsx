@@ -31,7 +31,7 @@ export function AskPanel({
 
   return (
     <div className="mx-auto max-w-2xl py-6">
-      <Badge tone="ai" icon="search">
+      <Badge tone="accent" icon="search">
         Search with evidence
       </Badge>
       <Heading className="mt-4">Find where it was said.</Heading>
@@ -87,7 +87,7 @@ export function AskPanel({
         <Panel className="mt-6 p-5">
           <div className="mb-4 flex justify-between">
             <Heading level={3}>From your transcripts</Heading>
-            <Badge tone="ai">Matching passages</Badge>
+            <Badge tone="accent">Matching passages</Badge>
           </div>
           <p className="mb-4 text-xs text-secondary">Scope: {answer.data.scope}</p>
           {answer.data.kind === 'uncertain' ? (

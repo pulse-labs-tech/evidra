@@ -78,7 +78,7 @@ function Setup({ model }: { model: SpeechModel }) {
       {step === 'welcome' && (
         <>
           <div className="mx-auto mb-10 mt-5 h-px w-16 bg-line-strong" />
-          <Panel className="space-y-6 p-6 text-left shadow-sm">
+          <Panel className="space-y-6 p-6 text-left">
             {POINTS.map(([icon, text]) => (
               <div key={text} className="flex items-center gap-3 text-sm">
                 <span className="rounded-full bg-subtle p-1 text-secondary">
@@ -112,7 +112,7 @@ function Setup({ model }: { model: SpeechModel }) {
             />
             <EngineRow
               step="Step 2"
-              icon="spark"
+              icon="summary"
               title="Summarization Engine"
               detail="Not available yet · AI summaries are not connected"
             />
@@ -172,7 +172,7 @@ function Setup({ model }: { model: SpeechModel }) {
               )}
             </EngineCard>
             <EngineCard
-              icon="spark"
+              icon="summary"
               title="Summarization engine"
               detail="AI summaries are not connected yet"
               badge={<Badge>Not available yet</Badge>}
@@ -243,13 +243,13 @@ function Stepper({ current }: { current: 2 | 3 }) {
                 done
                   ? 'bg-success-subtle text-success'
                   : n === current
-                    ? 'bg-ink text-surface'
+                    ? 'bg-action text-on-action'
                     : 'bg-subtle text-secondary',
               )}
             >
               {/* done → check; otherwise the step's own glyph (the model comes down) */}
               <Icon
-                name={done ? 'check' : n === 2 ? 'spark' : 'upload'}
+                name={done ? 'check' : n === 2 ? 'summary' : 'upload'}
                 className={cn('h-4 w-4', !done && n === 3 && 'rotate-180')}
               />
               <span className="sr-only">{done ? `Step ${n} done` : `Step ${n}`}</span>

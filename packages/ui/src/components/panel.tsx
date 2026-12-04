@@ -12,14 +12,22 @@ import { cn } from '../lib/cn';
 
 export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <section className={cn(`min-w-0 rounded-xl border border-line bg-surface`, className)}>
+    <section className={cn(`min-w-0 rounded-lg border border-line bg-surface`, className)}>
       {children}
     </section>
   );
 }
 
 export const cardLink =
-  'block min-w-0 rounded-xl border border-line bg-surface text-left outline-none transition-[border-color,background-color,box-shadow] duration-150 ease-out hover:border-line-strong hover:bg-subtle/50 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas motion-reduce:transition-none';
+  'block min-w-0 rounded-lg border border-line bg-surface text-left outline-none transition-[border-color,background-color,box-shadow] duration-150 ease-out hover:border-line-strong hover:bg-subtle/50 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas motion-reduce:transition-none';
+
+/**
+ * A clickable picture card (cover on top, text beneath, no border around the
+ * whole): `group` so the cover can react to hover, the focus ring goes round
+ * the whole card, and pressing never scales it.
+ */
+export const coverLink =
+  'group block min-w-0 rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-4 focus-visible:ring-offset-canvas';
 
 export const listRow =
   'block w-full text-left outline-none transition-colors duration-150 ease-out hover:bg-subtle/60 focus-visible:bg-subtle/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus motion-reduce:transition-none';

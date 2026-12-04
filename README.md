@@ -1,3 +1,5 @@
+<img src="apps/web/public/favicon.svg" alt="Evidra" width="64" height="64" />
+
 # Evidra
 
 Meeting intelligence with the evidence behind every answer: capture a meeting with consent,

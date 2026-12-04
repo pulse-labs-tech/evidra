@@ -17,7 +17,7 @@
   "dependencies": {
     "@fontsource-variable/geist": "catalog:",
     "@fontsource-variable/geist-mono": "catalog:",
-    "@phosphor-icons/react": "catalog:",
+    "iconsax-react": "catalog:",
     "tailwind-merge": "catalog:"
   },
   "devDependencies": {

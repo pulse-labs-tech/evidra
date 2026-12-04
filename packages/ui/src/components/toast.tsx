@@ -6,7 +6,10 @@ import { usePresence } from '../lib/presence';
 
 // Toast — ns-ui `toast-undo-fuse`: the remaining lifetime is the toast's own
 // bottom border burning right-to-left with an ember at the front. The burn's
-// animationend dismisses it; hover or focus pauses the fuse (and the timer).
+// animationend dismisses it; hover or focus pauses the fuse (and the timer),
+// Escape dismisses it. As in ns-ui the toast is the page's own surface with a
+// hairline border and a 12px radius (never an inverted slab, which glares on
+// the dark scheme); the single accent goes on the check and the fuse.
 // Motion: rises in over 420ms ease-out-expo; leaves (open → false) by sinking
 // 8px and fading over 180ms on the live node (usePresence). Every animated
 // property is transform or opacity, the ember included, so a toast never
@@ -42,32 +45,39 @@ export function Toast({
       aria-live="polite"
       aria-atomic="true"
       tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          onDismiss();
+        }
+      }}
       className={cn(
-        `group/toast flex items-center gap-3 overflow-hidden rounded-xl border border-ink bg-ink py-1 pl-4 pr-1 text-sm text-surface shadow-xl shadow-slate-950/25 animate-toast-in motion-reduce:animate-none`,
+        `group/toast flex items-center gap-3 overflow-hidden rounded-xl border border-line-strong bg-surface py-1.5 pl-3.5 pr-1.5 text-sm text-ink shadow-menu animate-toast-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:animate-none`,
         className,
       )}
     >
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-success text-white">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-subtle text-accent">
         <Icon name="check" weight="bold" className="h-3.5 w-3.5" />
       </span>
-      <span className="min-w-0 flex-1 py-2.5 leading-5">{message}</span>
+      <span className="min-w-0 flex-1 py-2 leading-snug">{message}</span>
       <Button
         aria-label="Dismiss notification"
         icon="close"
-        className="text-surface/70 hover:bg-surface/10 hover:text-surface"
+        variant="ghost"
+        className="text-secondary hover:text-ink"
         onClick={onDismiss}
       />
-      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-px bg-surface/15" />
+      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-px bg-line" />
       <span
         aria-hidden="true"
         onAnimationEnd={onDismiss}
-        className="absolute inset-x-0 bottom-0 h-px origin-left bg-surface/60 animate-fuse-burn group-hover/toast:[animation-play-state:paused] group-focus-within/toast:[animation-play-state:paused]"
+        className="absolute inset-x-0 bottom-0 h-px origin-left bg-accent animate-fuse-burn group-hover/toast:[animation-play-state:paused] group-focus-within/toast:[animation-play-state:paused]"
       />
       <span
         aria-hidden="true"
         className="absolute inset-x-0 -bottom-px h-[3px] animate-fuse-ember group-hover/toast:[animation-play-state:paused] group-focus-within/toast:[animation-play-state:paused] motion-reduce:hidden"
       >
-        <span className="absolute right-0 top-0 h-[3px] w-[3px] translate-x-1/2 rounded-full bg-surface shadow-[0_0_6px_1px] shadow-surface/70" />
+        <span className="absolute right-0 top-0 h-[3px] w-[3px] translate-x-1/2 rounded-full bg-accent" />
       </span>
     </div>
   );

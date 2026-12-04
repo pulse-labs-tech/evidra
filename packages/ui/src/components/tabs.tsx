@@ -141,7 +141,7 @@ export function Tabs({
           // the selection), an inset rounded ring for keyboard focus
           className={cn(
             'mb-px rounded-md px-2.5 hover:bg-transparent focus-visible:ring-inset focus-visible:ring-offset-0 active:scale-100',
-            value === v ? 'text-action hover:text-action' : 'hover:text-ink',
+            value === v ? 'text-accent hover:text-accent' : 'hover:text-ink',
           )}
         >
           {v}

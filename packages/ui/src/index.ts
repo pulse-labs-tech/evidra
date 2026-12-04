@@ -14,6 +14,8 @@ export * from './components/hold-to-confirm';
 export * from './components/icon';
 export * from './components/input';
 export * from './components/letterpress-headline';
+export * from './components/logo';
+export * from './components/meeting-cover';
 export * from './components/modal';
 export * from './components/notification-bell';
 export * from './components/panel';
