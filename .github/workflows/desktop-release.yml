@@ -97,6 +97,33 @@ jobs:
       - name: Check that the addon loads
         run: node -e "require('./packages/stt/native/build/Release/evidra_whisper.node'); console.log('addon loads')"
 
+      # the packaged app has to start and stay up: this catches a missing library, a bad
+      # signature or a crash in the main process, which loading the addon alone does not
+      - name: Check that the app starts (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgtk-3-0 libnss3 libxss1 libasound2 libxtst6 libgbm1 libatk-bridge2.0-0
+          app="$(ls -d apps/desktop/release/*/linux-unpacked)/evidra"
+          set +e
+          xvfb-run -a timeout 20 "$app" --no-sandbox --disable-gpu
+          code=$?
+          # 124 is timeout stopping an app that was still running after 20 s
+          if [ "$code" != 124 ]; then echo "::error::the app exited early with code $code"; exit 1; fi
+          echo "app started and stayed up"
+
+      - name: Check that the app starts (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          app="$(find apps/desktop/release -maxdepth 3 -name Evidra.app | head -1)"
+          codesign --verify --deep --strict "$app" && echo "signature ok"
+          "$app/Contents/MacOS/Evidra" &
+          pid=$!
+          sleep 20
+          if ! kill -0 "$pid" 2>/dev/null; then echo "::error::the app exited early"; exit 1; fi
+          kill "$pid"
+          echo "app started and stayed up"
+
       - uses: actions/upload-artifact@v4
         with:
           name: Evidra-${{ steps.version.outputs.version }}-${{ matrix.name }}
@@ -128,5 +155,5 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" dist/* --draft \
               --title "Evidra $version" --generate-notes \
-              --notes "Installers for Windows, macOS (Apple silicon and Intel) and Linux (AppImage). None is code-signed. macOS and Linux builds are made by CI and have not been run on real hardware yet: macOS opens with right-click > Open on first launch; on Linux make the AppImage executable first."
+              --notes "Installers for Windows, macOS (Apple silicon and Intel) and Linux (AppImage). None is code-signed. macOS and Linux builds are made by CI and have not been run on real hardware yet: macOS says the app cannot be opened on first launch: open System Settings > Privacy & Security and choose Open Anyway (older macOS: right-click > Open). On Linux make the AppImage executable first."
           fi

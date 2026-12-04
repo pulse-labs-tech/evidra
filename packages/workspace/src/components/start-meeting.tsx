@@ -13,7 +13,8 @@ import { speechModelQuery } from '../data/speech-model';
 export function StartMeeting() {
   const { speechModel, recorder } = useServices().platform;
   const { openDialog } = useUiActions();
-  const download = DESKTOP_DOWNLOADS[detectDesktopOs(navigator.userAgent)];
+  const download =
+    DESKTOP_DOWNLOADS[detectDesktopOs(navigator.userAgent, navigator.maxTouchPoints)];
   return (
     <Panel className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-6 p-6">

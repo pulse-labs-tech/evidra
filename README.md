@@ -108,14 +108,16 @@ The installed app has no Electron menu (no reload or DevTools) and its Electron 
 `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect`.
 
 **macOS and Linux** are built by CI and only checked there (the addon loads); nobody has run them
-on real hardware yet, so treat them as a first release:
+on real hardware yet (CI also starts the packaged app for 20 seconds and checks it stays up), so
+treat them as a first release:
 
 - **macOS 13 or newer** (Electron 44+), one dmg per CPU: Apple silicon (`mac-arm64`, Metal) and Intel
-  (`mac-x64`, AVX2). Ad-hoc signed, not notarized: the first launch needs right-click → Open (or
-  System Settings → Privacy & Security → Open Anyway). Recording asks for the microphone; it
+  (`mac-x64`, AVX2). Ad-hoc signed, not notarized: the first launch shows "cannot be opened"; choose System
+  Settings → Privacy & Security → Open Anyway (macOS 15 removed the right-click → Open shortcut). Recording asks for the microphone; it
   captures the microphone only (system audio is Windows-only).
-- **Linux x86-64 (AppImage, AVX2 CPU)**: `chmod +x Evidra-*.AppImage`, then run it. Microphone only.
-  `evidra://` links from the extension are not registered by an AppImage; Join and Record work from
+- **Linux x86-64 (AppImage, AVX2 CPU)**: `chmod +x Evidra-*.AppImage`, then run it (if it does not
+  start, try `--appimage-extract-and-run`). Microphone only.
+  `evidra://` links from the extension may not open an AppImage; Join and Record work from
   inside the app.
 
 Not done yet: speaker identification, summaries and action items (they need an AI model), Linux

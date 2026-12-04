@@ -20,6 +20,11 @@ describe('detectDesktopOs', () => {
     expect(detectDesktopOs(ua.linux)).toBe('linux');
   });
 
+  it('tells an iPad in desktop mode (a Mac user agent with a touch screen) from a Mac', () => {
+    expect(detectDesktopOs(ua.mac, 5)).toBe('windows');
+    expect(detectDesktopOs(ua.mac, 0)).toBe('mac');
+  });
+
   it('falls back to Windows where no desktop app exists for the device', () => {
     expect(detectDesktopOs(ua.android)).toBe('windows');
     expect(detectDesktopOs(ua.iphone)).toBe('windows');

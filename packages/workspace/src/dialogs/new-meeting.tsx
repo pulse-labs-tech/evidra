@@ -39,7 +39,8 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
   const canChooseAudio = real && !upload && (recorder?.systemAudio ?? false);
 
   if (!recorder || !methods.length) {
-    const download = DESKTOP_DOWNLOADS[detectDesktopOs(navigator.userAgent)];
+    const download =
+      DESKTOP_DOWNLOADS[detectDesktopOs(navigator.userAgent, navigator.maxTouchPoints)];
     return (
       <div className="py-4">
         <p className="text-sm leading-6">
@@ -61,6 +62,18 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
         </a>
         <p className="mt-2 text-center text-xs leading-5 text-secondary">
           Always the newest version · {download.requirements}.{' '}
+          {download.os === 'mac' && (
+            <>
+              <a
+                href={DESKTOP_DOWNLOADS.macIntel.url}
+                rel="noreferrer"
+                className="underline underline-offset-2 hover:text-ink focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                Intel Mac
+              </a>
+              {' · '}
+            </>
+          )}
           <a
             href={DESKTOP_LATEST_URL}
             target="_blank"

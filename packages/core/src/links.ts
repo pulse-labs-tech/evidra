@@ -45,10 +45,14 @@ export const DESKTOP_DOWNLOADS: Record<DesktopOs, DesktopDownload> = {
   },
 };
 
-/** The system a browser's user-agent string describes; Windows when it is none of the others. */
-export function detectDesktopOs(userAgent: string): DesktopOs {
+/**
+ * The system a browser's user-agent string describes; Windows when it is none of the others
+ * (phones and tablets have no desktop app). `maxTouchPoints` (navigator.maxTouchPoints) tells an
+ * iPad, whose desktop mode sends a Mac user agent, from a Mac.
+ */
+export function detectDesktopOs(userAgent: string, maxTouchPoints = 0): DesktopOs {
   if (/iPhone|iPad|iPod|Android|CrOS/i.test(userAgent)) return 'windows';
-  if (/Macintosh|Mac OS X/i.test(userAgent)) return 'mac';
+  if (/Macintosh|Mac OS X/i.test(userAgent)) return maxTouchPoints > 1 ? 'windows' : 'mac';
   if (/Linux|X11/i.test(userAgent)) return 'linux';
   return 'windows';
 }
