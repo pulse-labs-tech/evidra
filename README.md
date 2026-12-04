@@ -118,6 +118,14 @@ and attaches it to a **draft** GitHub Release:
 3. When the job is green, open the draft under **Releases**, check the notes and publish it.
    `Evidra-Setup-<version>.exe` and its `.blockmap` are attached.
 
+**The download link in the web app and the extension** is always the newest installer:
+`https://github.com/pulse-labs-tech/evidra/releases/download/desktop-latest/Evidra-Setup.exe`
+(`packages/core/src/links.ts`). `.github/workflows/desktop-latest.yml` refreshes it whenever you
+publish a `desktop-v*` release, by copying that release's installer to a release named
+`desktop-latest`. The first time (or to repair it), run **Actions → Desktop latest → Run workflow**
+with the tag, e.g. `desktop-v0.3.0`. The link only works for people who can see the repository's
+releases, so make the repository (or at least its releases) public before pointing users at it.
+
 **Actions → Desktop release → Run workflow** builds the same installer as a workflow artifact
 without creating a release (GitHub shows that button once the workflow is on `main`). The
 repository is private, so the release and its downloads are visible to members of the GitHub

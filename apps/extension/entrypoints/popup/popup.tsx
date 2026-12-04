@@ -1,14 +1,14 @@
-// The Evidra popup: detect the meeting in the active tab → consent → hand the
-// recording to the desktop app (an evidra:// link carrying the title and URL).
-// The extension itself records and simulates nothing.
+// The Evidra popup: detect the meeting in the active tab, take the consent and
+// hand the recording to the desktop app (an evidra:// link carrying the title and
+// URL). The extension itself records and simulates nothing.
 
-import { Badge, Icon, Logo } from '@evidra/ui';
+import { Badge, Logo } from '@evidra/ui';
 import { useState } from 'react';
 import { browser } from 'wxt/browser';
 import { useMeetingTab } from './meeting-tab';
-import { AudioStage, ConsentStage, LaunchStage, ReadyStage } from './stages';
+import { AudioStage, LaunchStage, ReadyStage } from './stages';
 
-type Stage = 'ready' | 'consent' | 'audio' | 'launch';
+type Stage = 'ready' | 'audio' | 'launch';
 
 const DESKTOP_LINK = 'evidra://meeting/new';
 
@@ -23,7 +23,6 @@ export const desktopLink = (title: string | undefined, url: string | undefined) 
 export function Popup() {
   const meeting = useMeetingTab();
   const [stage, setStage] = useState<Stage>('ready');
-  const [notice, setNotice] = useState('');
   if (!meeting) return null;
 
   const open = () => {
@@ -41,30 +40,14 @@ export function Popup() {
         {stage === 'ready' && (
           <ReadyStage
             app={meeting.app}
+            url={meeting.url}
             title={meeting.title}
-            onStart={() => setStage('consent')}
-            onHelp={() =>
-              setNotice(
-                'Join a Google Meet, Zoom or Teams call in this browser, then open Evidra again.',
-              )
-            }
+            onRecord={open}
             onAudio={() => setStage('audio')}
           />
         )}
-        {stage === 'consent' && (
-          <ConsentStage app={meeting.app} onConfirm={open} onBack={() => setStage('ready')} />
-        )}
         {stage === 'audio' && <AudioStage onBack={() => setStage('ready')} />}
         {stage === 'launch' && <LaunchStage onBack={() => setStage('ready')} onRetry={open} />}
-        {notice && (
-          <div
-            role="status"
-            className="mt-4 flex items-start gap-2 rounded-lg border border-line bg-canvas p-3 text-sm leading-6 text-secondary"
-          >
-            <Icon name="file" className="mt-1 h-4 w-4" />
-            <span className="flex-1">{notice}</span>
-          </div>
-        )}
       </div>
     </section>
   );

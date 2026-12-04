@@ -1,6 +1,7 @@
 // "New meeting": pick a capture method, name it, confirm consent, start.
 
-import { Button, cn, field, type Glyph, Icon, Input, Select } from '@evidra/ui';
+import { DESKTOP_DOWNLOAD_URL } from '@evidra/core';
+import { Button, buttonClass, cn, field, type Glyph, Icon, Input, Select } from '@evidra/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { CaptureContext } from '../capture/capture-context';
@@ -48,8 +49,20 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
           Nothing is recorded or transcribed in the browser. Meetings you capture in the desktop app
           stay on that computer.
         </p>
-        <Button variant="secondary" className="mt-5 w-full" onClick={closeDialog}>
-          Close
+        <a
+          href={DESKTOP_DOWNLOAD_URL}
+          rel="noreferrer"
+          className={cn(buttonClass('primary'), 'mt-5 min-h-12 w-full')}
+          onClick={closeDialog}
+        >
+          <Icon name="download" />
+          Download for Windows
+        </a>
+        <p className="mt-2 text-center text-xs leading-5 text-secondary">
+          Always the newest version · Windows 10/11, 64-bit. macOS and Linux are not available yet.
+        </p>
+        <Button className="mt-2 w-full" onClick={closeDialog}>
+          Not now
         </Button>
       </div>
     );

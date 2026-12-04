@@ -1,6 +1,7 @@
 // Home's call to action when no calendar is connected (real data): record or
 // upload, transcribed on this device. Reminds to install the speech model first.
 
+import { DESKTOP_DOWNLOAD_URL } from '@evidra/core';
 import { Button, buttonClass, chevronNudge, cn, Heading, Icon, Panel } from '@evidra/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -28,6 +29,17 @@ export function StartMeeting() {
               : 'Recording and transcription run in the Evidra desktop app, on your computer. This web version has no recorder or speech model, so it shows only meetings stored in this browser.'}
           </p>
         </div>
+        {!recorder && (
+          <a
+            href={DESKTOP_DOWNLOAD_URL}
+            rel="noreferrer"
+            className={buttonClass('primary')}
+            title="Windows 10/11, 64-bit. Always the newest version."
+          >
+            <Icon name="download" />
+            Download for Windows
+          </a>
+        )}
         {recorder && (
           <div className="flex flex-wrap items-center gap-2">
             <Button

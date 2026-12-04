@@ -1,0 +1,52 @@
+name: Desktop latest
+
+# Keeps one stable download link pointing at the newest desktop installer:
+#   https://github.com/<repo>/releases/download/desktop-latest/Evidra-Setup.exe
+# When a desktop-v* release is published (the draft the Desktop release workflow
+# creates), its installer is copied, under that fixed name, to the `desktop-latest`
+# release. The web app and the extension link to it (packages/core/src/links.ts),
+# so they never need a new build when the installer's version changes.
+# "Run workflow" with a tag (e.g. desktop-v0.3.0) does the same by hand, for the
+# first time or to repair the link.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Published desktop release tag, e.g. desktop-v0.3.0'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-latest
+  cancel-in-progress: false
+
+jobs:
+  latest:
+    if: startsWith(github.event.release.tag_name || inputs.tag, 'desktop-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Download the installer of that release
+        run: |
+          mkdir dist
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'Evidra-Setup-*.exe' --dir dist
+          mv dist/Evidra-Setup-*.exe dist/Evidra-Setup.exe
+          ls -l dist
+
+      - name: Publish it as desktop-latest
+        run: |
+          if gh release view desktop-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release edit desktop-latest --repo "$GITHUB_REPOSITORY" --notes "The newest Evidra desktop installer for Windows, copied from $TAG. This release only holds the stable download link; versions and notes are in the desktop-v* releases."
+          else
+            gh release create desktop-latest --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Evidra for Windows (latest)" \
+              --notes "The newest Evidra desktop installer for Windows, copied from $TAG. This release only holds the stable download link; versions and notes are in the desktop-v* releases."
+          fi
+          gh release upload desktop-latest dist/Evidra-Setup.exe --repo "$GITHUB_REPOSITORY" --clobber
