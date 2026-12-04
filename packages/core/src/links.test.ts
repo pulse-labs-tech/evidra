@@ -40,7 +40,7 @@ describe('DESKTOP_DOWNLOADS', () => {
   ]);
 
   it('points every file at its own name on the desktop-latest release', () => {
-    expect(new Set(files).size).toBe(5);
+    expect(new Set(files).size).toBe(4);
     for (const url of files) expect(url).toContain('/releases/download/desktop-latest/');
   });
 
@@ -48,8 +48,8 @@ describe('DESKTOP_DOWNLOADS', () => {
     for (const d of Object.values(DESKTOP_DOWNLOADS)) expect(d.steps.length).toBeGreaterThan(20);
   });
 
-  it('offers the .deb on Linux, which opens with a double-click, and the AppImage as the other', () => {
+  it('offers one Linux file, the .deb, which a double-click installs', () => {
     expect(DESKTOP_DOWNLOADS.linux.url).toMatch(/.deb$/);
-    expect(DESKTOP_DOWNLOADS.linux.others[0]?.url).toMatch(/.AppImage$/);
+    expect(DESKTOP_DOWNLOADS.linux.others).toEqual([]);
   });
 });

@@ -88,7 +88,7 @@ Electron.
 ```sh
 pnpm package:desktop   # builds the addon if needed, then packages for the system you run it on:
                        # apps/desktop/release/<version>/ Evidra-Setup-<version>.exe (Windows),
-                       # Evidra-<version>-mac-<arm64|x64>.dmg, Evidra-<version>-linux-x64.deb / .AppImage
+                       # Evidra-<version>-mac-<arm64|x64>.dmg, Evidra-<version>-linux-x64.deb
 ```
 
 Each system builds on its own kind of machine (the addon is native), which is what
@@ -120,10 +120,9 @@ treat them as a first release:
   microphone; it captures the microphone only (system audio is Windows-only).
 - **Linux x86-64 (AVX2 CPU)**: install the `.deb` (Ubuntu, Debian: double-click it, or
   `sudo apt install ./Evidra-linux-amd64.deb`); it adds a menu entry, registers `evidra://` links
-  and sets up Chromium's sandbox. Other distributions: the `AppImage`. A downloaded file is not
-  executable, so a double-click offers "Disk Image Mounter" instead of running it: allow it in
-  Properties → Permissions (or `chmod +x Evidra-*.AppImage`), then open it; if it does not start,
-  try `--appimage-extract-and-run`. Microphone only.
+  and sets up Chromium's sandbox. Only `.deb` systems for now (no Fedora or Arch package, and no
+  AppImage: a downloaded one is not executable, so a double-click offers "Disk Image Mounter").
+  Microphone only.
 
 Not done yet: speaker identification, summaries and action items (they need an AI model), Linux
 arm64 and Windows on ARM.
@@ -144,7 +143,7 @@ and attaches it to a **draft** GitHub Release:
 system (the web app and the extension pick the one for the visitor's system from their user agent;
 an Apple silicon Mac is assumed, Intel is on the `desktop-latest` page):
 `https://github.com/pulse-labs-tech/evidra/releases/download/desktop-latest/` + `Evidra-Setup.exe`,
-`Evidra-mac-arm64.dmg`, `Evidra-mac-x64.dmg`, `Evidra-linux-amd64.deb` or `Evidra-linux-x86_64.AppImage`
+`Evidra-mac-arm64.dmg`, `Evidra-mac-x64.dmg`, or `Evidra-linux-amd64.deb`
 (`packages/core/src/links.ts`). `.github/workflows/desktop-latest.yml` refreshes them whenever you
 publish a `desktop-v*` release, by copying that release's installers to a release named
 `desktop-latest`. The first time (or to repair it), run **Actions → Desktop latest → Run workflow**

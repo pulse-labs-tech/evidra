@@ -55,14 +55,12 @@ mac:
       - CFBundleURLName: Evidra
         CFBundleURLSchemes:
           - evidra
-# Linux: a .deb (double-click opens the software installer; it registers evidra:// links, installs
-# the sandbox helper and the menu entry) and an AppImage for other distributions (a downloaded
-# AppImage has to be allowed to run first, so it is the second choice)
+# Linux: a .deb only (double-click opens the software installer; it registers evidra:// links,
+# installs the sandbox helper and the menu entry). An AppImage was tried and dropped: a downloaded
+# file is not executable, so a double-click offered "Disk Image Mounter" instead of running it.
 linux:
   target:
     - target: deb
-      arch: x64
-    - target: AppImage
       arch: x64
   category: Office
   maintainer: Pulse Labs <evidra@users.noreply.github.com>
@@ -71,5 +69,4 @@ linux:
     - x-scheme-handler/evidra
   # the default comes from the package name (@evidra/desktop), whose @ and / are not allowed
   executableName: evidra
-  # fixed "x64": for an AppImage ${arch} expands to x86_64, which the workflows do not look for
   artifactName: Evidra-${version}-linux-x64.${ext}

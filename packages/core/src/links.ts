@@ -10,7 +10,7 @@ const LATEST = `${RELEASES}/download/desktop-latest`;
 export type DesktopOs = 'windows' | 'mac' | 'linux';
 
 export interface DesktopFile {
-  /** "Intel Mac", "AppImage" … */
+  /** "Intel Mac" … */
   label: string;
   url: string;
 }
@@ -51,10 +51,10 @@ export const DESKTOP_DOWNLOADS: Record<DesktopOs, DesktopDownload> = {
     os: 'linux',
     label: 'Linux',
     url: `${LATEST}/Evidra-linux-amd64.deb`,
-    requirements: 'Ubuntu, Debian and others that use .deb, x86-64',
+    requirements: 'Ubuntu, Debian, Linux Mint and other .deb systems, x86-64',
     steps:
-      'Double-click the .deb (or run sudo apt install ./Evidra-linux-amd64.deb). On other systems use the AppImage: allow it to run in Properties, Permissions, then open it.',
-    others: [{ label: 'AppImage', url: `${LATEST}/Evidra-linux-x86_64.AppImage` }],
+      'Double-click the downloaded file to install it, or run sudo apt install ./Evidra-linux-amd64.deb in a terminal.',
+    others: [],
   },
 };
 

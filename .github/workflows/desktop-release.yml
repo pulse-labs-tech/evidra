@@ -39,7 +39,7 @@ jobs:
           # glibc and anything newer
           - name: linux-x64
             os: ubuntu-22.04
-            files: 'Evidra-*-linux-x64.*'
+            files: 'Evidra-*-linux-x64.deb'
     defaults:
       run:
         shell: bash
@@ -171,5 +171,5 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" dist/* --draft \
               --title "Evidra $version" --generate-notes \
-              --notes "Installers for Windows, macOS (Apple silicon and Intel) and Linux (.deb and AppImage). None is code-signed. macOS and Linux builds are made by CI and have not been run on real hardware yet: macOS says the app cannot be opened on first launch: open System Settings > Privacy & Security and choose Open Anyway (older macOS: right-click > Open). On Linux install the .deb by double-clicking it; the AppImage has to be allowed to run first (Properties, Permissions)."
+              --notes "Installers for Windows, macOS (Apple silicon and Intel) and Linux (.deb). None is code-signed. macOS and Linux builds are made by CI and have not been run on real hardware yet: macOS says the app cannot be opened on first launch: open System Settings > Privacy & Security and choose Open Anyway (older macOS: right-click > Open). On Linux double-click the .deb to install it."
           fi
