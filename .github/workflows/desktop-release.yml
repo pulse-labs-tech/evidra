@@ -1,7 +1,8 @@
 name: Desktop release
 
-# Push a tag like desktop-v0.1.0 to build the Windows installer and attach it to a draft
-# GitHub Release. "Run workflow" builds the same installer as a workflow artifact only.
+# Push a tag like desktop-v0.1.0 to build the desktop app for Windows, macOS (Apple silicon
+# and Intel) and Linux, and attach every installer to one draft GitHub Release.
+# "Run workflow" builds the same installers as workflow artifacts only.
 on:
   push:
     tags: ['desktop-v*']
@@ -15,9 +16,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  windows:
-    runs-on: windows-latest
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-latest
+            files: 'Evidra-Setup-*.exe*'
+          # Apple silicon: Metal. The two Mac runners differ in CPU, so each builds its own
+          # addon and its own dmg.
+          - name: mac-arm64
+            os: macos-15
+            files: 'Evidra-*-mac-arm64.dmg*'
+          - name: mac-x64
+            os: macos-15-intel
+            files: 'Evidra-*-mac-x64.dmg*'
+          # the oldest Ubuntu runner: the addon links glibc dynamically, so it runs on that
+          # glibc and anything newer
+          - name: linux-x64
+            os: ubuntu-22.04
+            files: 'Evidra-*-linux-x64.AppImage'
     defaults:
       run:
         shell: bash
@@ -44,47 +66,67 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # the addon build is the slow part; the key includes the Visual Studio version so a
-      # runner image with a new compiler starts from a clean CMake cache
-      - name: Find Visual Studio
-        id: vs
-        shell: pwsh
+      # the addon build is the slow part; the key includes the compiler of the runner so a
+      # new runner image starts from a clean CMake cache
+      - name: Find the compiler
+        id: cc
         run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $version = & $vswhere -latest -products * -property installationVersion
-          "version=$version" >> $env:GITHUB_OUTPUT
+          if [ "$RUNNER_OS" = Windows ]; then
+            vswhere='/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe'
+            version=$("$vswhere" -latest -products '*' -property installationVersion | tr -d '\r')
+          elif [ "$RUNNER_OS" = macOS ]; then
+            version=$(clang --version | head -1 | tr -c 'A-Za-z0-9.\n' '_')
+          else
+            version=$(gcc -dumpfullversion)
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
           path: |
             packages/stt/native/whisper.cpp
             packages/stt/native/build
-          key: stt-native-${{ runner.os }}-vs${{ steps.vs.outputs.version }}-${{ hashFiles('packages/stt/native/build.mjs', 'packages/stt/native/CMakeLists.txt', 'packages/stt/native/src/**') }}
+          key: stt-native-${{ matrix.name }}-${{ steps.cc.outputs.version }}-${{ hashFiles('packages/stt/native/build.mjs', 'packages/stt/native/CMakeLists.txt', 'packages/stt/native/src/**') }}
 
       - run: pnpm package:desktop
         env:
           # unsigned build: do not look for a code-signing certificate
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
+      # the addon must at least load on the system it was built for (right CPU, no missing
+      # library); recording and transcription themselves still need a person on that system
+      - name: Check that the addon loads
+        run: node -e "require('./packages/stt/native/build/Release/evidra_whisper.node'); console.log('addon loads')"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: Evidra-Setup-${{ steps.version.outputs.version }}
-          path: |
-            apps/desktop/release/${{ steps.version.outputs.version }}/Evidra-Setup-*.exe
-            apps/desktop/release/${{ steps.version.outputs.version }}/Evidra-Setup-*.exe.blockmap
+          name: Evidra-${{ steps.version.outputs.version }}-${{ matrix.name }}
+          path: apps/desktop/release/${{ steps.version.outputs.version }}/${{ matrix.files }}
           if-no-files-found: error
 
+  release:
+    name: draft release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      # one job creates the release, so the four builds cannot race each other
       - name: Attach to a draft release
-        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          dir="apps/desktop/release/$VERSION"
-          files=("$dir"/Evidra-Setup-*.exe "$dir"/Evidra-Setup-*.exe.blockmap)
-          ls -l "${files[@]}"
+          version="${GITHUB_REF_NAME#desktop-v}"
+          ls -l dist
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "${files[@]}" --draft \
-              --title "Evidra $VERSION (Windows)" --generate-notes
+            gh release create "$GITHUB_REF_NAME" dist/* --draft \
+              --title "Evidra $version" --generate-notes \
+              --notes "Installers for Windows, macOS (Apple silicon and Intel) and Linux (AppImage). None is code-signed. macOS and Linux builds are made by CI and have not been run on real hardware yet: macOS opens with right-click > Open on first launch; on Linux make the AppImage executable first."
           fi

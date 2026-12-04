@@ -83,13 +83,16 @@ Windows needs Visual Studio 2019 or 2022 Build Tools with the C++ workload; CMak
 or the copy Visual Studio bundles. `native/smoke.mjs` (in `packages/stt`) checks a build outside
 Electron.
 
-## Desktop installer (Windows)
+## Desktop installers (Windows, macOS, Linux)
 
 ```sh
-pnpm package:desktop   # builds the addon if needed, then apps/desktop/release/<version>/Evidra-Setup-<version>.exe
+pnpm package:desktop   # builds the addon if needed, then packages for the system you run it on:
+                       # apps/desktop/release/<version>/ Evidra-Setup-<version>.exe (Windows),
+                       # Evidra-<version>-mac-<arm64|x64>.dmg, Evidra-<version>-linux-x64.AppImage
 ```
 
-The installer is an NSIS setup (per-user by default, no admin; the install folder can be changed)
+Each system builds on its own kind of machine (the addon is native), which is what
+`.github/workflows/desktop-release.yml` does. The Windows installer is an NSIS setup (per-user by default, no admin; the install folder can be changed)
 with Start menu and desktop shortcuts. The version is `apps/desktop/package.json`. What users need
 to know:
 
@@ -102,34 +105,46 @@ to know:
   uninstalled.
 
 The installed app has no Electron menu (no reload or DevTools) and its Electron fuses forbid
-`ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect`. macOS (`dmg`) and Linux (`AppImage`)
-targets are configured but not built or tested. Not done yet: speaker identification, summaries and action items (they need an AI
-model), and a tested macOS build (`build:native` is set up for it).
+`ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect`.
+
+**macOS and Linux** are built by CI and only checked there (the addon loads); nobody has run them
+on real hardware yet, so treat them as a first release:
+
+- **macOS 13 or newer** (Electron 44+), one dmg per CPU: Apple silicon (`mac-arm64`, Metal) and Intel
+  (`mac-x64`, AVX2). Ad-hoc signed, not notarized: the first launch needs right-click → Open (or
+  System Settings → Privacy & Security → Open Anyway). Recording asks for the microphone; it
+  captures the microphone only (system audio is Windows-only).
+- **Linux x86-64 (AppImage, AVX2 CPU)**: `chmod +x Evidra-*.AppImage`, then run it. Microphone only.
+  `evidra://` links from the extension are not registered by an AppImage; Join and Record work from
+  inside the app.
+
+Not done yet: speaker identification, summaries and action items (they need an AI model), Linux
+arm64 and Windows on ARM.
 
 ### Cutting a release
 
 `.github/workflows/desktop-release.yml` builds the installer on GitHub's `windows-latest` runner
 and attaches it to a **draft** GitHub Release:
 
-1. Set `version` in `apps/desktop/package.json` (e.g. `0.2.0`) and merge that to `main`.
+1. Set `version` in `apps/desktop/package.json` (e.g. `0.4.0`) and merge that to `main`.
 2. Tag that commit `desktop-v<version>` and push the tag:
-   `git tag desktop-v0.2.0 && git push origin desktop-v0.2.0`. The job fails if the tag does not
+   `git tag desktop-v0.4.0 && git push origin desktop-v0.4.0`. The jobs fail if the tag does not
    match the package version.
-3. When the job is green, open the draft under **Releases**, check the notes and publish it.
-   `Evidra-Setup-<version>.exe` and its `.blockmap` are attached.
+3. When all four builds (Windows, macOS arm64, macOS x64, Linux) are green, open the draft under
+   **Releases**, check the notes and publish it. One draft holds every installer.
 
-**The download link in the web app and the extension** is always the newest installer:
-`https://github.com/pulse-labs-tech/evidra/releases/download/desktop-latest/Evidra-Setup.exe`
-(`packages/core/src/links.ts`). `.github/workflows/desktop-latest.yml` refreshes it whenever you
-publish a `desktop-v*` release, by copying that release's installer to a release named
+**The download links in the web app and the extension** are always the newest installers, one per
+system (the web app and the extension pick the one for the visitor's system from their user agent;
+an Apple silicon Mac is assumed, Intel is on the `desktop-latest` page):
+`https://github.com/pulse-labs-tech/evidra/releases/download/desktop-latest/` + `Evidra-Setup.exe`,
+`Evidra-mac-arm64.dmg`, `Evidra-mac-x64.dmg` or `Evidra-linux-x86_64.AppImage`
+(`packages/core/src/links.ts`). `.github/workflows/desktop-latest.yml` refreshes them whenever you
+publish a `desktop-v*` release, by copying that release's installers to a release named
 `desktop-latest`. The first time (or to repair it), run **Actions → Desktop latest → Run workflow**
-with the tag, e.g. `desktop-v0.3.0`. The link only works for people who can see the repository's
-releases, so make the repository (or at least its releases) public before pointing users at it.
+with the tag, e.g. `desktop-v0.3.0`. The repository is public, so anyone can download.
 
-**Actions → Desktop release → Run workflow** builds the same installer as a workflow artifact
-without creating a release (GitHub shows that button once the workflow is on `main`). The
-repository is private, so the release and its downloads are visible to members of the GitHub
-organization only; anyone else needs the .exe sent to them.
+**Actions → Desktop release → Run workflow** builds the same installers as workflow artifacts
+without creating a release (GitHub shows that button once the workflow is on `main`).
 
 ## Extension
 

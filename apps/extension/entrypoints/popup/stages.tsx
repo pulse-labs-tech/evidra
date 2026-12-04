@@ -3,7 +3,7 @@
 // there. Ready is one screen: the meeting found in the tab, the consent to tick
 // and the way into the app, so recording is two taps and consent is never skipped.
 
-import { DESKTOP_DOWNLOAD_URL } from '@evidra/core';
+import { DESKTOP_DOWNLOADS, DESKTOP_LATEST_URL, detectDesktopOs } from '@evidra/core';
 import {
   Badge,
   buttonClass,
@@ -19,6 +19,9 @@ import { useState } from 'react';
 import type { MeetingApp } from './meeting-tab';
 
 const SUPPORTED: MeetingApp[] = ['Google Meet', 'Zoom', 'Microsoft Teams'];
+
+/** The installer for the system this browser runs on. */
+const download = () => DESKTOP_DOWNLOADS[detectDesktopOs(navigator.userAgent)];
 
 /** The way back from a sub-screen: top-left, where a back link is expected. */
 function BackLink({ onClick, children }: { onClick: () => void; children: string }) {
@@ -114,13 +117,13 @@ export function ReadyStage({
             ))}
           </div>
           <a
-            href={DESKTOP_DOWNLOAD_URL}
+            href={download().url}
             target="_blank"
             rel="noreferrer"
             className={cn(buttonClass('secondary'), 'mt-5 w-full')}
           >
             <Icon name="download" />
-            Download the desktop app
+            Download for {download().label}
           </a>
         </>
       )}
@@ -195,16 +198,24 @@ export function LaunchStage({ onBack, onRetry }: { onBack: () => void; onRetry: 
         Open the app again
       </Button>
       <a
-        href={DESKTOP_DOWNLOAD_URL}
+        href={download().url}
         target="_blank"
         rel="noreferrer"
         className={cn(buttonClass('secondary'), 'mt-2 w-full')}
       >
         <Icon name="download" />
-        Download for Windows
+        Download for {download().label}
       </a>
       <p className="mt-2 text-center text-xs text-secondary">
-        Always the newest version · Windows 10/11, 64-bit
+        Always the newest version · {download().requirements}.{' '}
+        <a
+          href={DESKTOP_LATEST_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="underline underline-offset-2 hover:text-ink focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          Other systems
+        </a>
       </p>
     </>
   );

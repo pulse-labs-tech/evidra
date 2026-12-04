@@ -1,7 +1,7 @@
 // Home's call to action when no calendar is connected (real data): record or
 // upload, transcribed on this device. Reminds to install the speech model first.
 
-import { DESKTOP_DOWNLOAD_URL } from '@evidra/core';
+import { DESKTOP_DOWNLOADS, detectDesktopOs } from '@evidra/core';
 import { Button, buttonClass, chevronNudge, cn, Heading, Icon, Panel } from '@evidra/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -13,6 +13,7 @@ import { speechModelQuery } from '../data/speech-model';
 export function StartMeeting() {
   const { speechModel, recorder } = useServices().platform;
   const { openDialog } = useUiActions();
+  const download = DESKTOP_DOWNLOADS[detectDesktopOs(navigator.userAgent)];
   return (
     <Panel className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-6 p-6">
@@ -31,13 +32,13 @@ export function StartMeeting() {
         </div>
         {!recorder && (
           <a
-            href={DESKTOP_DOWNLOAD_URL}
+            href={download.url}
             rel="noreferrer"
             className={buttonClass('primary')}
-            title="Windows 10/11, 64-bit. Always the newest version."
+            title={`${download.requirements}. Always the newest version.`}
           >
             <Icon name="download" />
-            Download for Windows
+            Download for {download.label}
           </a>
         )}
         {recorder && (

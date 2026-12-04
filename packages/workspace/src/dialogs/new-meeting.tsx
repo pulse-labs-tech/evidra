@@ -1,6 +1,6 @@
 // "New meeting": pick a capture method, name it, confirm consent, start.
 
-import { DESKTOP_DOWNLOAD_URL } from '@evidra/core';
+import { DESKTOP_DOWNLOADS, DESKTOP_LATEST_URL, detectDesktopOs } from '@evidra/core';
 import { Button, buttonClass, cn, field, type Glyph, Icon, Input, Select } from '@evidra/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -39,6 +39,7 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
   const canChooseAudio = real && !upload && (recorder?.systemAudio ?? false);
 
   if (!recorder || !methods.length) {
+    const download = DESKTOP_DOWNLOADS[detectDesktopOs(navigator.userAgent)];
     return (
       <div className="py-4">
         <p className="text-sm leading-6">
@@ -50,16 +51,24 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
           stay on that computer.
         </p>
         <a
-          href={DESKTOP_DOWNLOAD_URL}
+          href={download.url}
           rel="noreferrer"
           className={cn(buttonClass('primary'), 'mt-5 min-h-12 w-full')}
           onClick={closeDialog}
         >
           <Icon name="download" />
-          Download for Windows
+          Download for {download.label}
         </a>
         <p className="mt-2 text-center text-xs leading-5 text-secondary">
-          Always the newest version · Windows 10/11, 64-bit. macOS and Linux are not available yet.
+          Always the newest version · {download.requirements}.{' '}
+          <a
+            href={DESKTOP_LATEST_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-2 hover:text-ink focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            Other systems
+          </a>
         </p>
         <Button className="mt-2 w-full" onClick={closeDialog}>
           Not now

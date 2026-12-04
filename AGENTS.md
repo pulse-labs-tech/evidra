@@ -70,6 +70,9 @@ rules.
   data, simulated capture). Desktop shows real data only: Record, Join and Upload are captured and
   transcribed on device; AI (summaries, action items, answers), OAuth and meeting-link capture
   are not connected, so desktop hides those controls or says so. Never add sample data on desktop.
+  System audio (what the speakers play) is captured on Windows only; macOS and Linux record the
+  microphone, and their builds are CI-made and not yet run on real hardware: say so, never imply
+  more.
 - WXT auto-imports are excluded from `packages/` (see `apps/extension/wxt.config.ts`); import
   explicitly.
 - Speech-to-text work: follow `.claude/skills/desktop-stt-phowhisper/SKILL.md` exactly.

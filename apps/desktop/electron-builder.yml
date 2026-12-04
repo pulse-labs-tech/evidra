@@ -35,10 +35,29 @@ nsis:
   allowToChangeInstallationDirectory: true
   # meetings, recordings and the speech model (userData) stay when the app is removed
   deleteAppDataOnUninstall: false
+# macOS: one dmg per CPU (the addon is built natively for each: Metal on Apple silicon, AVX2 on
+# Intel). Not notarized (no Apple developer account), so builds are ad-hoc signed and the first
+# launch needs right-click > Open.
 mac:
   target: dmg
   category: public.app-category.productivity
   hardenedRuntime: true
+  # '-' is ad-hoc signing: Apple silicon will not launch an app with no signature at all
+  identity: '-'
+  notarize: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  artifactName: Evidra-${version}-mac-${arch}.${ext}
+  minimumSystemVersion: '13.0'
+  extendInfo:
+    NSMicrophoneUsageDescription: Evidra records your microphone to transcribe your meetings on this computer.
+    CFBundleURLTypes:
+      - CFBundleURLName: Evidra
+        CFBundleURLSchemes:
+          - evidra
 linux:
-  target: AppImage
+  target:
+    - target: AppImage
+      arch: x64
   category: Office
+  artifactName: Evidra-${version}-linux-${arch}.${ext}

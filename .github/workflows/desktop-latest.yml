@@ -1,11 +1,13 @@
 name: Desktop latest
 
-# Keeps one stable download link pointing at the newest desktop installer:
-#   https://github.com/<repo>/releases/download/desktop-latest/Evidra-Setup.exe
+# Keeps stable download links pointing at the newest desktop installers:
+#   https://github.com/<repo>/releases/download/desktop-latest/<fixed name>
+#     Evidra-Setup.exe  Evidra-mac-arm64.dmg  Evidra-mac-x64.dmg  Evidra-linux-x86_64.AppImage
 # When a desktop-v* release is published (the draft the Desktop release workflow
-# creates), its installer is copied, under that fixed name, to the `desktop-latest`
-# release. The web app and the extension link to it (packages/core/src/links.ts),
-# so they never need a new build when the installer's version changes.
+# creates), its installers are copied, under those fixed names, to the `desktop-latest`
+# release. The web app and the extension link to them (packages/core/src/links.ts),
+# so they never need a new build when the version changes. A system the release has no
+# installer for keeps the one from the previous release.
 # "Run workflow" with a tag (e.g. desktop-v0.3.0) does the same by hand, for the
 # first time or to repair the link.
 on:
@@ -33,20 +35,35 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
-      - name: Download the installer of that release
+      - name: Download the installers of that release
         run: |
           mkdir dist
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'Evidra-Setup-*.exe' --dir dist
-          mv dist/Evidra-Setup-*.exe dist/Evidra-Setup.exe
+          # "pattern|fixed name": the first is what the Desktop release workflow attaches
+          pairs=(
+            'Evidra-Setup-*.exe|Evidra-Setup.exe'
+            'Evidra-*-mac-arm64.dmg|Evidra-mac-arm64.dmg'
+            'Evidra-*-mac-x64.dmg|Evidra-mac-x64.dmg'
+            'Evidra-*-linux-x64.AppImage|Evidra-linux-x86_64.AppImage'
+          )
+          for pair in "${pairs[@]}"; do
+            pattern="${pair%%|*}"; fixed="${pair##*|}"
+            rm -rf tmp && mkdir tmp
+            if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$pattern" --dir tmp 2>/dev/null; then
+              mv tmp/* "dist/$fixed"
+            else
+              echo "no $pattern in $TAG, keeping the previous $fixed"
+            fi
+          done
           ls -l dist
+          [ -n "$(ls dist)" ] || { echo "::error::$TAG has no desktop installer"; exit 1; }
 
       - name: Publish it as desktop-latest
         run: |
           if gh release view desktop-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release edit desktop-latest --repo "$GITHUB_REPOSITORY" --notes "The newest Evidra desktop installer for Windows, copied from $TAG. This release only holds the stable download link; versions and notes are in the desktop-v* releases."
+            gh release edit desktop-latest --repo "$GITHUB_REPOSITORY" --title "Evidra desktop (latest)" --notes "The newest Evidra desktop installers (Windows, macOS, Linux), copied from $TAG. This release only holds the stable download link; versions and notes are in the desktop-v* releases."
           else
             gh release create desktop-latest --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --title "Evidra for Windows (latest)" \
-              --notes "The newest Evidra desktop installer for Windows, copied from $TAG. This release only holds the stable download link; versions and notes are in the desktop-v* releases."
+              --title "Evidra desktop (latest)" \
+              --notes "The newest Evidra desktop installers (Windows, macOS, Linux), copied from $TAG. This release only holds the stable download link; versions and notes are in the desktop-v* releases."
           fi
-          gh release upload desktop-latest dist/Evidra-Setup.exe --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload desktop-latest dist/* --repo "$GITHUB_REPOSITORY" --clobber
