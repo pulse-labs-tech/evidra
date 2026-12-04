@@ -62,4 +62,5 @@ linux:
   category: Office
   # the default comes from the package name (@evidra/desktop), whose @ and / are not allowed
   executableName: evidra
-  artifactName: Evidra-${version}-linux-${arch}.${ext}
+  # fixed "x64": for an AppImage ${arch} expands to x86_64, which the workflows do not look for
+  artifactName: Evidra-${version}-linux-x64.${ext}
