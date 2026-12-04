@@ -60,4 +60,6 @@ linux:
     - target: AppImage
       arch: x64
   category: Office
+  # the default comes from the package name (@evidra/desktop), whose @ and / are not allowed
+  executableName: evidra
   artifactName: Evidra-${version}-linux-${arch}.${ext}
