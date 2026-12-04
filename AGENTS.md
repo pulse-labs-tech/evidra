@@ -21,7 +21,9 @@ rules.
   source, `packages/ui/src/brand/mark.json`. In the UI it is `<Logo>` / `<LogoMark>` only (token
   colours, so it follows the theme): never redraw it, never put `Icon name="file"` in a tile.
   Static files (favicon.svg/.ico, apple-touch-icon, desktop `build/icon.png`, extension
-  `public/icon/*`) are generated: change `mark.json`, run `pnpm icons`, commit the output.
+  `public/icon/*`) are generated: change `mark.json`, run `pnpm icons`, commit the output. The
+  link-preview image `apps/web/public/og-image.png` (1200×630) is generated too: `pnpm og`
+  (headless Edge/Chrome, Geist, no sample text), after changing the mark or its copy.
   Aubergine tile where the surface is light or unknown (desktop icon, iOS), violet where it may be
   dark (extension toolbar); the tab icon switches with the OS scheme.
 - Screens, dialogs, data hooks → `packages/workspace`. A route lives in its screen file

@@ -8,6 +8,7 @@
     "dev:extension": "turbo run dev --filter=@evidra/extension",
     "package:desktop": "pnpm --filter @evidra/stt build:native && pnpm --filter @evidra/desktop run package",
     "icons": "node scripts/build-icons.mjs",
+    "og": "node scripts/build-og.mjs",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
