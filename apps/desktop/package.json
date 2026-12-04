@@ -3,6 +3,7 @@
   "version": "0.4.1",
   "private": true,
   "description": "Evidra desktop: the meeting workspace with on-device Vietnamese transcription.",
+  "homepage": "https://evidra-beta.vercel.app",
   "author": "Pulse Labs",
   "main": "out/main/index.js",
   "scripts": {
