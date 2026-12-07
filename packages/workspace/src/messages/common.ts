@@ -2,7 +2,7 @@
 // lives with that screen's messages.
 
 import { defineMessages } from '@evidra/i18n';
-import { RECORDED_TAG, UNIDENTIFIED_SPEAKER, UPLOADED_TAG } from '@evidra/core';
+import { RECORDED_TAG, SAMPLE_TAG, UNIDENTIFIED_SPEAKER, UPLOADED_TAG } from '@evidra/core';
 
 export const commonMessages = defineMessages(
   {
@@ -34,7 +34,14 @@ export const commonMessages = defineMessages(
       defaultName: 'Bạn',
       defaultWorkspace: 'Không gian của tôi',
       participants: (count) => `${count} người tham gia`,
-      tag: (tag) => (tag === RECORDED_TAG ? 'Ghi âm' : tag === UPLOADED_TAG ? 'Tệp tải lên' : tag),
+      tag: (tag) =>
+        tag === RECORDED_TAG
+          ? 'Ghi âm'
+          : tag === UPLOADED_TAG
+            ? 'Tệp tải lên'
+            : tag === SAMPLE_TAG
+              ? 'Mẫu'
+              : tag,
       speaker: (name) => (name === UNIDENTIFIED_SPEAKER ? 'Người nói' : name),
     },
   },

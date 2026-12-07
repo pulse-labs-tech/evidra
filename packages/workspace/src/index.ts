@@ -18,3 +18,4 @@ export type {
 } from './platform';
 export { createWorkspaceRouter, WorkspaceApp } from './router';
 export type { WorkspaceRouter } from './router';
+export { offerSampleMeeting } from './sample';

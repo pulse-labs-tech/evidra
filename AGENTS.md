@@ -80,7 +80,8 @@ rules.
 - Copy must be honest about what is simulated. The web app is the demo (`platform.demo`, sample
   data, simulated capture). Desktop shows real data only: Record, Join and Upload are captured and
   transcribed on device; AI (summaries, action items, answers), OAuth and meeting-link capture
-  are not connected, so desktop hides those controls or says so. Never add sample data on desktop.
+  are not connected, so desktop hides those controls or says so. Never add sample data on desktop. The web app's one tagged sample meeting
+  (`offerSampleMeeting`, offered once) is the only sample there is.
   System audio (what the speakers play) is captured on Windows only; macOS and Linux record the
   microphone, and their builds are CI-made and not yet run on real hardware: say so, never imply
   more.

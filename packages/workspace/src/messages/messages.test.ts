@@ -15,6 +15,7 @@ import { dialogMessages } from './dialogs';
 import { homeMessages } from './home';
 import { meetingMessages } from './meeting';
 import { meetingsMessages } from './meetings';
+import { sampleMessages } from './sample';
 import { settingsMessages } from './settings';
 import { shellMessages } from './shell';
 
@@ -27,6 +28,7 @@ const BUNDLES: Record<string, Record<Locale, MessageTree>> = {
   home: homeMessages,
   meeting: meetingMessages,
   meetings: meetingsMessages,
+  sample: sampleMessages,
   settings: settingsMessages,
   shell: shellMessages,
 };

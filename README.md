@@ -65,6 +65,13 @@ packages/
   typed `defineMessages(en, { vi })` bundles (`packages/workspace/src/messages`), and a test checks
   every bundle has the same keys in both languages. Dates and durations go through the locale in
   `packages/core`.
+- **The sample meeting** (web only): the browser cannot record, so a first visit would show only
+  empty states. `apps/web/src/main.tsx` calls `offerSampleMeeting` once before the first render; it
+  adds one meeting tagged `Sample` (a short transcript, no summary or action items, since no AI is
+  connected). It is offered once: a flag (`evidra.sample-offered.v1`) is set the first time, so a
+  deleted sample never returns, even after a reload. A workspace that already has meetings is left
+  alone. Desktop never calls it. Logic and tests: `packages/core/src/sample.ts`; words:
+  `packages/workspace/src/messages/sample.ts`.
 - **Ask** (`packages/core/src/ask.ts`): both apps search the transcripts of real meetings and
   cite each matching passage (no model yet).
 - **Desktop security**: `sandbox`, `contextIsolation`, no Node in the renderer, a typed
