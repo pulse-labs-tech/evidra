@@ -15,6 +15,7 @@ import {
   LogoMark,
   NotificationBell,
   ThemeSwitch,
+  tooltipProps,
   Toast,
 } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
@@ -134,7 +135,8 @@ export function AppShell() {
               key={n.to}
               to={n.to}
               aria-label={rail ? m.nav[n.id] : undefined}
-              title={rail ? m.nav[n.id] : undefined}
+              // the collapsed rail has no words: its tooltip opens to the right of the icon
+              {...tooltipProps(rail ? m.nav[n.id] : undefined, undefined, 'right')}
               activeOptions={{ exact: n.to === '/' }}
               className={cn(
                 buttonClass(),
@@ -166,6 +168,7 @@ export function AppShell() {
           <Link
             to="/settings"
             aria-label={rail ? m.nav.settings : undefined}
+            {...tooltipProps(rail ? m.nav.settings : undefined, undefined, 'right')}
             className={cn(
               buttonClass(),
               'w-full active:scale-100',
