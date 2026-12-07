@@ -114,25 +114,11 @@ export function AppShell() {
           <Logo wordmark={!rail} />
         </div>
         {!rail && (
-          <div className="px-3 pb-6 pt-3">
-            <Link
-              to="/settings"
-              className={cn(
-                buttonClass('secondary'),
-                'group w-full justify-start px-2 active:scale-100',
-              )}
-            >
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-subtle text-xs font-semibold">
-                {profile.workspace.slice(0, 1).toUpperCase()}
-              </span>
-              <span className="flex-1 truncate text-left">{profile.workspace}</span>
-              <Icon
-                name="chevron"
-                className="h-4 w-4 text-secondary transition-[translate,color] duration-150 group-hover:translate-x-0.5 group-hover:text-ink"
-              />
-            </Link>
-            <p className="ml-3 mt-5 text-xs font-medium text-secondary">Workspace</p>
-          </div>
+          // the workspace's name heads the nav; it is changed in Settings (the
+          // one way there, at the foot of the sidebar)
+          <p className="truncate px-5 pb-3 pt-4 text-xs font-medium text-secondary">
+            {profile.workspace}
+          </p>
         )}
         <nav aria-label="Main navigation" className="flex flex-col gap-1 px-2">
           {NAV.map((n) => (
