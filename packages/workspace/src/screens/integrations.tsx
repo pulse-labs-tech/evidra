@@ -3,14 +3,24 @@
 // there is no connect button. The one live fact shown is whether the user's
 // own workflow (Automations) already uses a destination.
 
-import { DESTINATIONS, INTEGRATION_NAMES } from '@evidra/core';
-import { Badge, buttonClass, chevronNudge, cn, Heading, Icon, Panel } from '@evidra/ui';
+import { DESTINATIONS, INTEGRATION_NAMES, type IntegrationId } from '@evidra/core';
+import { Badge, buttonClass, chevronNudge, cn, type Glyph, Heading, Icon, Panel } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute, Link } from '@tanstack/react-router';
 import { queries } from '../data/queries';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { PageTitle } from '../shell/page-title';
+
+/** Each destination's mark in the icon kit; email is the envelope, not a brand. */
+const LOGOS: Partial<Record<IntegrationId, Glyph>> = {
+  jira: 'jira',
+  linear: 'linear',
+  notion: 'notion',
+  slack: 'slack',
+  telegram: 'telegram',
+  email: 'mail',
+};
 
 export const integrationsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -36,12 +46,9 @@ function IntegrationsScreen() {
           <li key={d.id}>
             <Panel className="flex h-full flex-col p-5">
               <div className="flex items-center gap-3">
-                {/* no brand logos: the name's initial on a neutral tile */}
-                <span
-                  aria-hidden="true"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-line bg-subtle text-sm font-semibold text-secondary"
-                >
-                  {INTEGRATION_NAMES[d.id].charAt(0)}
+                {/* the brand's mark in ink on a neutral tile (no brand colours) */}
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-line bg-subtle text-ink">
+                  <Icon name={LOGOS[d.id] ?? 'integrations'} weight="fill" />
                 </span>
                 <Heading level={3} className="flex-1">
                   {INTEGRATION_NAMES[d.id]}
