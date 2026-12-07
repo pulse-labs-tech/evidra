@@ -7,17 +7,20 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useDeferredValue, useState } from 'react';
 import { queries } from '../data/queries';
+import { commonMessages } from '../messages/common';
 import { dialogMessages } from '../messages/dialogs';
 import { useServices } from '../services';
 import { useUiActions } from '../shell/ui-state';
 
-export const matchesMeeting = (m: Meeting, query: string) =>
-  `${m.title} ${m.tag} ${m.participants.join(' ')}`
+/** `tagLabel` says the tag as the reader sees it: they search for what is on screen */
+export const matchesMeeting = (m: Meeting, query: string, tagLabel: (tag: string) => string) =>
+  `${m.title} ${tagLabel(m.tag)} ${m.participants.join(' ')}`
     .toLowerCase()
     .includes(query.trim().toLowerCase());
 
 export function SearchDialog() {
   const t = useMessages(dialogMessages).search;
+  const common = useMessages(commonMessages);
   const locale = useLocale();
   const services = useServices();
   const navigate = useNavigate();
@@ -25,7 +28,7 @@ export function SearchDialog() {
   const [query, setQuery] = useState('');
   const deferred = useDeferredValue(query);
   const { data: meetings = [] } = useQuery(queries.meetings(services));
-  const results = meetings.filter((m) => matchesMeeting(m, deferred));
+  const results = meetings.filter((m) => matchesMeeting(m, deferred, common.tag));
 
   const go = (to: () => Promise<void>) => {
     closeDialog();

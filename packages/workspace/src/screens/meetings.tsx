@@ -59,7 +59,7 @@ function MeetingsScreen() {
   const { openDialog } = useUiActions();
   const query = useDeferredValue(q);
   const { data: meetings } = useSuspenseQuery(queries.meetings(services));
-  const results = meetings.filter((m) => matchesMeeting(m, query));
+  const results = meetings.filter((m) => matchesMeeting(m, query, common.tag));
   const setSearch = (next: { q?: string; view?: z.infer<typeof ViewSchema> }) =>
     navigate({ search: (prev) => ({ ...prev, ...next }), replace: true });
 

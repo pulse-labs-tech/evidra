@@ -60,7 +60,8 @@ packages/
   first render (saved choice in `evidra.locale`, else the system languages: `navigator.languages`
   on web and in the popup, the OS list passed from the main process on desktop), so there is no
   flash of the wrong language and no reload. It is an external store read with
-  `useSyncExternalStore`; `languagechange` and the Settings picker update it live. Copy lives in
+  `useSyncExternalStore`; the Settings picker updates it live, and so does `languagechange` on web
+  and in the popup (desktop reads the OS list at start, so it follows an OS change on next launch). Copy lives in
   typed `defineMessages(en, { vi })` bundles (`packages/workspace/src/messages`), and a test checks
   every bundle has the same keys in both languages. Dates and durations go through the locale in
   `packages/core`.

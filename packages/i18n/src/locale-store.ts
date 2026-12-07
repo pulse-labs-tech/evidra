@@ -8,7 +8,9 @@
 //   storage or `navigator` while components render.
 //
 // Only a *choice* is saved. Without one the language follows the system, and a
-// changed system language (`languagechange`) is picked up live.
+// changed system language (`languagechange`) is picked up live where the page
+// reads it from `navigator` (web, extension popup). The desktop app is given the
+// operating system's list once, at start, so it follows a change on the next launch.
 
 import { isLocale, type Locale, matchLocale } from '@evidra/core';
 import { useSyncExternalStore } from 'react';

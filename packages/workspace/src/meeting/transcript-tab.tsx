@@ -103,7 +103,7 @@ export function TranscriptTab({
     (s) =>
       (speaker === ALL || s.speaker === speaker) &&
       (topic === ALL || s.topic === topic) &&
-      `${s.text} ${s.speaker}`.toLowerCase().includes(query.toLowerCase()),
+      `${s.text} ${common.speaker(s.speaker)}`.toLowerCase().includes(query.toLowerCase()),
   );
   // the segment under the playhead; changes a few times a minute, not every tick
   const activeStart = usePlaybackValue(playback, ({ position }) => {

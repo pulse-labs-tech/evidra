@@ -42,7 +42,8 @@ export function useNotifications(): Notice[] {
         go: () => navigate({ to: '/meetings/$meetingId', params: { meetingId: created.id } }),
       },
     capture.failed && {
-      id: 'failed',
+      // by the capture's title, so a second failure is a new notice, not the one already seen
+      id: `failed:${capture.title}`,
       text: t.needsAttention(capture.title || common.yourMeeting),
       icon: 'warning',
       go: () => Promise.resolve(openDialog({ id: 'processing' })),
