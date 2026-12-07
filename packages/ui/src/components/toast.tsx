@@ -16,11 +16,14 @@ import { usePresence } from '../lib/presence';
 // makes the page lay out per frame.
 export function Toast({
   message,
+  dismissLabel,
   open = true,
   onDismiss,
   className = '',
 }: {
   message: string;
+  /** the name of the dismiss button, in the app's language */
+  dismissLabel: string;
   /** false plays the exit and then unmounts */
   open?: boolean;
   onDismiss: () => void;
@@ -61,7 +64,7 @@ export function Toast({
       </span>
       <span className="min-w-0 flex-1 py-2 leading-snug">{message}</span>
       <Button
-        aria-label="Dismiss notification"
+        aria-label={dismissLabel}
         icon="close"
         variant="ghost"
         className="text-secondary hover:text-ink"

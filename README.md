@@ -37,6 +37,7 @@ apps/
 packages/
   core/        domain: Zod schemas, repository seam, ask-with-evidence, export, formatting
   ui/          design system: tokens (styles.css) and components ported from ns-ui
+  i18n/        locale store (English, Vietnamese): detection, preference, typed messages
   workspace/   the meeting workspace: routes, screens, dialogs, TanStack Query hooks,
                XState capture machine — shared by web and desktop
   stt/         on-device speech-to-text (Node only): pinned models, verified download,
@@ -55,6 +56,14 @@ packages/
 - **Platform seam**: `WorkspacePlatform` (save file, speech model, recorder, processor,
   recordings). Web downloads a blob; desktop opens a native save dialog over IPC. Nothing is simulated:
   what is not connected is hidden or says so.
+- **Language** (`packages/i18n`): English and Vietnamese. The locale is resolved once, before the
+  first render (saved choice in `evidra.locale`, else the system languages: `navigator.languages`
+  on web and in the popup, the OS list passed from the main process on desktop), so there is no
+  flash of the wrong language and no reload. It is an external store read with
+  `useSyncExternalStore`; `languagechange` and the Settings picker update it live. Copy lives in
+  typed `defineMessages(en, { vi })` bundles (`packages/workspace/src/messages`), and a test checks
+  every bundle has the same keys in both languages. Dates and durations go through the locale in
+  `packages/core`.
 - **Ask** (`packages/core/src/ask.ts`): both apps search the transcripts of real meetings and
   cite each matching passage (no model yet).
 - **Desktop security**: `sandbox`, `contextIsolation`, no Node in the renderer, a typed

@@ -1,25 +1,33 @@
 // "New meeting": pick a capture method, name it, confirm consent, start.
 
-import { DESKTOP_DOWNLOADS, DESKTOP_LATEST_URL, detectDesktopOs } from '@evidra/core';
+import { DESKTOP_LATEST_URL, desktopDownload, detectDesktopOs } from '@evidra/core';
+import { useLocale, useMessages } from '@evidra/i18n';
 import { Button, buttonClass, cn, field, type Glyph, Icon, Input, Select } from '@evidra/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { CaptureContext, useCaptureStatus } from '../capture/capture-context';
 import type { CaptureMethod } from '../capture/capture-machine';
+import { commonMessages } from '../messages/common';
+import { dialogMessages } from '../messages/dialogs';
+import { shellMessages } from '../messages/shell';
 import { useServices } from '../services';
 import { useUiActions } from '../shell/ui-state';
 
-const METHODS: { id: CaptureMethod; label: string; icon: Glyph }[] = [
-  { id: 'record', label: 'Record now', icon: 'mic' },
-  { id: 'join', label: 'Join meeting', icon: 'meeting' },
-  { id: 'upload', label: 'Upload file', icon: 'upload' },
-  { id: 'link', label: 'Paste meeting link', icon: 'link' },
+const METHODS: { id: CaptureMethod; icon: Glyph }[] = [
+  { id: 'record', icon: 'mic' },
+  { id: 'join', icon: 'meeting' },
+  { id: 'upload', icon: 'upload' },
+  { id: 'link', icon: 'link' },
 ];
 
 /** "Họp tuần 12.m4a" → "Họp tuần 12" */
 const fileTitle = (file: File) => file.name.replace(/\.[^.]+$/, '').trim();
 
 export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string; url?: string }) {
+  const t = useMessages(dialogMessages).newMeeting;
+  const common = useMessages(commonMessages);
+  const shell = useMessages(shellMessages);
+  const locale = useLocale();
   const actor = CaptureContext.useActorRef();
   const capture = useCaptureStatus();
   const { recorder } = useServices().platform;
@@ -40,18 +48,14 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
   const canChooseAudio = real && !upload && (recorder?.systemAudio ?? false);
 
   if (!recorder || !methods.length) {
-    const download =
-      DESKTOP_DOWNLOADS[detectDesktopOs(navigator.userAgent, navigator.maxTouchPoints)];
+    const download = desktopDownload(
+      detectDesktopOs(navigator.userAgent, navigator.maxTouchPoints),
+      locale,
+    );
     return (
       <div className="py-4">
-        <p className="text-sm leading-6">
-          Recording, joining and transcribing happen on your computer, so they need the Evidra
-          desktop app.
-        </p>
-        <p className="mt-3 text-sm leading-6 text-secondary">
-          Nothing is recorded or transcribed in the browser. Meetings you capture in the desktop app
-          stay on that computer.
-        </p>
+        <p className="text-sm leading-6">{t.needsApp}</p>
+        <p className="mt-3 text-sm leading-6 text-secondary">{t.browserNote}</p>
         <a
           href={download.url}
           rel="noreferrer"
@@ -59,10 +63,10 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
           onClick={closeDialog}
         >
           <Icon name="download" />
-          Download for {download.label}
+          {t.download(download.label)}
         </a>
         <p className="mt-2 text-center text-xs leading-5 text-secondary">
-          Always the newest version · {download.requirements}
+          {t.newest(download.requirements)}
         </p>
         <p className="mt-3 rounded-lg bg-subtle px-3 py-2 text-xs leading-5 text-secondary">
           {download.steps}
@@ -86,11 +90,11 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
             rel="noreferrer"
             className="underline underline-offset-2 hover:text-ink focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
-            Other systems
+            {t.otherSystems}
           </a>
         </p>
         <Button className="mt-2 w-full" onClick={closeDialog}>
-          Not now
+          {t.notNow}
         </Button>
       </div>
     );
@@ -103,18 +107,18 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
       <div className="py-4">
         <p className="text-sm leading-6">
           {capture.recording
-            ? `“${capture.title || 'Untitled meeting'}” is still being recorded. End it before you start another meeting.`
-            : `“${capture.title || 'Your meeting'}” is being transcribed. Start the next meeting when it is done, or stop it.`}
+            ? t.busyRecording(capture.title || common.untitledMeeting)
+            : t.busyTranscribing(capture.title || common.yourMeeting)}
         </p>
         <div className="mt-6 flex justify-end gap-3">
-          <Button onClick={closeDialog}>Close</Button>
+          <Button onClick={closeDialog}>{common.close}</Button>
           {capture.recording ? (
             <Link to="/capture/live" onClick={closeDialog} className={buttonClass('primary')}>
-              Return to recording
+              {shell.returnToRecording}
             </Link>
           ) : (
             <Button variant="primary" onClick={() => openDialog({ id: 'processing' })}>
-              View progress
+              {t.viewProgress}
             </Button>
           )}
         </div>
@@ -140,7 +144,7 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
         void navigate({ to: upload ? '/' : '/capture/live' });
       }}
     >
-      <p className="mb-5 text-sm text-secondary">Choose how to capture your conversation.</p>
+      <p className="mb-5 text-sm text-secondary">{t.choose}</p>
       <div className={cn('grid gap-3', methods.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
         {methods.map((m) => (
           <Button
@@ -156,16 +160,16 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
             )}
             icon={m.icon}
           >
-            {m.label}
+            {t.methods[m.id]}
           </Button>
         ))}
       </div>
       <label className="mt-5 block text-sm font-medium">
-        Meeting title
+        {t.titleLabel}
         <Input
           className="mt-2 w-full"
           placeholder={
-            upload && file ? fileTitle(file) || 'Untitled meeting' : 'e.g. Product team sync'
+            upload && file ? fileTitle(file) || common.untitledMeeting : t.titlePlaceholder
           }
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -173,7 +177,7 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
       </label>
       {(method === 'join' || method === 'link') && (
         <label className="mt-4 block text-sm font-medium">
-          Meeting URL
+          {t.urlLabel}
           <Input
             required
             type="url"
@@ -187,7 +191,7 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
       )}
       {upload && (
         <label className="mt-4 block text-sm font-medium">
-          Audio or video file
+          {t.fileLabel}
           <Input
             type="file"
             accept="audio/*,video/*"
@@ -199,21 +203,21 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
       )}
       {canChooseAudio && (
         <label className="mt-4 block text-sm font-medium">
-          Audio
+          {t.audioLabel}
           <Select
             className={`${field} mt-2 w-full`}
             value={systemAudio ? 'both' : 'mic'}
             onChange={(e) => setSystemAudio(e.target.value === 'both')}
           >
-            <option value="both">Microphone and this computer’s sound</option>
-            <option value="mic">Microphone only</option>
+            <option value="both">{t.audioBoth}</option>
+            <option value="mic">{t.audioMic}</option>
           </Select>
         </label>
       )}
       <div className={'mt-5 rounded-lg border border-line bg-canvas p-4'}>
         <div className="mb-2 flex items-center gap-2 text-sm font-medium">
           <Icon name="shield" className="h-4 w-4" />
-          Privacy & consent
+          {t.privacy}
         </div>
         <label className="flex min-h-11 items-start gap-3 text-sm leading-6">
           <input
@@ -223,16 +227,14 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
             onChange={(e) => setConsent(e.target.checked)}
             className="mt-1.5"
           />
-          I have informed participants and have permission to record or process this content.
+          {t.consent}
         </label>
       </div>
       <p className="my-4 text-xs leading-5 text-secondary">
-        {upload
-          ? 'The file is read and transcribed in Vietnamese on this device (PhoWhisper); nothing is uploaded. Most audio and video files work: MP3, M4A, WAV, MP4, WebM.'
-          : `Records ${canChooseAudio && systemAudio ? 'your microphone and what this computer plays (the other participants)' : 'your microphone'} on this device${method === 'join' ? '; the meeting link opens in your browser' : ''}. The Vietnamese transcript (PhoWhisper) is made here after the meeting; nothing is uploaded.`}
+        {upload ? t.uploadNote : t.recordNote(canChooseAudio && systemAudio, method === 'join')}
       </p>
       <Button type="submit" variant="primary" disabled={!consent} icon="arrow" className="w-full">
-        {upload ? 'Start transcribing' : 'Start recording'}
+        {upload ? t.startTranscribing : t.startRecording}
       </Button>
     </form>
   );

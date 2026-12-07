@@ -1,10 +1,12 @@
 // The post-meeting workflow the user sets up: what happens after they confirm a
 // meeting's action items. Nothing here runs yet: it needs the AI model (summary,
 // action items) and integrations, which are not connected. The workflow is kept
-// so it is ready when they are.
+// so it is ready when they are. Words for these live with the screens (messages);
+// this file holds what does not depend on a language.
 
-import type { IntegrationId, WorkflowAction, WorkflowStep } from './schemas';
+import type { IntegrationId, WorkflowAction } from './schemas';
 
+/** Brand names: the makers' own, the same in every language. */
 export const INTEGRATION_NAMES: Record<IntegrationId, string> = {
   'google-calendar': 'Google Calendar',
   slack: 'Slack',
@@ -17,33 +19,19 @@ export const INTEGRATION_NAMES: Record<IntegrationId, string> = {
   email: 'Email',
 };
 
-export const WORKFLOW_ACTIONS: Record<
-  WorkflowAction,
-  { label: string; destinations: readonly IntegrationId[] }
-> = {
-  'create-tasks': { label: 'Create tasks', destinations: ['jira', 'linear', 'notion'] },
-  'send-summary': { label: 'Send the summary', destinations: ['slack', 'telegram', 'email'] },
+/** Where each action can send its output, each through an MCP server once connected. */
+export const WORKFLOW_DESTINATIONS: Record<WorkflowAction, readonly IntegrationId[]> = {
+  'create-tasks': ['jira', 'linear', 'notion'],
+  'send-summary': ['slack', 'telegram', 'email'],
 };
 
-/** Where a workflow can send its output, each through an MCP server once connected. */
-export const DESTINATIONS: readonly { id: IntegrationId; does: string }[] = [
-  { id: 'jira', does: 'Creates the confirmed action items as issues' },
-  { id: 'linear', does: 'Creates the confirmed action items as issues' },
-  { id: 'notion', does: 'Adds the confirmed action items to a database' },
-  { id: 'slack', does: 'Posts the summary to a channel' },
-  { id: 'telegram', does: 'Sends the summary to a chat' },
-  { id: 'email', does: 'Emails the summary to the participants' },
-];
-
-/** "Create tasks in Jira" · "Send the summary to Telegram" */
-export const describeStep = (step: Pick<WorkflowStep, 'action' | 'destination'>) =>
-  `${WORKFLOW_ACTIONS[step.action].label} ${step.action === 'create-tasks' ? 'in' : 'to'} ${INTEGRATION_NAMES[step.destination]}`;
+/** Every place a workflow can send to, in the order the Integrations page lists them. */
+export const DESTINATION_IDS: readonly IntegrationId[] =
+  Object.values(WORKFLOW_DESTINATIONS).flat();
 
 /** A step's destination after its action changes: kept when it fits, else the action's first. */
 export const destinationFor = (action: WorkflowAction, current: IntegrationId) =>
-  WORKFLOW_ACTIONS[action].destinations.includes(current)
-    ? current
-    : WORKFLOW_ACTIONS[action].destinations[0]!;
+  WORKFLOW_DESTINATIONS[action].includes(current) ? current : WORKFLOW_DESTINATIONS[action][0]!;
 
 /** Moves the step at `from` by `by` places (−1 up, +1 down), clamped to the list. */
 export function moveStep<T>(steps: readonly T[], from: number, by: number): T[] {

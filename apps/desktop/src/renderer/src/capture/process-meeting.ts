@@ -9,8 +9,10 @@ import {
   transcriptSegments,
   type WorkspaceRepository,
 } from '@evidra/core';
-import { type ProcessMeeting, unavailableProcessing } from '@evidra/workspace';
+import { getMessages } from '@evidra/i18n';
+import { type ProcessMeeting, unavailableProcessing, untitledMeeting } from '@evidra/workspace';
 import type { DesktopApi, TranscribeProgress } from '../../../shared/api';
+import { desktopMessages } from '../messages';
 import type { DesktopRecorder } from './recorder';
 
 /** ipcRenderer.invoke wraps main's errors: "Error invoking remote method 'x': Error: message". */
@@ -38,6 +40,7 @@ export function createProcessMeeting({
   return (input) => {
     if (!recorder.records(input.method)) return unavailableProcessing(input);
 
+    const t = getMessages(desktopMessages);
     const upload = input.method === 'upload';
     let cancelled = false;
     let recordingId: string | null = null;
@@ -45,13 +48,13 @@ export function createProcessMeeting({
       const started = performance.now();
       let take;
       if (upload) {
-        if (!input.file) throw new Error('Choose an audio or video file to transcribe.');
+        if (!input.file) throw new Error(t.file.choose);
         input.onProgress(1);
         take = await recorder.importFile(input.file);
       } else {
         take = await recorder.take();
       }
-      if (!take) throw new Error('Nothing was recorded.');
+      if (!take) throw new Error(t.nothingRecorded);
       if (cancelled) return;
       recordingId = take.recordingId;
       const { spans, timing } = await api.run(take.recordingId, (progress) => {
@@ -59,16 +62,13 @@ export function createProcessMeeting({
       });
       if (cancelled) return;
       if (!spans.some((s) => s.text.trim())) {
-        throw new Error(
-          upload
-            ? 'No speech was detected in this file.'
-            : 'No speech was detected. Check the microphone and record again.',
-        );
+        throw new Error(upload ? t.file.noSpeech : t.microphone.noSpeech);
       }
 
       const meeting = recordedMeeting({
         id: take.recordingId,
         title: input.title,
+        untitled: untitledMeeting(),
         startedAt: take.startedAt,
         audioSeconds: timing.audioSeconds,
         source: upload ? 'upload' : 'recording',
@@ -77,10 +77,12 @@ export function createProcessMeeting({
       const processingSeconds = (performance.now() - started) / 1000;
       await repository.logActivity(
         meeting.id,
-        `${upload ? 'Uploaded file transcribed' : 'Transcribed'} on this device: ` +
-          `${formatTime(Math.round(timing.audioSeconds))} of audio in ` +
-          `${formatTime(Math.round(processingSeconds))} (PhoWhisper medium, ` +
-          `${timing.realTimeFactor.toFixed(2)}× real time)`,
+        t.transcribed(
+          upload,
+          formatTime(Math.round(timing.audioSeconds)),
+          formatTime(Math.round(processingSeconds)),
+          timing.realTimeFactor.toFixed(2),
+        ),
       );
       recorder.consume();
       input.onDone({

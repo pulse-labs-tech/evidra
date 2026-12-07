@@ -12,7 +12,9 @@
 // own recorder and `processMeeting` (the desktop app records audio and
 // transcribes it on device); without them nothing can be captured.
 
+import { getMessages } from '@evidra/i18n';
 import { assign, fromCallback, setup } from 'xstate';
+import { captureMessages } from '../messages/capture';
 
 export type CaptureMethod = 'record' | 'join' | 'upload' | 'link';
 
@@ -61,11 +63,12 @@ export type CaptureRecorder = {
 
 /** Hosts without capture (the web app): nothing is processed, and it says why. */
 export const unavailableProcessing: ProcessMeeting = ({ onError }) => {
-  onError('Recording and transcription need the Evidra desktop app.');
+  onError(getMessages(captureMessages).unavailable);
   return () => {};
 };
 
-export const CANCELLED = 'Transcription stopped.';
+/** The reason shown when the user stops processing, in the language in use now. */
+export const cancelled = () => getMessages(captureMessages).cancelled;
 
 const START_CAPTURE = [
   { guard: 'isUpload', target: 'processing', actions: 'begin' },
@@ -124,7 +127,8 @@ export const createCaptureMachine = (
           recorder.start(method, options).catch((error: unknown) =>
             sendBack({
               type: 'FAILED',
-              message: error instanceof Error ? error.message : 'Recording could not start',
+              message:
+                error instanceof Error ? error.message : getMessages(captureMessages).couldNotStart,
             }),
           );
           return () => recorder.stop();
@@ -245,7 +249,7 @@ export const createCaptureMachine = (
           // leaving the state stops the processor (its cleanup cancels the transcription)
           CANCEL: {
             target: 'failed',
-            actions: assign({ error: CANCELLED, failedWhile: 'processing' }),
+            actions: assign({ error: cancelled, failedWhile: 'processing' }),
           },
         },
       },

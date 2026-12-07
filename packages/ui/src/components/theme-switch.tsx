@@ -30,13 +30,24 @@ const DRAG_SLOP = 3;
 
 const SUN = 'color-mix(in oklab, var(--color-highlight), var(--color-warning))';
 
+export type ThemeSwitchLabels = {
+  /** the switch's name: "Dark theme" */
+  name: string;
+  /** the tooltip while dark: "Switch to light theme" */
+  toLight: string;
+  /** the tooltip while light: "Switch to dark theme" */
+  toDark: string;
+};
+
 export function ThemeSwitch({
   dark,
   onDarkChange,
+  labels,
   className,
 }: {
   dark: boolean;
   onDarkChange: (dark: boolean) => void;
+  labels: ThemeSwitchLabels;
   className?: string;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -44,7 +55,7 @@ export function ThemeSwitch({
   const thumbRef = useRef<HTMLSpanElement>(null);
   const painted = useRef(false);
   const drag = useRef({ down: false, moved: false, startX: 0, fraction: 0, swallowClick: false });
-  const tipText = dark ? 'Switch to light theme' : 'Switch to dark theme';
+  const tipText = dark ? labels.toLight : labels.toDark;
 
   /** Places the thumb at a fraction (0 light → 1 dark); `animate` eases it. */
   const place = (fraction: number, animate: boolean) => {
@@ -99,7 +110,7 @@ export function ThemeSwitch({
       type="button"
       role="switch"
       aria-checked={dark}
-      aria-label="Dark theme"
+      aria-label={labels.name}
       className={cn(
         'group inline-flex min-h-11 shrink-0 touch-none select-none items-center justify-center rounded-full px-0.5 outline-none',
         className,

@@ -1,5 +1,6 @@
 // Renders the open dialog (one at a time) inside the shared Modal.
 
+import { useMessages } from '@evidra/i18n';
 import { Modal } from '@evidra/ui';
 import { useState } from 'react';
 import { DeleteMeetingDialog } from '../dialogs/delete-meeting';
@@ -9,20 +10,12 @@ import { NewMeetingDialog } from '../dialogs/new-meeting';
 import { NotificationsDialog } from '../dialogs/notifications';
 import { ResetLocalDataDialog } from '../dialogs/reset-local-data';
 import { SearchDialog } from '../dialogs/search';
-import { type Dialog, useOpenDialog, useUiActions } from './ui-state';
+import { shellMessages } from '../messages/shell';
+import { useOpenDialog, useUiActions } from './ui-state';
 import { useNarrow } from './use-narrow';
 
-const TITLES: Record<Dialog['id'], string> = {
-  'new-meeting': 'New meeting',
-  search: 'Search workspace',
-  'end-meeting': 'End this meeting?',
-  processing: 'Preparing your transcript',
-  'delete-meeting': 'Delete this meeting?',
-  notifications: 'Notifications',
-  'reset-local-data': 'Delete all meetings?',
-};
-
 export function DialogHost() {
+  const m = useMessages(shellMessages);
   const dialog = useOpenDialog();
   const { closeDialog } = useUiActions();
   const narrow = useNarrow();
@@ -33,7 +26,13 @@ export function DialogHost() {
   const shown = dialog ?? last;
   if (!shown) return null;
   return (
-    <Modal open={dialog !== null} title={TITLES[shown.id]} close={closeDialog} mobile={narrow}>
+    <Modal
+      open={dialog !== null}
+      title={m.dialogTitles[shown.id]}
+      closeLabel={m.closeDialog}
+      close={closeDialog}
+      mobile={narrow}
+    >
       {shown.id === 'new-meeting' && (
         <NewMeetingDialog key={`${shown.title}|${shown.url}`} {...shown} />
       )}

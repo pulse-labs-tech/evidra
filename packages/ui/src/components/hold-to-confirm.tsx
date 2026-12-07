@@ -14,13 +14,14 @@ import { cn } from '../lib/cn';
 
 export function HoldToConfirm({
   children,
-  confirmedLabel = 'Done',
+  confirmedLabel,
   onConfirm,
   duration = 1200,
   className = '',
 }: {
   children: ReactNode;
-  confirmedLabel?: ReactNode;
+  /** shown once the hold completes ("Done"), in the app's language */
+  confirmedLabel: ReactNode;
   onConfirm: () => void;
   /** ms of holding needed to confirm */
   duration?: number;

@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@evidra/core": "workspace:*",
+    "@evidra/i18n": "workspace:*",
     "@evidra/ui": "workspace:*",
     "@evidra/workspace": "workspace:*",
     "@xstate/react": "catalog:",

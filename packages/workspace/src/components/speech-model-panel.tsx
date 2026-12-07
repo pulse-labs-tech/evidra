@@ -1,32 +1,35 @@
 // Settings panel for the on-device Vietnamese model (desktop only): shows
 // whether it is installed and downloads it with live progress.
 
+import { useMessages } from '@evidra/i18n';
 import { Badge, Button, buttonClass, Heading, Panel } from '@evidra/ui';
 import { Link } from '@tanstack/react-router';
 import { formatMegabytes, useIsDownloading, useSpeechModel } from '../data/speech-model';
+import { settingsMessages } from '../messages/settings';
 import type { SpeechModel } from '../platform';
+import { useErrorText } from '../shell/error-text';
 import { DownloadProgressBar } from './download-progress';
 
 export function SpeechModelPanel({ model }: { model: SpeechModel }) {
+  const t = useMessages(settingsMessages).model;
+  const errorText = useErrorText();
   const { status, download } = useSpeechModel(model);
   const downloading = useIsDownloading(model) || download.isPending;
 
   return (
     <Panel className="p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Heading>Speech recognition</Heading>
+        <Heading>{t.title}</Heading>
         {status?.state === 'ready' ? (
           <Badge tone="success" icon="check">
-            Installed
+            {t.installed}
           </Badge>
         ) : (
-          <Badge tone="warning">Not installed</Badge>
+          <Badge tone="warning">{t.notInstalled}</Badge>
         )}
       </div>
       <p className="my-3 text-sm leading-6 text-secondary">
-        Vietnamese transcription runs on this computer with {model.name} (
-        {formatMegabytes(model.bytes)}). Audio never leaves the device. The model is downloaded once
-        and verified before use.
+        {t.body(model.name, formatMegabytes(model.bytes))}
       </p>
       {downloading ? (
         <DownloadProgressBar model={model} />
@@ -35,18 +38,18 @@ export function SpeechModelPanel({ model }: { model: SpeechModel }) {
           {status && status.state !== 'ready' && (
             <Button variant="secondary" onClick={() => download.mutate()}>
               {status.state === 'partial'
-                ? `Resume download (${formatMegabytes(status.bytes)} of ${formatMegabytes(status.total)})`
-                : 'Download model'}
+                ? t.resume(formatMegabytes(status.bytes), formatMegabytes(status.total))
+                : t.download}
             </Button>
           )}
           <Link to="/setup" className={buttonClass()}>
-            Review setup
+            {t.review}
           </Link>
         </div>
       )}
       {download.error && (
         <p role="alert" className="mt-3 text-sm text-danger">
-          {download.error.message}
+          {errorText(download.error)}
         </p>
       )}
     </Panel>

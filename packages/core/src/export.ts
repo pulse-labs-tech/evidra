@@ -1,20 +1,58 @@
 // Meeting export: a Markdown document with the summary and the timestamped
-// transcript, so every claim can still be traced to its source.
+// transcript, so every claim can still be traced to its source. The document's
+// own words (headings, "no summary yet") follow the language the app is in.
 
 import { formatTime } from './format';
+import type { Locale, Localized } from './locale';
 import type { Meeting, Segment, Summary } from './schemas';
+import { UNIDENTIFIED_SPEAKER } from './transcript';
 
-export function meetingToMarkdown(meeting: Meeting, summary: Summary | null, segments: Segment[]) {
+const WORDS: Localized<{
+  minutes: string;
+  speaker: string;
+  summary: string;
+  transcript: string;
+  noSummary: string;
+  noTranscript: string;
+}> = {
+  en: {
+    minutes: 'min',
+    speaker: 'Speaker',
+    summary: 'Summary',
+    transcript: 'Transcript',
+    noSummary: '_No summary yet._',
+    noTranscript: '_No transcript yet._',
+  },
+  vi: {
+    minutes: 'phút',
+    speaker: 'Người nói',
+    summary: 'Tóm tắt',
+    transcript: 'Bản chép lời',
+    noSummary: '_Chưa có bản tóm tắt._',
+    noTranscript: '_Chưa có bản chép lời._',
+  },
+};
+
+export function meetingToMarkdown(
+  meeting: Meeting,
+  summary: Summary | null,
+  segments: Segment[],
+  locale: Locale,
+) {
+  const words = WORDS[locale];
   const transcript = segments
-    .map((s) => `**${formatTime(s.startSeconds)} · ${s.speaker}**\n${s.text}`)
+    .map((s) => {
+      const speaker = s.speaker === UNIDENTIFIED_SPEAKER ? words.speaker : s.speaker;
+      return `**${formatTime(s.startSeconds)} · ${speaker}**\n${s.text}`;
+    })
     .join('\n\n');
   return [
     `# ${meeting.title}`,
-    `${meeting.participants.join(', ')} · ${meeting.durationMinutes} min`,
-    '## Summary',
-    summary?.text ?? '_No summary yet._',
-    '## Transcript',
-    transcript || '_No transcript yet._',
+    `${meeting.participants.join(', ')} · ${meeting.durationMinutes} ${words.minutes}`,
+    `## ${words.summary}`,
+    summary?.text ?? words.noSummary,
+    `## ${words.transcript}`,
+    transcript || words.noTranscript,
   ].join('\n\n');
 }
 

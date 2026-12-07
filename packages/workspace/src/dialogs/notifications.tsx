@@ -1,19 +1,25 @@
 import { needsAttention } from '@evidra/core';
+import { useMessages } from '@evidra/i18n';
 import { type Glyph, Button } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useCaptureResult, useCaptureStatus } from '../capture/capture-context';
 import { queries } from '../data/queries';
+import { commonMessages } from '../messages/common';
+import { shellMessages } from '../messages/shell';
 import { useServices } from '../services';
 import { useUiActions } from '../shell/ui-state';
 
-type Notice = { text: string; icon: Glyph; go: () => Promise<void> };
+/** `id` names what the notice is about, in no language: "seen" is remembered by it. */
+type Notice = { id: string; text: string; icon: Glyph; go: () => Promise<void> };
 
 /**
  * What needs the user, from real state: the capture that just finished or
  * failed, and action items without an owner or date.
  */
 export function useNotifications(): Notice[] {
+  const t = useMessages(shellMessages).notices;
+  const common = useMessages(commonMessages);
   const services = useServices();
   const navigate = useNavigate();
   const { openDialog } = useUiActions();
@@ -30,18 +36,21 @@ export function useNotifications(): Notice[] {
   const notices: (Notice | false | null | undefined)[] = [
     capture.ready &&
       created && {
-        text: `Transcript ready · ${created.title}`,
+        id: `ready:${created.id}`,
+        text: t.transcriptReady(created.title),
         icon: 'bell',
         go: () => navigate({ to: '/meetings/$meetingId', params: { meetingId: created.id } }),
       },
     capture.failed && {
-      text: `${capture.title || 'Your meeting'} needs attention`,
+      id: 'failed',
+      text: t.needsAttention(capture.title || common.yourMeeting),
       icon: 'warning',
       go: () => Promise.resolve(openDialog({ id: 'processing' })),
     },
     open > 0 &&
       openIn && {
-        text: `${open} action ${open === 1 ? 'item needs' : 'items need'} attention`,
+        id: `actions:${openIn.id}:${open}`,
+        text: t.actionItems(open),
         icon: 'bell',
         go: () =>
           navigate({
@@ -55,17 +64,18 @@ export function useNotifications(): Notice[] {
 }
 
 export function NotificationsDialog() {
+  const t = useMessages(shellMessages).notices;
   const { closeDialog } = useUiActions();
   const items = useNotifications();
 
   if (!items.length) {
-    return <p className="py-6 text-center text-sm text-secondary">You’re all caught up.</p>;
+    return <p className="py-6 text-center text-sm text-secondary">{t.caughtUp}</p>;
   }
   return (
     <div className="space-y-3">
       {items.map((n) => (
         <Button
-          key={n.text}
+          key={n.id}
           icon={n.icon}
           className="min-h-16 w-full justify-start border border-line p-4 text-left text-ink hover:border-line-strong active:scale-100"
           onClick={() => {

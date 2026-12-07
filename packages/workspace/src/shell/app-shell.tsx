@@ -3,6 +3,7 @@
 // the mobile tab bar, the toast and the dialog host.
 
 import { modKey } from '@evidra/core';
+import { useMessages } from '@evidra/i18n';
 import {
   Avatar,
   Button,
@@ -22,6 +23,7 @@ import { useLayoutEffect, useState } from 'react';
 import { CaptureClock } from '../capture/capture-clock';
 import { useCaptureStatus } from '../capture/capture-context';
 import { queries } from '../data/queries';
+import { shellMessages } from '../messages/shell';
 import { useNotifications } from '../dialogs/notifications';
 import { useServices } from '../services';
 import { DialogHost } from './dialog-host';
@@ -32,16 +34,17 @@ import { useGlobalShortcuts } from './use-shortcuts';
 
 type NavItem = {
   to: '/' | '/meetings' | '/ask' | '/automations' | '/integrations' | '/settings';
-  label: string;
+  /** the key of its name in `shellMessages.nav` */
+  id: keyof typeof shellMessages.en.nav;
   icon: Glyph;
 };
 
 const NAV: NavItem[] = [
-  { to: '/', label: 'Home', icon: 'home' },
-  { to: '/meetings', label: 'Meetings', icon: 'meeting' },
-  { to: '/ask', label: 'Ask', icon: 'ask' },
-  { to: '/automations', label: 'Automations', icon: 'workflow' },
-  { to: '/integrations', label: 'Integrations', icon: 'integrations' },
+  { to: '/', id: 'home', icon: 'home' },
+  { to: '/meetings', id: 'meetings', icon: 'meeting' },
+  { to: '/ask', id: 'ask', icon: 'ask' },
+  { to: '/automations', id: 'automations', icon: 'workflow' },
+  { to: '/integrations', id: 'integrations', icon: 'integrations' },
 ];
 // TanStack Link marks the current route with data-status="active"; styling that
 // attribute (rather than activeProps, which concatenates classes without
@@ -52,10 +55,11 @@ const NAV_ACTIVE =
 // five fit a phone: Integrations is reached from Automations
 const MOBILE_NAV: NavItem[] = [
   ...NAV.slice(0, 4),
-  { to: '/settings', label: 'Settings', icon: 'settings' },
+  { to: '/settings', id: 'settings', icon: 'settings' },
 ];
 
 export function AppShell() {
+  const m = useMessages(shellMessages);
   const services = useServices();
   const { data: profile } = useSuspenseQuery(queries.profile(services));
   const notifications = useNotifications();
@@ -75,7 +79,7 @@ export function AppShell() {
     document.documentElement.classList.toggle('scheme-light', !dark);
   }, [dark]);
 
-  const unread = notifications.filter((n) => !seen.includes(n.text)).length;
+  const unread = notifications.filter((n) => !seen.includes(n.id)).length;
   const isDetail = pathname.startsWith('/meetings/');
 
   // first-run setup stands on its own: no sidebar, search or tab bar
@@ -84,7 +88,11 @@ export function AppShell() {
       <div className="min-h-dvh overflow-x-clip bg-canvas font-sans text-ink">
         <header className="flex h-14 items-center justify-between border-b border-line bg-surface px-4 sm:px-8">
           <Logo />
-          <ThemeSwitch dark={dark} onDarkChange={(next) => setTheme(next ? 'dark' : 'light')} />
+          <ThemeSwitch
+            dark={dark}
+            onDarkChange={(next) => setTheme(next ? 'dark' : 'light')}
+            labels={m.theme}
+          />
         </header>
         <main id="main-content" tabIndex={-1} className="outline-none">
           <Outlet />
@@ -100,7 +108,7 @@ export function AppShell() {
         href="#main-content"
         className="fixed -top-20 left-4 z-[80] rounded-md bg-action px-4 py-3 text-on-action focus:top-4"
       >
-        Skip to content
+        {m.skipToContent}
       </a>
       <aside
         id="app-sidebar"
@@ -120,13 +128,13 @@ export function AppShell() {
             {profile.workspace}
           </p>
         )}
-        <nav aria-label="Main navigation" className="flex flex-col gap-1 px-2">
+        <nav aria-label={m.mainNavigation} className="flex flex-col gap-1 px-2">
           {NAV.map((n) => (
             <Link
               key={n.to}
               to={n.to}
-              aria-label={rail ? n.label : undefined}
-              title={rail ? n.label : undefined}
+              aria-label={rail ? m.nav[n.id] : undefined}
+              title={rail ? m.nav[n.id] : undefined}
               activeOptions={{ exact: n.to === '/' }}
               className={cn(
                 buttonClass(),
@@ -139,7 +147,7 @@ export function AppShell() {
               {({ isActive }) => (
                 <>
                   <Icon name={n.icon} weight={isActive ? 'duotone' : 'regular'} />
-                  {!rail && n.label}
+                  {!rail && m.nav[n.id]}
                 </>
               )}
             </Link>
@@ -150,14 +158,14 @@ export function AppShell() {
             <div className="mx-3 mb-4 whitespace-normal text-xs leading-5 text-secondary">
               <p className="flex items-center gap-2 font-medium text-ink">
                 <Icon name="shield" className="h-4 w-4 text-secondary" />
-                Private workspace
+                {m.privateWorkspace}
               </p>
-              <p className="mt-1 pl-6">Your evidence stays in your control.</p>
+              <p className="mt-1 pl-6">{m.evidenceStays}</p>
             </div>
           )}
           <Link
             to="/settings"
-            aria-label={rail ? 'Settings' : undefined}
+            aria-label={rail ? m.nav.settings : undefined}
             className={cn(
               buttonClass(),
               'w-full active:scale-100',
@@ -168,7 +176,7 @@ export function AppShell() {
             {({ isActive }) => (
               <>
                 <Icon name="settings" weight={isActive ? 'duotone' : 'regular'} />
-                {!rail && 'Settings'}
+                {!rail && m.nav.settings}
               </>
             )}
           </Link>
@@ -177,7 +185,7 @@ export function AppShell() {
             {!rail && (
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{profile.name}</p>
-                <p className="text-xs text-secondary">Personal account</p>
+                <p className="text-xs text-secondary">{m.personalAccount}</p>
               </div>
             )}
           </div>
@@ -189,7 +197,7 @@ export function AppShell() {
       <Button
         variant="secondary"
         icon="chevron"
-        aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+        aria-label={rail ? m.expandSidebar : m.collapseSidebar}
         aria-expanded={!rail}
         aria-controls="app-sidebar"
         onClick={() => setRail(!rail)}
@@ -213,11 +221,11 @@ export function AppShell() {
           <LogoMark className="md:hidden" />
           <Button
             icon="search"
-            aria-label="Search meetings, people, or evidence"
+            aria-label={m.search}
             onClick={() => openDialog({ id: 'search' })}
             className="-ml-2 min-w-0 flex-1 justify-start px-2 active:scale-100 sm:max-w-md"
           >
-            <span className="hidden truncate sm:inline">Search meetings, people, or evidence</span>
+            <span className="hidden truncate sm:inline">{m.search}</span>
             <kbd className="ml-auto hidden rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-secondary lg:inline">
               {modKey()} K
             </kbd>
@@ -226,18 +234,24 @@ export function AppShell() {
               44px hit boxes already carry the breathing room) and the primary
               action steps 8px further out, so the glyph-to-glyph rhythm is even */}
           <div className="ml-auto flex shrink-0 items-center gap-1">
-            <ThemeSwitch dark={dark} onDarkChange={(next) => setTheme(next ? 'dark' : 'light')} />
+            <ThemeSwitch
+              dark={dark}
+              onDarkChange={(next) => setTheme(next ? 'dark' : 'light')}
+              labels={m.theme}
+            />
             <NotificationBell
+              label={m.notifications}
+              countLabel={m.notificationsUnread(unread)}
               count={unread}
               onClick={() => {
-                setSeen(notifications.map((n) => n.text));
+                setSeen(notifications.map((n) => n.id));
                 openDialog({ id: 'notifications' });
               }}
               className="hidden sm:inline-flex"
             />
             <Button
               variant="primary"
-              aria-label="New meeting"
+              aria-label={m.newMeeting}
               aria-keyshortcuts={modKey() === '⌘' ? 'Meta+N' : 'Control+N'}
               onClick={() => openDialog({ id: 'new-meeting' })}
               className="group/cta ml-2 max-sm:w-11 max-sm:px-0"
@@ -247,7 +261,7 @@ export function AppShell() {
                 name="plus"
                 className="transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/cta:rotate-90 motion-reduce:transition-none"
               />
-              <span className="hidden sm:inline">New meeting</span>
+              <span className="hidden sm:inline">{m.newMeeting}</span>
               <kbd className="hidden rounded border border-on-action/25 px-1.5 py-0.5 font-mono text-[11px] text-on-action/80 xl:inline">
                 {modKey()} N
               </kbd>
@@ -261,19 +275,17 @@ export function AppShell() {
             className="flex items-center gap-2 border-b border-line bg-warning-subtle px-6 py-3 text-sm text-warning"
           >
             <Icon name="cloud" />
-            {capture.recording
-              ? 'Recording locally · Will sync when online'
-              : 'Offline · Local notes and actions remain available. External services are unavailable.'}
+            {capture.recording ? m.offlineRecording : m.offline}
           </div>
         )}
         {capture.recording && pathname !== '/capture/live' && (
           <div className="flex items-center justify-between gap-3 border-b border-line bg-danger-subtle px-6 py-2">
             <span className="flex items-center gap-2 text-sm">
               <span className="h-2 w-2 rounded-full bg-danger" />
-              {capture.paused ? 'Paused' : 'Recording'} · <CaptureClock className="tabular-nums" />
+              {capture.paused ? m.paused : m.recording} · <CaptureClock className="tabular-nums" />
             </span>
             <Link to="/capture/live" className={cn(buttonClass(), 'text-ink hover:bg-surface/60')}>
-              Return to recording <Icon name="arrow" />
+              {m.returnToRecording} <Icon name="arrow" />
             </Link>
           </div>
         )}
@@ -291,7 +303,7 @@ export function AppShell() {
       </div>
 
       <nav
-        aria-label="Mobile navigation"
+        aria-label={m.mobileNavigation}
         className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
       >
         {MOBILE_NAV.map((n) => (
@@ -307,7 +319,7 @@ export function AppShell() {
             {({ isActive }) => (
               <>
                 <Icon name={n.icon} weight={isActive ? 'duotone' : 'regular'} />
-                {n.label}
+                {m.nav[n.id]}
               </>
             )}
           </Link>
@@ -322,6 +334,7 @@ export function AppShell() {
 
 // Reads the toast itself, so showing one never re-renders the shell.
 function ToastHost() {
+  const m = useMessages(shellMessages);
   const toast = useToastMessage();
   const { dismissToast } = useUiActions();
   // the last message stays mounted while the toast plays its exit; adjusted
@@ -335,6 +348,7 @@ function ToastHost() {
       key={shown}
       open={toast !== ''}
       message={shown}
+      dismissLabel={m.dismissToast}
       onDismiss={dismissToast}
       className="fixed bottom-24 left-1/2 z-[70] w-11/12 max-w-lg -translate-x-1/2 md:bottom-8"
     />

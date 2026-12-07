@@ -4,6 +4,7 @@
 // This is the only place processing is shown; there is no processing page.
 
 import { formatTime } from '@evidra/core';
+import { useMessages } from '@evidra/i18n';
 import { Button, buttonClass, chevronNudge, cn, Icon, ProcessingChip } from '@evidra/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
@@ -15,16 +16,21 @@ import {
   useCaptureStatus,
 } from '../capture/capture-context';
 import { ProcessingStages } from '../capture/processing-stages';
+import { commonMessages } from '../messages/common';
+import { dialogMessages } from '../messages/dialogs';
 import { useUiActions } from '../shell/ui-state';
 
 /** Reads status only (it changes on transitions); the progress is read by the leaf below. */
 export function ProcessingDialog() {
+  const t = useMessages(dialogMessages).processing;
   const { processing, failed, canRetry } = useCaptureStatus();
-  if (!processing) return <p className="text-sm text-secondary">Nothing is processing.</p>;
+  if (!processing) return <p className="text-sm text-secondary">{t.idle}</p>;
   return failed ? <ProcessingFailed canRetry={canRetry} /> : <ProcessingProgress />;
 }
 
 function ProcessingFailed({ canRetry }: { canRetry: boolean }) {
+  const t = useMessages(dialogMessages).processing;
+  const common = useMessages(commonMessages);
   const error = useCaptureError();
   const send = useCaptureSend();
   const { closeDialog } = useUiActions();
@@ -38,9 +44,7 @@ function ProcessingFailed({ canRetry }: { canRetry: boolean }) {
       </p>
       {canRetry && (
         <p className="mt-2 text-sm leading-6 text-secondary">
-          {upload
-            ? 'Try again once the problem is fixed, or discard this upload.'
-            : 'The recording is kept on this device until you try again or discard it.'}
+          {upload ? t.retryUpload : t.retryRecording}
         </p>
       )}
       <div className="mt-6 flex justify-end gap-3">
@@ -51,11 +55,11 @@ function ProcessingFailed({ canRetry }: { canRetry: boolean }) {
             void navigate({ to: '/' });
           }}
         >
-          {!canRetry ? 'Close' : upload ? 'Discard upload' : 'Discard recording'}
+          {!canRetry ? common.close : upload ? t.discardUpload : t.discardRecording}
         </Button>
         {canRetry && (
           <Button variant="primary" onClick={() => send({ type: 'RETRY' })}>
-            Try again
+            {t.tryAgain}
           </Button>
         )}
       </div>
@@ -64,6 +68,8 @@ function ProcessingFailed({ canRetry }: { canRetry: boolean }) {
 }
 
 function ProcessingProgress() {
+  const t = useMessages(dialogMessages).processing;
+  const common = useMessages(commonMessages);
   const { title } = useCaptureStatus();
   const progress = useCaptureProgress();
   const result = useCaptureResult();
@@ -81,17 +87,17 @@ function ProcessingProgress() {
             <Icon name="check" />
           </span>
         ) : (
-          <ProcessingChip label={`Transcribing · ${progress}%`} />
+          <ProcessingChip label={t.transcribing(progress)} />
         )}
-        {done && <p className="text-sm font-medium">Your transcript is ready</p>}
+        {done && <p className="text-sm font-medium">{t.ready}</p>}
       </div>
       <p className="mb-4 flex gap-2 text-sm leading-6 text-secondary">
         <Icon name="shield" className="mt-0.5 shrink-0" />
         {done
           ? timing
-            ? `Transcribed ${formatTime(timing.audioSeconds)} of audio in ${formatTime(timing.processingSeconds)} on this device.`
-            : 'Made on this device. Nothing was uploaded.'
-          : `Transcribing ${title || 'your meeting'} on this device. Nothing is uploaded. You can close this: it keeps working in the background.`}
+            ? t.timing(formatTime(timing.audioSeconds), formatTime(timing.processingSeconds))
+            : t.madeHere
+          : t.working(title || common.yourMeeting)}
       </p>
       <ProcessingStages method={method} progress={progress} />
       <div className="mt-6 flex justify-end gap-3">
@@ -103,15 +109,15 @@ function ProcessingProgress() {
             className={cn(buttonClass('primary'), 'group')}
           >
             <Icon name="file" />
-            Open transcript
+            {t.openTranscript}
             <Icon name="arrow" className={chevronNudge} />
           </Link>
         ) : (
           <>
             {/* stopping keeps the recording or file: "Try again" picks it up */}
-            <Button onClick={() => send({ type: 'CANCEL' })}>Stop</Button>
+            <Button onClick={() => send({ type: 'CANCEL' })}>{t.stop}</Button>
             <Button variant="secondary" onClick={closeDialog}>
-              Continue in background
+              {t.background}
             </Button>
           </>
         )}

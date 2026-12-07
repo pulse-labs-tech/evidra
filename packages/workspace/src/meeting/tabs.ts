@@ -1,15 +1,6 @@
 import { z } from 'zod';
 
-export const DETAIL_TABS = {
-  overview: 'Overview',
-  transcript: 'Transcript',
-  notes: 'Notes',
-  actions: 'Actions',
-  ask: 'Ask',
-  activity: 'Activity',
-} as const;
-
-export type DetailTab = keyof typeof DETAIL_TABS;
+/** The meeting's sections, in tab order. The words on the tabs are `meetingMessages.tabs`. */
 export const DetailTabSchema = z.enum([
   'overview',
   'transcript',
@@ -19,5 +10,15 @@ export const DetailTabSchema = z.enum([
   'activity',
 ]);
 
-export const tabFromLabel = (label: string) =>
-  (Object.keys(DETAIL_TABS) as DetailTab[]).find((k) => DETAIL_TABS[k] === label) ?? 'transcript';
+export type DetailTab = z.infer<typeof DetailTabSchema>;
+
+export const DETAIL_TABS: readonly DetailTab[] = DetailTabSchema.options;
+
+/** the tabs beside the transcript, where "Transcript" is its own column */
+export const SIDE_TABS: readonly DetailTab[] = DETAIL_TABS.filter((tab) => tab !== 'transcript');
+
+/** Narrows a tab id reported by `Tabs` (a plain string) to a section; the transcript if unknown. */
+export const toDetailTab = (value: string): DetailTab => {
+  const parsed = DetailTabSchema.safeParse(value);
+  return parsed.success ? parsed.data : 'transcript';
+};

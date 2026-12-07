@@ -27,18 +27,34 @@ import { usePresence } from '../lib/presence';
 
 export type CitationSource = { id: string; title: string; excerpt: string };
 
+/** What the pill and its card say to a screen reader, in the app's language. */
+export type CitationLabels = {
+  /** the pill's name: "Source 02:34" or "Source 02:34, 3 sources" */
+  pill: (label: string, count: number) => string;
+  /** the card's name: "Source" */
+  card: string;
+  previous: string;
+  next: string;
+  close: string;
+  /** announced as the card steps through sources: "Source 2 of 3" */
+  position: (index: number, count: number) => string;
+};
+
 const iconButton =
   'inline-flex h-8 w-8 items-center justify-center rounded-md text-secondary transition-colors hover:bg-subtle hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus';
 
 export function SourceCitation({
   label,
   sources,
-  actionLabel = 'Open source',
+  labels,
+  actionLabel,
   onAction,
 }: {
   /** text on the pill, e.g. a timestamp or hostname */
   label: string;
   sources: CitationSource[];
+  labels: CitationLabels;
+  /** the card's action ("Open source"); needed when there is an `onAction` */
   actionLabel?: string;
   /** called with the source on display; the card closes first */
   onAction?: (source: CitationSource) => void;
@@ -146,7 +162,7 @@ export function SourceCitation({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? `${id}-card` : undefined}
-        aria-label={`Source ${label}${count > 1 ? `, ${count} sources` : ''}`}
+        aria-label={labels.pill(label, count)}
         onClick={() => (open ? close() : show())}
         className="relative mx-0.5 inline-flex -translate-y-1 items-center gap-0.5 rounded-full border border-accent/20 bg-accent-subtle px-1.5 align-baseline font-mono text-[10px] font-medium leading-4 text-accent transition-colors before:absolute before:-inset-x-1.5 before:-inset-y-3 before:content-[''] hover:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus aria-expanded:border-action aria-expanded:bg-action aria-expanded:text-on-action"
       >
@@ -159,7 +175,7 @@ export function SourceCitation({
             ref={card}
             id={`${id}-card`}
             role="dialog"
-            aria-label="Source"
+            aria-label={labels.card}
             tabIndex={-1}
             onKeyDown={onKey}
             onBlur={onBlur}
@@ -173,7 +189,7 @@ export function SourceCitation({
                 <>
                   <button
                     type="button"
-                    aria-label="Previous source"
+                    aria-label={labels.previous}
                     onClick={() => step(-1)}
                     className={iconButton}
                   >
@@ -181,7 +197,7 @@ export function SourceCitation({
                   </button>
                   <button
                     type="button"
-                    aria-label="Next source"
+                    aria-label={labels.next}
                     onClick={() => step(1)}
                     className={iconButton}
                   >
@@ -191,7 +207,7 @@ export function SourceCitation({
               )}
               <button
                 type="button"
-                aria-label="Close source"
+                aria-label={labels.close}
                 onClick={() => close()}
                 className={`${iconButton} ml-auto`}
               >
@@ -213,7 +229,7 @@ export function SourceCitation({
               </button>
             )}
             <span role="status" aria-live="polite" className="sr-only">
-              Source {index + 1} of {count}
+              {labels.position(index + 1, count)}
             </span>
           </div>,
           document.body,

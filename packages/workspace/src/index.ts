@@ -8,6 +8,7 @@ export type {
   ProcessMeeting,
   ProcessResult,
 } from './capture/capture-machine';
+export { defaultProfile, untitledMeeting } from './defaults';
 export { downloadFile } from './platform';
 export type {
   SpeechModel,

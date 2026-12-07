@@ -6,7 +6,10 @@ import type { Meeting, Segment } from './schemas';
 
 export type TimedText = { start: number; end: number; text: string };
 
-/** Speaker identification is not done on device yet. */
+/**
+ * Speaker identification is not done on device yet. Stored with every segment, so it is an
+ * identity, not words: screens show it through their messages.
+ */
 export const UNIDENTIFIED_SPEAKER = 'Speaker';
 
 export function transcriptSegments(meetingId: string, spans: TimedText[]): Segment[] {
@@ -39,23 +42,29 @@ export const UPLOADED_TAG = 'Uploaded';
 export const isOnDeviceMeeting = (meeting: Meeting) =>
   meeting.tag === RECORDED_TAG || meeting.tag === UPLOADED_TAG;
 
-/** A meeting transcribed on this device; its id is also its recording's id. */
+/**
+ * A meeting transcribed on this device; its id is also its recording's id. `untitled` is the
+ * title of a meeting its owner did not name: it is stored, so it is written in the language
+ * the app was in then.
+ */
 export function recordedMeeting({
   id,
   title,
+  untitled,
   startedAt,
   audioSeconds,
   source = 'recording',
 }: {
   id: string;
   title: string;
+  untitled: string;
   startedAt: Date;
   audioSeconds: number;
   source?: 'recording' | 'upload';
 }): Meeting {
   return {
     id,
-    title: title.trim() || 'Untitled meeting',
+    title: title.trim() || untitled,
     tag: source === 'upload' ? UPLOADED_TAG : RECORDED_TAG,
     startedAt: startedAt.toISOString(),
     durationMinutes: Math.max(1, Math.round(audioSeconds / 60)),

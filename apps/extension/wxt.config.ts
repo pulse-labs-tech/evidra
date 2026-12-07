@@ -10,13 +10,15 @@ export default defineConfig({
   imports: { exclude: [/[\\/]packages[\\/]/, /[\\/]node_modules[\\/]/] },
   vite: () => ({ plugins: [tailwindcss()] }),
   manifest: {
-    name: 'Evidra',
-    description: 'Capture meetings with consent and keep the evidence behind every decision.',
+    // the toolbar and store name the extension in the browser's language (public/_locales)
+    default_locale: 'en',
+    name: '__MSG_extName__',
+    description: '__MSG_extDescription__',
     // activeTab: read the current tab's URL only when the user opens the popup
     permissions: ['activeTab'],
     // the toolbar button; `icons` (16–128) is filled in from public/icon/ by wxt
     action: {
-      default_title: 'Evidra',
+      default_title: '__MSG_extName__',
       default_icon: {
         16: 'icon/16.png',
         32: 'icon/32.png',

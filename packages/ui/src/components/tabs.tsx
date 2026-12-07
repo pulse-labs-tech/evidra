@@ -8,11 +8,18 @@ import { Button } from './button';
 // direct-DOM rAF loop. It stretches with speed, a move back to a lower tab is a
 // carriage return (extra kick + a small hop), and resizes re-seat it instantly.
 export function Tabs({
+  label,
   values,
+  labels,
   value,
   change,
 }: {
-  values: string[];
+  /** the tablist's name for a screen reader, in the app's language */
+  label: string;
+  /** what `change` reports: stable ids, whatever language the tabs are written in */
+  values: readonly string[];
+  /** the words on the tabs, by value */
+  labels: Readonly<Record<string, string>>;
   value: string;
   change: (v: string) => void;
 }) {
@@ -103,6 +110,12 @@ export function Tabs({
     }
     prev.current = idx;
   }, [idx, values.join('|')]);
+  // a language change rewrites the words, so the tabs change width under a carriage that
+  // has not moved: seat it on the new ones before paint
+  const words = values.map((v) => labels[v] ?? v).join('|');
+  useLayoutEffect(() => {
+    seat();
+  }, [words]);
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
@@ -118,7 +131,7 @@ export function Tabs({
     <div
       ref={listRef}
       role="tablist"
-      aria-label="Content views"
+      aria-label={label}
       className="relative flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       onKeyDown={(e) => {
         if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -144,7 +157,7 @@ export function Tabs({
             value === v ? 'text-accent hover:text-accent' : 'hover:text-ink',
           )}
         >
-          {v}
+          {labels[v] ?? v}
         </Button>
       ))}
       <span

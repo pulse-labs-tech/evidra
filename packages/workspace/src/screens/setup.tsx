@@ -3,6 +3,7 @@
 // (platform.speechModel), the summarization engine is shown as not available
 // because AI is not connected yet. Finishing or setting it aside is remembered.
 
+import { useMessages } from '@evidra/i18n';
 import { Badge, Button, buttonClass, cn, type Glyph, Heading, Icon, Panel } from '@evidra/ui';
 import {
   createRoute,
@@ -15,9 +16,11 @@ import type { ReactNode } from 'react';
 import { z } from 'zod';
 import { DownloadProgressBar } from '../components/download-progress';
 import { formatMegabytes, useIsDownloading, useSpeechModel } from '../data/speech-model';
+import { settingsMessages } from '../messages/settings';
 import type { SpeechModel } from '../platform';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
+import { useErrorText } from '../shell/error-text';
 import { markSetupDone } from '../shell/setup-state';
 
 const StepSchema = z.enum(['welcome', 'overview', 'downloads']);
@@ -40,6 +43,9 @@ function SetupScreen() {
 }
 
 function Setup({ model }: { model: SpeechModel }) {
+  const t = useMessages(settingsMessages).setup;
+  const errorText = useErrorText();
+  const modelText = useMessages(settingsMessages).model;
   const { step } = setupRoute.useSearch();
   const navigate = useNavigate();
   const { status, download } = useSpeechModel(model);
@@ -62,29 +68,29 @@ function Setup({ model }: { model: SpeechModel }) {
       {step !== 'welcome' && <Stepper current={step === 'overview' ? 2 : 3} />}
       <Heading level={1} className="text-[32px] leading-10">
         {step === 'welcome'
-          ? 'Welcome to Evidra'
+          ? t.welcomeTitle
           : step === 'overview'
-            ? 'Set up Evidra'
-            : 'Getting things ready'}
+            ? t.overviewTitle
+            : t.downloadsTitle}
       </Heading>
       <p className="mx-auto mt-3 max-w-md text-base leading-7 text-secondary">
         {step === 'welcome'
-          ? 'Record, transcribe and review conversations. Speech recognition runs on this computer.'
+          ? t.welcomeBody
           : step === 'overview'
-            ? 'Evidra turns conversations into notes with a transcription engine and a summarization engine.'
-            : 'You can start using Evidra once the transcription engine is ready.'}
+            ? t.overviewBody
+            : t.downloadsBody}
       </p>
 
       {step === 'welcome' && (
         <>
           <div className="mx-auto mb-10 mt-5 h-px w-16 bg-line-strong" />
           <Panel className="space-y-6 p-6 text-left">
-            {POINTS.map(([icon, text]) => (
-              <div key={text} className="flex items-center gap-3 text-sm">
+            {POINTS.map(([icon, key]) => (
+              <div key={key} className="flex items-center gap-3 text-sm">
                 <span className="rounded-full bg-subtle p-1 text-secondary">
                   <Icon name={icon} className="h-4 w-4" />
                 </span>
-                {text}
+                {t.points[key]}
               </div>
             ))}
           </Panel>
@@ -93,10 +99,10 @@ function Setup({ model }: { model: SpeechModel }) {
             search={{ step: 'overview' }}
             className={cn(buttonClass('primary'), 'mx-auto mt-10 flex min-h-12 w-full max-w-xs')}
           >
-            Get started
+            {t.getStarted}
           </Link>
           <p className="mt-3 text-xs text-secondary">
-            One download of {formatMegabytes(model.bytes)}, once
+            {t.oneDownload(formatMegabytes(model.bytes))}
           </p>
         </>
       )}
@@ -105,32 +111,29 @@ function Setup({ model }: { model: SpeechModel }) {
         <>
           <Panel className="mt-6 divide-y divide-line px-6 text-left">
             <EngineRow
-              step="Step 1"
+              step={t.step(1)}
               icon="mic"
-              title="Download Transcription Engine"
+              title={t.downloadEngine}
               detail={`${model.name} · ${formatMegabytes(model.bytes)}`}
             />
             <EngineRow
-              step="Step 2"
+              step={t.step(2)}
               icon="summary"
-              title="Summarization Engine"
-              detail="Not available yet · AI summaries are not connected"
+              title={t.summarizationEngine}
+              detail={t.summaryUnavailable}
             />
           </Panel>
-          <p className="mt-4 text-sm leading-6 text-secondary">
-            The transcription model is downloaded once, verified before use, and picks up where it
-            stopped if the download is interrupted.
-          </p>
+          <p className="mt-4 text-sm leading-6 text-secondary">{t.downloadNote}</p>
           <Button
             variant="primary"
             className="mx-auto mt-8 flex min-h-12 w-full max-w-xs"
             onClick={begin}
           >
-            {ready ? 'Continue' : 'Let’s go'}
+            {ready ? t.continue : t.letsGo}
             <Icon name="arrow" className="h-4 w-4" />
           </Button>
           <Link to="/setup" search={{ step: 'welcome' }} className={cn(buttonClass(), 'mt-3')}>
-            Back
+            {t.back}
           </Link>
         </>
       )}
@@ -140,51 +143,49 @@ function Setup({ model }: { model: SpeechModel }) {
           <div className="mt-6 space-y-4 text-left">
             <EngineCard
               icon="mic"
-              title="Transcription engine"
+              title={t.transcriptionEngine}
               detail={`${formatMegabytes(model.bytes)} · ${model.name}`}
               badge={
                 ready ? (
                   <Badge tone="success" icon="check">
-                    Ready
+                    {t.ready}
                   </Badge>
                 ) : downloading ? (
-                  <Badge icon="clock">Downloading</Badge>
+                  <Badge icon="clock">{t.downloading}</Badge>
                 ) : status ? (
-                  <Badge tone="warning">Not installed</Badge>
+                  <Badge tone="warning">{modelText.notInstalled}</Badge>
                 ) : null
               }
             >
               {ready ? (
-                <p className="text-sm text-secondary">Installed and ready to transcribe.</p>
+                <p className="text-sm text-secondary">{t.installedReady}</p>
               ) : downloading ? (
                 <DownloadProgressBar model={model} />
               ) : status ? (
                 <Button variant="secondary" onClick={() => download.mutate()}>
                   {status.state === 'partial'
-                    ? `Resume download (${formatMegabytes(status.bytes)} of ${formatMegabytes(status.total)})`
-                    : 'Download model'}
+                    ? modelText.resume(formatMegabytes(status.bytes), formatMegabytes(status.total))
+                    : modelText.download}
                 </Button>
               ) : null}
               {download.error && (
                 <p role="alert" className="mt-3 text-sm text-danger">
-                  {download.error.message}
+                  {errorText(download.error)}
                 </p>
               )}
             </EngineCard>
             <EngineCard
               icon="summary"
-              title="Summarization engine"
-              detail="AI summaries are not connected yet"
-              badge={<Badge>Not available yet</Badge>}
+              title={t.summarizationEngine}
+              detail={t.summaryOff}
+              badge={<Badge>{t.notAvailable}</Badge>}
             />
           </div>
           <div className="mt-5 flex items-start gap-3 rounded-lg bg-subtle p-4 text-left">
             <Icon name="shield" className="mt-1 shrink-0 text-secondary" />
             <div>
-              <p className="text-sm font-medium">Audio stays on this computer</p>
-              <p className="mt-1 text-sm leading-6 text-secondary">
-                If you close Evidra, the download resumes from where it stopped.
-              </p>
+              <p className="text-sm font-medium">{t.audioStays}</p>
+              <p className="mt-1 text-sm leading-6 text-secondary">{t.resumes}</p>
             </div>
           </div>
           <Button
@@ -194,41 +195,39 @@ function Setup({ model }: { model: SpeechModel }) {
             className="mx-auto mt-6 flex min-h-12 w-full max-w-xs"
             onClick={finish}
           >
-            Continue
+            {t.continue}
             <Icon name="arrow" className="h-4 w-4" />
           </Button>
           {!ready && (
             <p id="setup-continue-hint" className="mt-2 text-xs text-secondary">
-              Continue unlocks when the transcription engine is ready.
+              {t.unlocks}
             </p>
           )}
           <Button className="mt-3" onClick={finish}>
-            Set up later
+            {t.later}
           </Button>
         </>
       )}
 
       <p className="mt-10 flex items-center justify-center gap-1.5 text-xs text-secondary">
         <Icon name="shield" className="h-3.5 w-3.5" />
-        AI summaries are not connected yet. Meetings hold only what you record or upload.
+        {t.footnote}
       </p>
     </div>
   );
 }
 
-const POINTS: [Glyph, string][] = [
-  ['shield', 'Audio stays on this computer'],
-  ['mic', 'Vietnamese speech recognition, run locally'],
-  ['file', 'A calm, local-first workspace'],
+const POINTS: [Glyph, 'audio' | 'speech' | 'workspace'][] = [
+  ['shield', 'audio'],
+  ['mic', 'speech'],
+  ['file', 'workspace'],
 ];
 
 /** Steps 2 and 3 of 3 (the welcome is step 1): done, current, then upcoming. */
 function Stepper({ current }: { current: 2 | 3 }) {
+  const t = useMessages(settingsMessages).setup;
   return (
-    <ol
-      aria-label={`Setup step ${current} of 3`}
-      className="mb-10 flex items-center justify-center"
-    >
+    <ol aria-label={t.stepper(current)} className="mb-10 flex items-center justify-center">
       {[1, 2, 3].map((n) => {
         const done = n < current;
         return (
@@ -252,7 +251,7 @@ function Stepper({ current }: { current: 2 | 3 }) {
                 name={done ? 'check' : n === 2 ? 'summary' : 'upload'}
                 className={cn('h-4 w-4', !done && n === 3 && 'rotate-180')}
               />
-              <span className="sr-only">{done ? `Step ${n} done` : `Step ${n}`}</span>
+              <span className="sr-only">{done ? t.stepDone(n) : t.step(n)}</span>
             </span>
             {n < 3 && (
               <span

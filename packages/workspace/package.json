@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@evidra/core": "workspace:*",
+    "@evidra/i18n": "workspace:*",
     "@evidra/ui": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",

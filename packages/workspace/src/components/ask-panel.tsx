@@ -2,9 +2,13 @@
 // words typed, each citing the moment it was said (no AI model is connected).
 
 import { type AnswerClaim, type AskScope, formatTime } from '@evidra/core';
+import { useMessages } from '@evidra/i18n';
 import { Badge, Button, field, Heading, Input, Panel, Select, SourceCitation } from '@evidra/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
+import { commonMessages } from '../messages/common';
+import { askMessages } from '../messages/ask';
+import { meetingMessages } from '../messages/meeting';
 import { useServices } from '../services';
 
 export function AskPanel({
@@ -15,6 +19,9 @@ export function AskPanel({
   meetingId?: string;
   onCite: (claim: AnswerClaim) => void;
 }) {
+  const t = useMessages(askMessages);
+  const { citation } = useMessages(meetingMessages);
+  const common = useMessages(commonMessages);
   const { ask } = useServices();
   const scopes = ask.scopes.filter((s) => meetingId || s !== 'This meeting');
   const [scope, setScope] = useState<AskScope>(
@@ -32,16 +39,13 @@ export function AskPanel({
   return (
     <div className="mx-auto max-w-2xl py-6">
       <Badge tone="accent" icon="search">
-        Search with evidence
+        {t.badge}
       </Badge>
-      <Heading className="mt-4">Find where it was said.</Heading>
-      <p className="mb-6 mt-2 text-sm leading-6 text-secondary">
-        Type what you are looking for, in Vietnamese or English. Every result is a passage from your
-        transcripts, with the moment it was said.
-      </p>
+      <Heading className="mt-4">{t.heading}</Heading>
+      <p className="mb-6 mt-2 text-sm leading-6 text-secondary">{t.intro}</p>
       {scopes.length > 1 && (
         <label className="mb-5 flex items-center gap-3 text-sm">
-          Source scope
+          {t.scopeLabel}
           <Select
             value={scope}
             onChange={(e) => {
@@ -51,7 +55,9 @@ export function AskPanel({
             className={field}
           >
             {scopes.map((v) => (
-              <option key={v}>{v}</option>
+              <option key={v} value={v}>
+                {t.scopes[v]}
+              </option>
             ))}
           </Select>
         </label>
@@ -63,13 +69,13 @@ export function AskPanel({
         }}
       >
         <label htmlFor="question" className="mb-2 block text-sm font-medium">
-          What are you looking for?
+          {t.question}
         </label>
         <div className="flex gap-2">
           <Input
             id="question"
             className="flex-1"
-            placeholder="e.g. ngày ra mắt sản phẩm"
+            placeholder={t.placeholder}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             required
@@ -77,7 +83,7 @@ export function AskPanel({
           <Button
             variant="primary"
             icon="arrow"
-            aria-label="Search transcripts"
+            aria-label={t.submit}
             type="submit"
             disabled={answer.isPending}
           />
@@ -86,18 +92,14 @@ export function AskPanel({
       {answer.data && (
         <Panel className="mt-6 p-5">
           <div className="mb-4 flex justify-between">
-            <Heading level={3}>From your transcripts</Heading>
-            <Badge tone="accent">Matching passages</Badge>
+            <Heading level={3}>{t.results}</Heading>
+            <Badge tone="accent">{t.matching}</Badge>
           </div>
-          <p className="mb-4 text-xs text-secondary">Scope: {answer.data.scope}</p>
+          <p className="mb-4 text-xs text-secondary">{t.scope(t.scopes[answer.data.scope])}</p>
           {answer.data.kind === 'uncertain' ? (
             <>
-              <p className="text-sm leading-7">
-                Nothing in the selected transcripts matches these words.
-              </p>
-              <p className="mt-4 text-sm text-secondary">
-                Try the words people would have said, such as a name, a product or a date.
-              </p>
+              <p className="text-sm leading-7">{t.nothing}</p>
+              <p className="mt-4 text-sm text-secondary">{t.tryWords}</p>
             </>
           ) : (
             answer.data.claims.map((claim) => (
@@ -115,11 +117,12 @@ export function AskPanel({
                   sources={[
                     {
                       id: `${claim.meetingId}:${claim.sourceSeconds}`,
-                      title: `${claim.speaker} · ${formatTime(claim.sourceSeconds)}`,
+                      title: `${common.speaker(claim.speaker)} · ${formatTime(claim.sourceSeconds)}`,
                       excerpt: claim.excerpt,
                     },
                   ]}
-                  actionLabel="Open in transcript"
+                  labels={citation}
+                  actionLabel={citation.open}
                   onAction={() => onCite(claim)}
                 />
               </p>
@@ -127,9 +130,7 @@ export function AskPanel({
           )}
         </Panel>
       )}
-      <p className="mt-5 text-xs text-secondary">
-        Searches the transcripts on this device. AI answers are not connected yet.
-      </p>
+      <p className="mt-5 text-xs text-secondary">{t.footnote}</p>
     </div>
   );
 }

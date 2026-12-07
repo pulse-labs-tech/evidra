@@ -29,6 +29,7 @@ import {
   MAX_PEAK_BARS,
   type ModelStatus,
   type TranscribeProgress,
+  LANGUAGES_ARG,
   USER_ARG,
 } from '../shared/api';
 import { APP_ORIGIN, registerAppScheme, serveRecordings, serveRenderer } from './protocol';
@@ -118,7 +119,10 @@ function createWindow() {
       nodeIntegration: false,
       webSecurity: true,
       spellcheck: true,
-      additionalArguments: [`${USER_ARG}${accountName()}`],
+      additionalArguments: [
+        `${USER_ARG}${accountName()}`,
+        `${LANGUAGES_ARG}${JSON.stringify(app.getPreferredSystemLanguages())}`,
+      ],
     },
   });
   window.once('ready-to-show', () => window?.show());

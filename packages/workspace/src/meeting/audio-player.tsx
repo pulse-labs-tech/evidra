@@ -1,8 +1,10 @@
 // The recording player. Only this panel re-renders while playing.
 
 import { formatTime } from '@evidra/core';
+import { useMessages } from '@evidra/i18n';
 import { Button, cn, Icon, Panel, Range, Select } from '@evidra/ui';
 import { memo } from 'react';
+import { meetingMessages } from '../messages/meeting';
 import { SPEEDS, type Playback, type Speed, usePlaybackValue } from './use-playback';
 
 export const WAVEFORM_BARS = 44;
@@ -19,6 +21,7 @@ export function AudioPlayer({
   note: string;
   className?: string;
 }) {
+  const t = useMessages(meetingMessages).player;
   const position = usePlaybackValue(playback, (s) => s.position);
   const duration = usePlaybackValue(playback, (s) => s.duration);
   const playing = usePlaybackValue(playback, (s) => s.playing);
@@ -30,7 +33,7 @@ export function AudioPlayer({
       <div className="mb-3 flex items-center justify-between">
         <span className="flex items-center gap-2 text-sm font-semibold">
           <Icon name="mic" className="h-4 w-4 text-accent" />
-          Recording
+          {t.recording}
         </span>
       </div>
       <Waveform
@@ -38,7 +41,7 @@ export function AudioPlayer({
         peaks={peaks}
       />
       <Range
-        aria-label="Recording timeline"
+        aria-label={t.timeline}
         min={0}
         max={Math.floor(duration)}
         value={position}
@@ -50,7 +53,7 @@ export function AudioPlayer({
           the one solid, round control */}
       <div className="mt-3 flex items-center justify-between gap-1 rounded-lg bg-accent-subtle p-1.5">
         <Button
-          aria-label="Skip back 10 seconds"
+          aria-label={t.back10}
           disabled={failed}
           onClick={() => playback.seek(position - 10)}
           className="font-mono text-accent hover:bg-accent/10 hover:text-accent disabled:hover:bg-transparent disabled:hover:text-accent"
@@ -58,14 +61,14 @@ export function AudioPlayer({
           −10
         </Button>
         <Button
-          aria-label={playing ? 'Pause playback' : 'Play'}
+          aria-label={playing ? t.pause : t.play}
           icon={playing ? 'pause' : 'play'}
           disabled={failed}
           onClick={playback.toggle}
           className="h-12 w-12 rounded-full bg-action text-on-action hover:bg-action-hover hover:text-on-action"
         />
         <Button
-          aria-label="Skip forward 10 seconds"
+          aria-label={t.forward10}
           disabled={failed}
           onClick={() => playback.seek(position + 10)}
           className="font-mono text-accent hover:bg-accent/10 hover:text-accent disabled:hover:bg-transparent disabled:hover:text-accent"
@@ -73,7 +76,7 @@ export function AudioPlayer({
           +10
         </Button>
         <Select
-          aria-label="Playback speed"
+          aria-label={t.speed}
           value={speed}
           disabled={failed}
           onChange={(e) => playback.setSpeed(e.target.value as Speed)}
@@ -91,9 +94,9 @@ export function AudioPlayer({
         <span>{formatTime(duration)}</span>
       </p>
       <label className="mt-3 flex items-center gap-3 text-xs text-secondary">
-        Volume
+        {t.volume}
         <Range
-          aria-label="Playback volume"
+          aria-label={t.volumeLabel}
           min={0}
           max={100}
           value={Math.round(volume * 100)}
@@ -102,9 +105,7 @@ export function AudioPlayer({
           className="min-h-6 w-full"
         />
       </label>
-      <p className="mt-3 text-xs leading-5 text-secondary">
-        {failed ? 'The recording could not be found on this device.' : note}
-      </p>
+      <p className="mt-3 text-xs leading-5 text-secondary">{failed ? t.missing : note}</p>
     </Panel>
   );
 }

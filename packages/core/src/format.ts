@@ -1,4 +1,8 @@
 // Display formatting. Pure functions; `now` is injectable so tests are stable.
+// Dates, times and day names come from Intl, so a new language needs no words
+// here; only the duration units (Intl's "hr" is not what we write) are ours.
+
+import { INTL_TAGS, type Locale, type Localized } from './locale';
 
 /** 154 → "02:34" */
 export const formatTime = (totalSeconds: number) => {
@@ -6,33 +10,68 @@ export const formatTime = (totalSeconds: number) => {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 };
 
-const time = (d: Date) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const DATE_STYLES = {
+  /** "9:00 AM" · "09:00" */
+  time: { hour: 'numeric', minute: '2-digit' },
+  /** "Nov 25" · "25 thg 11" */
+  shortDate: { month: 'short', day: 'numeric' },
+  /** "Tuesday" · "Thứ Ba" */
+  weekday: { weekday: 'long' },
+  /** "December 1" · "1 tháng 12" */
+  longDate: { month: 'long', day: 'numeric' },
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
+
+export type DateStyle = keyof typeof DATE_STYLES;
+
+// An Intl formatter costs far more to build than to use, and a list of meetings
+// formats dozens of dates: one per language and style, made on first use.
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+const dayWords = new Map<Locale, Intl.RelativeTimeFormat>();
+
+export const formatDate = (date: Date, locale: Locale, style: DateStyle) => {
+  const key = `${locale}:${style}`;
+  let format = dateFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(INTL_TAGS[locale], DATE_STYLES[style]);
+    dateFormats.set(key, format);
+  }
+  return format.format(date);
+};
+
+/** "today" · "hôm qua", capitalised for the start of a line. */
+const dayWord = (days: 0 | -1, locale: Locale) => {
+  let words = dayWords.get(locale);
+  if (!words) {
+    words = new Intl.RelativeTimeFormat(INTL_TAGS[locale], { numeric: 'auto' });
+    dayWords.set(locale, words);
+  }
+  const word = words.format(days, 'day');
+  return word.charAt(0).toLocaleUpperCase(INTL_TAGS[locale]) + word.slice(1);
+};
+
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
-/** "Today, 9:00 AM" · "Yesterday, 2:00 PM" · "Nov 25, 3:30 PM" */
-export const formatMeetingDate = (iso: string, now = new Date()) => {
+/** "Today, 9:00 AM" · "Yesterday, 2:00 PM" · "Nov 25, 3:30 PM" · "Hôm nay, 09:00" */
+export const formatMeetingDate = (iso: string, locale: Locale, now = new Date()) => {
   const d = new Date(iso);
   const days = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000);
-  if (days === 0) return `Today, ${time(d)}`;
-  if (days === 1) return `Yesterday, ${time(d)}`;
-  return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time(d)}`;
+  const time = formatDate(d, locale, 'time');
+  if (days === 0) return `${dayWord(0, locale)}, ${time}`;
+  if (days === 1) return `${dayWord(-1, locale)}, ${time}`;
+  return `${formatDate(d, locale, 'shortDate')}, ${time}`;
 };
 
-/** 42 → "42 min" · 60 → "1 h" · 160 → "2 h 40 min" */
-export const formatDuration = (totalMinutes: number) => {
+const DURATION_UNITS: Localized<{ hour: string; minute: string }> = {
+  en: { hour: 'h', minute: 'min' },
+  vi: { hour: 'giờ', minute: 'phút' },
+};
+
+/** 42 → "42 min" · 60 → "1 h" · 160 → "2 h 40 min" · "2 giờ 40 phút" */
+export const formatDuration = (totalMinutes: number, locale: Locale) => {
+  const { hour, minute } = DURATION_UNITS[locale];
   const m = Math.max(0, Math.round(totalMinutes));
-  if (m < 60) return `${m} min`;
-  return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
-};
-
-/** "Tuesday, December 1" */
-export const todayLabel = (now = new Date()) =>
-  now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-
-/** "Good morning" / "Good afternoon" / "Good evening" for the local hour. */
-export const greeting = (now = new Date()) => {
-  const hour = now.getHours();
-  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  if (m < 60) return `${m} ${minute}`;
+  return m % 60 ? `${Math.floor(m / 60)} ${hour} ${m % 60} ${minute}` : `${m / 60} ${hour}`;
 };
 
 /** The platform's shortcut modifier label: "⌘" on Apple devices, "Ctrl" elsewhere. */

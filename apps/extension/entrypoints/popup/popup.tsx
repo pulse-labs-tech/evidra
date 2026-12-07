@@ -2,10 +2,12 @@
 // hand the recording to the desktop app (an evidra:// link carrying the title and
 // URL). The extension itself records and simulates nothing.
 
+import { useMessages } from '@evidra/i18n';
 import { Badge, Logo } from '@evidra/ui';
 import { useState } from 'react';
 import { browser } from 'wxt/browser';
 import { useMeetingTab } from './meeting-tab';
+import { popupMessages } from './messages';
 import { AudioStage, LaunchStage, ReadyStage } from './stages';
 
 type Stage = 'ready' | 'audio' | 'launch';
@@ -21,6 +23,7 @@ export const desktopLink = (title: string | undefined, url: string | undefined) 
 };
 
 export function Popup() {
+  const t = useMessages(popupMessages);
   const meeting = useMeetingTab();
   const [stage, setStage] = useState<Stage>('ready');
   if (!meeting) return null;
@@ -31,10 +34,10 @@ export function Popup() {
   };
 
   return (
-    <section aria-label="Evidra" className="bg-surface font-sans text-ink">
+    <section aria-label={t.label} className="bg-surface font-sans text-ink">
       <header className="flex items-center gap-2.5 border-b border-line px-5 py-4">
         <Logo />
-        <Badge>Extension</Badge>
+        <Badge>{t.badge}</Badge>
       </header>
       <div className="max-h-[540px] overflow-y-auto p-5">
         {stage === 'ready' && (

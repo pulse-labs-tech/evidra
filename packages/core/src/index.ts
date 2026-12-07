@@ -8,6 +8,7 @@ export * from './format';
 export * from './links';
 export * from './repository';
 export * from './legacy';
+export * from './locale';
 export * from './schemas';
 export * from './transcript';
 export * from './workflow';

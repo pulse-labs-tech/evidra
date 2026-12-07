@@ -50,11 +50,12 @@ describe('recordedMeeting', () => {
     const meeting = recordedMeeting({
       id: 'm1',
       title: '  ',
+      untitled: 'Cuộc họp chưa đặt tên',
       startedAt: new Date('2026-12-03T02:00:00.000Z'),
       audioSeconds: 12,
     });
     expect(meeting).toMatchObject({
-      title: 'Untitled meeting',
+      title: 'Cuộc họp chưa đặt tên',
       durationMinutes: 1,
       startedAt: '2026-12-03T02:00:00.000Z',
       participants: [],
@@ -62,7 +63,13 @@ describe('recordedMeeting', () => {
   });
 
   it('tags uploads apart from recordings; both are on-device meetings', () => {
-    const base = { id: 'm2', title: 'Họp', startedAt: new Date(), audioSeconds: 90 };
+    const base = {
+      id: 'm2',
+      title: 'Họp',
+      untitled: 'Untitled meeting',
+      startedAt: new Date(),
+      audioSeconds: 90,
+    };
     const upload = recordedMeeting({ ...base, source: 'upload' });
     expect(upload.tag).toBe('Uploaded');
     expect(isOnDeviceMeeting(upload)).toBe(true);

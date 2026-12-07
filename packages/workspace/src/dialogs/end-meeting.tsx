@@ -1,21 +1,23 @@
+import { useMessages } from '@evidra/i18n';
 import { Button } from '@evidra/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { useCaptureSend, useCaptureStatus } from '../capture/capture-context';
+import { commonMessages } from '../messages/common';
+import { dialogMessages } from '../messages/dialogs';
 import { useUiActions } from '../shell/ui-state';
 
 export function EndMeetingDialog() {
+  const t = useMessages(dialogMessages).end;
+  const common = useMessages(commonMessages);
   const { title } = useCaptureStatus();
   const send = useCaptureSend();
   const { closeDialog, openDialog } = useUiActions();
   const navigate = useNavigate();
   return (
     <>
-      <p className="text-sm leading-7 text-secondary">
-        End “{title || 'Untitled meeting'}” and transcribe it on this computer? Your notes stay with
-        the meeting.
-      </p>
+      <p className="text-sm leading-7 text-secondary">{t.body(title || common.untitledMeeting)}</p>
       <div className="mt-6 flex justify-end gap-3">
-        <Button onClick={closeDialog}>Keep recording</Button>
+        <Button onClick={closeDialog}>{t.keep}</Button>
         <Button
           variant="danger"
           onClick={() => {
@@ -25,7 +27,7 @@ export function EndMeetingDialog() {
             void navigate({ to: '/' });
           }}
         >
-          End & transcribe
+          {t.confirm}
         </Button>
       </div>
     </>

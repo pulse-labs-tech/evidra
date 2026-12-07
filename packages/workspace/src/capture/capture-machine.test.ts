@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createActor } from 'xstate';
 import {
-  CANCELLED,
+  cancelled,
   type CaptureRecorder,
   createCaptureMachine,
   type ProcessMeeting,
@@ -172,7 +172,7 @@ describe('capture machine', () => {
     actor.send({ type: 'CANCEL' });
     const snap = actor.getSnapshot();
     expect(snap.value).toBe('failed');
-    expect(snap.context).toMatchObject({ error: CANCELLED, failedWhile: 'processing' });
+    expect(snap.context).toMatchObject({ error: cancelled(), failedWhile: 'processing' });
     expect(stopped).toBe(1);
     expect(recorder.calls).not.toContain('discard');
     actor.send({ type: 'RETRY' });

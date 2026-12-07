@@ -3,7 +3,8 @@
 // there. Ready is one screen: the meeting found in the tab, the consent to tick
 // and the way into the app, so recording is two taps and consent is never skipped.
 
-import { DESKTOP_DOWNLOADS, DESKTOP_LATEST_URL, detectDesktopOs } from '@evidra/core';
+import { DESKTOP_LATEST_URL, desktopDownload, detectDesktopOs } from '@evidra/core';
+import { useLocale, useMessages } from '@evidra/i18n';
 import {
   Badge,
   buttonClass,
@@ -17,12 +18,13 @@ import {
 } from '@evidra/ui';
 import { useState } from 'react';
 import type { MeetingApp } from './meeting-tab';
+import { popupMessages } from './messages';
 
 const SUPPORTED: MeetingApp[] = ['Google Meet', 'Zoom', 'Microsoft Teams'];
 
-/** The installer for the system this browser runs on. */
-const download = () =>
-  DESKTOP_DOWNLOADS[detectDesktopOs(navigator.userAgent, navigator.maxTouchPoints)];
+/** The installer for the system this browser runs on, described in the language in use. */
+const useDownload = () =>
+  desktopDownload(detectDesktopOs(navigator.userAgent, navigator.maxTouchPoints), useLocale());
 
 /** The way back from a sub-screen: top-left, where a back link is expected. */
 function BackLink({ onClick, children }: { onClick: () => void; children: string }) {
@@ -50,6 +52,8 @@ export function ReadyStage({
   onRecord: () => void;
   onAudio: () => void;
 }) {
+  const t = useMessages(popupMessages).ready;
+  const download = useDownload();
   const [consent, setConsent] = useState(false);
   return (
     <>
@@ -63,10 +67,7 @@ export function ReadyStage({
             </span>
           </div>
           <Heading className="mt-4 line-clamp-2 break-words">{title ?? app}</Heading>
-          <p className="mt-1.5 text-sm leading-6 text-secondary">
-            Recorded and transcribed in the Evidra desktop app, on this computer. Nothing is
-            uploaded.
-          </p>
+          <p className="mt-1.5 text-sm leading-6 text-secondary">{t.note}</p>
           <label
             className={cn(
               'mt-4 flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm leading-6 transition-colors duration-150 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-surface motion-reduce:transition-none',
@@ -81,7 +82,7 @@ export function ReadyStage({
               onChange={(e) => setConsent(e.target.checked)}
               className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-action outline-none"
             />
-            I have informed participants and have permission to record this meeting.
+            {t.consent}
           </label>
           <Button
             variant="primary"
@@ -90,24 +91,22 @@ export function ReadyStage({
             disabled={!consent}
             onClick={onRecord}
           >
-            Record in desktop app
+            {t.record}
             <Icon name="arrow" className="ml-auto h-4 w-4" />
           </Button>
         </>
       ) : (
         <>
-          <Heading>Open a meeting to start.</Heading>
-          <p className="mt-1.5 text-sm leading-6 text-secondary">
-            Evidra looks at the tab you have open, only while this popup is showing.
-          </p>
+          <Heading>{t.openMeeting}</Heading>
+          <p className="mt-1.5 text-sm leading-6 text-secondary">{t.looks}</p>
           <ol className="mt-4 space-y-3 text-sm">
             <li className="flex items-center gap-3">
               <Step n={1} />
-              Join a call in this browser
+              {t.join}
             </li>
             <li className="flex items-center gap-3">
               <Step n={2} />
-              Open Evidra again from the toolbar
+              {t.reopen}
             </li>
           </ol>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -118,22 +117,22 @@ export function ReadyStage({
             ))}
           </div>
           <a
-            href={download().url}
+            href={download.url}
             target="_blank"
             rel="noreferrer"
             className={cn(buttonClass('secondary'), 'mt-5 w-full')}
           >
             <Icon name="download" />
-            Download for {download().label}
+            {t.download(download.label)}
           </a>
         </>
       )}
       <Button className="mt-2 w-full" onClick={onAudio}>
-        How audio is captured
+        {t.howAudio}
       </Button>
       <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-secondary">
         <Icon name="shield" className="h-3.5 w-3.5" />
-        Private by default · Consent before capture
+        {t.private}
       </p>
     </>
   );
@@ -148,47 +147,37 @@ function Step({ n }: { n: number }) {
 }
 
 export function AudioStage({ onBack }: { onBack: () => void }) {
+  const m = useMessages(popupMessages);
+  const t = m.audio;
   return (
     <>
-      <BackLink onClick={onBack}>Back</BackLink>
-      <Heading>Where the audio is captured</Heading>
-      <p className="mt-2 text-sm leading-6 text-secondary">
-        A browser extension cannot record a meeting’s sound or transcribe it on the device, so
-        Evidra captures it in the desktop app.
-      </p>
+      <BackLink onClick={onBack}>{m.back}</BackLink>
+      <Heading>{t.title}</Heading>
+      <p className="mt-2 text-sm leading-6 text-secondary">{t.body}</p>
       <Panel className="mt-4 p-4">
-        <Heading level={3}>Microphone and computer sound</Heading>
-        <p className="mt-2 text-sm leading-6 text-secondary">
-          On Windows the desktop app records your microphone and what the computer plays, which is
-          the other participants. On other systems it records the microphone only.
-        </p>
+        <Heading level={3}>{t.sound}</Heading>
+        <p className="mt-2 text-sm leading-6 text-secondary">{t.soundBody}</p>
       </Panel>
       <Panel className="mt-3 p-4">
-        <Heading level={3}>Meeting bots</Heading>
-        <p className="mt-2 text-sm leading-6 text-secondary">
-          Inviting a bot to join is not connected yet.
-        </p>
+        <Heading level={3}>{t.bots}</Heading>
+        <p className="mt-2 text-sm leading-6 text-secondary">{t.botsBody}</p>
       </Panel>
     </>
   );
 }
 
 export function LaunchStage({ onBack, onRetry }: { onBack: () => void; onRetry: () => void }) {
+  const m = useMessages(popupMessages);
+  const t = m.launch;
+  const download = useDownload();
   return (
     <>
-      <BackLink onClick={onBack}>Back to meeting</BackLink>
-      <ProcessingChip label="Waiting for the desktop app" />
-      <Heading className="mt-4">Continue in Evidra.</Heading>
-      <p className="mt-2 text-sm leading-6 text-secondary">
-        Your browser asked to open the Evidra desktop app. If nothing opens, the app may not be
-        installed.
-      </p>
+      <BackLink onClick={onBack}>{m.backToMeeting}</BackLink>
+      <ProcessingChip label={t.waiting} />
+      <Heading className="mt-4">{t.title}</Heading>
+      <p className="mt-2 text-sm leading-6 text-secondary">{t.body}</p>
       <ol className="mt-4 space-y-3 text-sm">
-        {[
-          'Allow the browser to open Evidra',
-          'The meeting opens prefilled in the app',
-          'Start recording there',
-        ].map((step, i) => (
+        {[t.steps.allow, t.steps.prefilled, t.steps.start].map((step, i) => (
           <li key={step} className="flex items-center gap-3">
             <Step n={i + 1} />
             {step}
@@ -196,25 +185,23 @@ export function LaunchStage({ onBack, onRetry }: { onBack: () => void; onRetry: 
         ))}
       </ol>
       <Button variant="primary" icon="arrow" className="mt-5 w-full" onClick={onRetry}>
-        Open the app again
+        {t.again}
       </Button>
       <a
-        href={download().url}
+        href={download.url}
         target="_blank"
         rel="noreferrer"
         className={cn(buttonClass('secondary'), 'mt-2 w-full')}
       >
         <Icon name="download" />
-        Download for {download().label}
+        {m.ready.download(download.label)}
       </a>
-      <p className="mt-2 text-center text-xs text-secondary">
-        Always the newest version · {download().requirements}
-      </p>
+      <p className="mt-2 text-center text-xs text-secondary">{t.newest(download.requirements)}</p>
       <p className="mt-2 rounded-lg bg-subtle px-3 py-2 text-xs leading-5 text-secondary">
-        {download().steps}
+        {download.steps}
       </p>
       <p className="mt-2 text-center text-xs text-secondary">
-        {download().others.map((file) => (
+        {download.others.map((file) => (
           <span key={file.url}>
             <a
               href={file.url}
@@ -233,7 +220,7 @@ export function LaunchStage({ onBack, onRetry }: { onBack: () => void; onRetry: 
           rel="noreferrer"
           className="underline underline-offset-2 hover:text-ink focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
-          Other systems
+          {t.otherSystems}
         </a>
       </p>
     </>

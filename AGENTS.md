@@ -26,6 +26,12 @@ rules.
   (headless Edge/Chrome, Geist, no sample text), after changing the mark or its copy.
   Aubergine tile where the surface is light or unknown (desktop icon, iOS), violet where it may be
   dark (extension toolbar); the tab icon switches with the OS scheme.
+- Locale and message machinery → `packages/i18n`. User-facing copy is never hard-coded in a
+  component: it goes in a `defineMessages(en, { vi })` bundle (`packages/workspace/src/messages`,
+  `apps/*/…/messages.ts`) and is read with `useMessages` (or `getMessages` outside React, at the
+  moment the text is made). Every bundle needs both languages; `messages.test.ts` enforces it. Stable
+  ids (`'Recorded'`, tab ids, `<option value>`) are not copy: show them through messages. Dates,
+  durations and exports take a `Locale` (`packages/core`); `@evidra/ui` components take label props.
 - Screens, dialogs, data hooks → `packages/workspace`. A route lives in its screen file
   (`createRoute` + component); `router.tsx` assembles the tree.
 - Anything that differs between web and desktop goes through `WorkspacePlatform`.

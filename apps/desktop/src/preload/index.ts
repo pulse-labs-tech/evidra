@@ -11,12 +11,25 @@ import {
   recordingUrl,
   type TranscribeProgress,
   type TranscriptResult,
+  LANGUAGES_ARG,
   USER_ARG,
 } from '../shared/api';
+
+/** The languages main passed in, or none if the argument is missing or malformed. */
+function systemLanguages(): readonly string[] {
+  const raw = process.argv.find((a) => a.startsWith(LANGUAGES_ARG))?.slice(LANGUAGES_ARG.length);
+  try {
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((tag) => typeof tag === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 const api: DesktopApi = {
   platform: process.platform,
   userName: process.argv.find((a) => a.startsWith(USER_ARG))?.slice(USER_ARG.length) ?? '',
+  systemLanguages: systemLanguages(),
   storage: {
     getItem: (key) => ipcRenderer.sendSync(IPC.storageGet, key) as string | null,
     setItem: (key, value) => ipcRenderer.send(IPC.storageSet, { key, value }),

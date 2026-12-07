@@ -6,8 +6,10 @@
 // Every call is chained on the session promise, so pause / stop that arrive
 // while the microphone prompt is still open apply once capture has started.
 
+import { getMessages } from '@evidra/i18n';
 import type { CaptureMethod, CaptureRecorder } from '@evidra/workspace';
 import { CAPTURE_SAMPLE_RATE, type DesktopApi, MAX_CHUNK_SAMPLES } from '../../../shared/api';
+import { desktopMessages } from '../messages';
 import workletUrl from './pcm-tap.worklet.ts?worker&url';
 
 export type Take = { recordingId: string; startedAt: Date; seconds: number };
@@ -34,24 +36,17 @@ const RECORDED: ReadonlySet<CaptureMethod> = new Set(['record', 'join', 'upload'
  * the result is already 16 kHz — what whisper.cpp expects.
  */
 async function decodeFile(file: Blob): Promise<AudioBuffer> {
-  if (file.size > MAX_UPLOAD_BYTES) {
-    throw new Error(
-      'This file is larger than 1 GB. Export only its audio (M4A or MP3) and upload that.',
-    );
-  }
+  const t = getMessages(desktopMessages).file;
+  if (file.size > MAX_UPLOAD_BYTES) throw new Error(t.tooLarge);
   const bytes = await file.arrayBuffer();
   let audio: AudioBuffer;
   try {
     audio = await new OfflineAudioContext(1, 1, CAPTURE_SAMPLE_RATE).decodeAudioData(bytes);
   } catch {
-    throw new Error(
-      'The audio in this file could not be read. Use an audio or video file such as MP3, M4A, WAV, MP4 or WebM.',
-    );
+    throw new Error(t.unreadable);
   }
-  if (!audio.length) throw new Error('This file has no audio.');
-  if (audio.duration > MAX_UPLOAD_SECONDS) {
-    throw new Error('Files longer than 4 hours are not supported yet.');
-  }
+  if (!audio.length) throw new Error(t.noAudio);
+  if (audio.duration > MAX_UPLOAD_SECONDS) throw new Error(t.tooLong);
   return audio;
 }
 
@@ -80,17 +75,12 @@ async function writeRecording(api: DesktopApi['capture'], audio: AudioBuffer) {
 }
 
 function microphoneError(error: unknown) {
+  const t = getMessages(desktopMessages).microphone;
   const name = error instanceof DOMException ? error.name : '';
-  if (name === 'NotAllowedError' || name === 'SecurityError') {
-    return new Error(
-      'Microphone access is blocked. Allow Evidra in your system privacy settings, then start again.',
-    );
-  }
-  if (name === 'NotFoundError') return new Error('No microphone was found.');
-  if (name === 'NotReadableError') {
-    return new Error('The microphone is in use by another app or could not be opened.');
-  }
-  return error instanceof Error ? error : new Error('Recording could not start.');
+  if (name === 'NotAllowedError' || name === 'SecurityError') return new Error(t.blocked);
+  if (name === 'NotFoundError') return new Error(t.notFound);
+  if (name === 'NotReadableError') return new Error(t.inUse);
+  return error instanceof Error ? error : new Error(t.failed);
 }
 
 export function createDesktopRecorder(api: DesktopApi['capture']) {

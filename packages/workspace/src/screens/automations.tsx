@@ -5,15 +5,15 @@
 // will run once AI and integrations are connected. Nothing here pretends to run.
 
 import {
-  describeStep,
   destinationFor,
   INTEGRATION_NAMES,
   moveStep,
-  WORKFLOW_ACTIONS,
+  WORKFLOW_DESTINATIONS,
   type WorkflowAction,
   WorkflowActionSchema,
   type WorkflowStep,
 } from '@evidra/core';
+import { useMessages } from '@evidra/i18n';
 import {
   Badge,
   Button,
@@ -33,14 +33,13 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute, Link, stripSearchParams } from '@tanstack/react-router';
 import { z } from 'zod';
 import { queries, useUpdateAutomation } from '../data/queries';
+import { automationMessages } from '../messages/automations';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
+import { useErrorText } from '../shell/error-text';
 import { PageTitle } from '../shell/page-title';
 
-const TABS = { workflow: 'Workflow setup', history: 'Execution history' } as const;
-type AutomationTab = keyof typeof TABS;
-const tabFromLabel = (label: string) =>
-  (Object.keys(TABS) as AutomationTab[]).find((k) => TABS[k] === label) ?? 'workflow';
+const TABS = ['workflow', 'history'] as const;
 
 /** The schema's cap on steps after confirmation. */
 const MAX_STEPS = 20;
@@ -58,20 +57,22 @@ export const automationsRoute = createRoute({
 });
 
 function AutomationsScreen() {
+  const t = useMessages(automationMessages);
   const { tab } = automationsRoute.useSearch();
   const navigate = automationsRoute.useNavigate();
   return (
     <>
-      <PageTitle
-        text="Automations"
-        description="What happens after a meeting. Set up the steps now; the ones after transcription run once AI and integrations are connected."
-      />
+      <PageTitle text={t.title} description={t.description} />
       <Tabs
-        values={Object.values(TABS)}
-        value={TABS[tab]}
-        change={(label) => void navigate({ search: { tab: tabFromLabel(label) } })}
+        label={t.tabsLabel}
+        values={TABS}
+        labels={t.tabs}
+        value={tab}
+        change={(next) =>
+          void navigate({ search: { tab: next === 'history' ? 'history' : 'workflow' } })
+        }
       />
-      <div role="tabpanel" aria-label={TABS[tab]} className="pt-6">
+      <div role="tabpanel" aria-label={t.tabs[tab]} className="pt-6">
         {tab === 'workflow' ? <WorkflowSetup /> : <ExecutionHistory />}
       </div>
     </>
@@ -116,6 +117,8 @@ function Stage({
 }
 
 function WorkflowSetup() {
+  const t = useMessages(automationMessages);
+  const errorText = useErrorText();
   const services = useServices();
   const { data: automation } = useSuspenseQuery(queries.automation(services));
   const update = useUpdateAutomation();
@@ -129,49 +132,46 @@ function WorkflowSetup() {
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <Panel className="p-6">
         <div className="mb-6 flex flex-wrap items-center gap-2">
-          <Heading className="flex-1">After every meeting</Heading>
-          <Badge>Not yet running</Badge>
+          <Heading className="flex-1">{t.afterEvery}</Heading>
+          <Badge>{t.notRunning}</Badge>
         </div>
         <ol>
           <Stage
             icon="meeting"
-            title="The meeting ends"
-            detail="You end a recording, or an uploaded file is read."
-            status={onDevice ? 'On this device' : 'Desktop app'}
+            title={t.stages.ends.title}
+            detail={t.stages.ends.detail}
+            status={onDevice ? t.stages.onDevice : t.stages.desktopApp}
             live={onDevice}
           />
           <Stage
             icon="file"
-            title="Transcribe"
-            detail="A Vietnamese transcript is made on this computer by PhoWhisper. Nothing is uploaded."
-            status={onDevice ? 'On this device' : 'Desktop app'}
+            title={t.stages.transcribe.title}
+            detail={t.stages.transcribe.detail}
+            status={onDevice ? t.stages.onDevice : t.stages.desktopApp}
             live={onDevice}
           />
           <Stage
             icon="summary"
-            title="Write the summary and find the action items"
-            detail="Needs the AI model, which is not connected yet."
-            status="Not yet"
+            title={t.stages.summary.title}
+            detail={t.stages.summary.detail}
+            status={t.stages.notYet}
             live={false}
           />
           <Stage
             icon="check"
-            title="You confirm the action items"
-            detail="You review what was found, edit it and confirm. Nothing below happens without this."
-            status="Not yet"
+            title={t.stages.confirm.title}
+            detail={t.stages.confirm.detail}
+            status={t.stages.notYet}
             live={false}
           />
         </ol>
 
         <div className="border-t border-line pt-5 sm:ml-14">
-          <Heading level={3}>Then</Heading>
-          <p className="mt-1 text-sm leading-6 text-secondary">
-            Your steps, in order. They are saved now and run once the AI model and these
-            integrations are connected.
-          </p>
+          <Heading level={3}>{t.after}</Heading>
+          <p className="mt-1 text-sm leading-6 text-secondary">{t.afterBody}</p>
           {steps.length === 0 ? (
             <p className="mt-4 rounded-lg border border-dashed border-line-strong p-4 text-sm text-secondary">
-              No steps. After you confirm the action items, nothing else happens.
+              {t.noSteps}
             </p>
           ) : (
             <ol className="mt-4 space-y-3">
@@ -205,12 +205,12 @@ function WorkflowSetup() {
               ])
             }
           >
-            Add step
+            {t.addStep}
           </Button>
           {update.error && (
             <p role="alert" className="mt-3 flex items-start gap-2 text-sm text-danger">
               <Icon name="warning" className="mt-0.5 h-4 w-4 shrink-0" />
-              {update.error.message}
+              {errorText(update.error)}
             </p>
           )}
         </div>
@@ -218,16 +218,13 @@ function WorkflowSetup() {
 
       <aside className="space-y-5">
         <Panel className="p-5">
-          <Heading level={3}>How it will connect</Heading>
-          <p className="mt-2 text-sm leading-6 text-secondary">
-            Each destination is reached through an MCP server you connect, so Evidra never holds
-            your Jira or Slack password. None is connected yet.
-          </p>
+          <Heading level={3}>{t.connect.title}</Heading>
+          <p className="mt-2 text-sm leading-6 text-secondary">{t.connect.body}</p>
           <Link
             to="/integrations"
             className={cn(buttonClass('secondary'), 'group mt-4 w-full justify-between')}
           >
-            See integrations
+            {t.connect.see}
             <Icon name="arrow" className={chevronNudge} />
           </Link>
         </Panel>
@@ -251,7 +248,12 @@ function StepRow({
   onMove: (by: number) => void;
   onRemove: () => void;
 }) {
-  const label = describeStep(step);
+  const t = useMessages(automationMessages);
+  const label = t.step(
+    t.actions[step.action],
+    t.joiner[step.action],
+    INTEGRATION_NAMES[step.destination],
+  );
   return (
     <li
       className={cn(
@@ -266,7 +268,7 @@ function StepRow({
             {index + 1}
           </span>
           <Select
-            aria-label={`Step ${index + 1}: action`}
+            aria-label={t.actionLabel(index + 1)}
             className={cn(field, 'min-w-0 flex-1')}
             value={step.action}
             onChange={(e) => {
@@ -274,30 +276,30 @@ function StepRow({
               onChange({ action, destination: destinationFor(action, step.destination) });
             }}
           >
-            {(Object.keys(WORKFLOW_ACTIONS) as WorkflowAction[]).map((a) => (
+            {(Object.keys(WORKFLOW_DESTINATIONS) as WorkflowAction[]).map((a) => (
               <option key={a} value={a}>
-                {WORKFLOW_ACTIONS[a].label}
+                {t.actions[a]}
               </option>
             ))}
           </Select>
         </span>
         <span className="flex min-w-44 flex-[2] items-center gap-2">
-          <span className="w-7 shrink-0 text-center text-sm text-secondary">
-            {step.action === 'create-tasks' ? 'in' : 'to'}
+          <span className="min-w-9 shrink-0 text-center text-sm text-secondary">
+            {t.joiner[step.action]}
           </span>
           <Select
-            aria-label={`Step ${index + 1}: destination`}
+            aria-label={t.destinationLabel(index + 1)}
             className={cn(field, 'min-w-0 flex-1')}
             value={step.destination}
             onChange={(e) =>
               onChange({
                 destination:
-                  WORKFLOW_ACTIONS[step.action].destinations.find((d) => d === e.target.value) ??
+                  WORKFLOW_DESTINATIONS[step.action].find((d) => d === e.target.value) ??
                   step.destination,
               })
             }
           >
-            {WORKFLOW_ACTIONS[step.action].destinations.map((d) => (
+            {WORKFLOW_DESTINATIONS[step.action].map((d) => (
               <option key={d} value={d}>
                 {INTEGRATION_NAMES[d]}
               </option>
@@ -309,47 +311,44 @@ function StepRow({
         <Switch
           checked={step.enabled}
           onChange={(enabled) => onChange({ enabled })}
-          aria-label={`Include “${label}”`}
+          aria-label={t.include(label)}
         />
         <span className="flex-1 text-xs text-secondary">
-          {step.enabled ? 'Included' : 'Skipped'}
+          {step.enabled ? t.included : t.skipped}
         </span>
         <Button
           icon="arrow"
-          aria-label={`Move “${label}” up`}
+          aria-label={t.moveUp(label)}
           className="[&>svg]:-rotate-90"
           disabled={index === 0}
           onClick={() => onMove(-1)}
         />
         <Button
           icon="arrow"
-          aria-label={`Move “${label}” down`}
+          aria-label={t.moveDown(label)}
           className="[&>svg]:rotate-90"
           disabled={index === count - 1}
           onClick={() => onMove(1)}
         />
-        <Button icon="trash" aria-label={`Remove “${label}”`} onClick={onRemove} />
+        <Button icon="trash" aria-label={t.remove(label)} onClick={onRemove} />
       </div>
     </li>
   );
 }
 
 function ExecutionHistory() {
+  const t = useMessages(automationMessages).history;
   return (
     <Panel className="flex flex-col items-center px-6 py-14 text-center">
       <span className="flex h-12 w-12 items-center justify-center rounded-full bg-subtle text-secondary">
         <Icon name="workflow" />
       </span>
       <Heading level={3} className="mt-4">
-        No workflow has run
+        {t.title}
       </Heading>
-      <p className="mt-2 max-w-md text-sm leading-6 text-secondary">
-        Runs appear here once the AI model and integrations are connected: each with its meeting,
-        the steps it took and what each one sent. Transcripts made on this device are listed in
-        Meetings.
-      </p>
+      <p className="mt-2 max-w-md text-sm leading-6 text-secondary">{t.body}</p>
       <Link to="/meetings" className={cn(buttonClass('secondary'), 'group mt-5')}>
-        Open meetings
+        {t.open}
         <Icon name="arrow" className={chevronNudge} />
       </Link>
     </Panel>

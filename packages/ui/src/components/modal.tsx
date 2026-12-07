@@ -43,6 +43,7 @@ const fromTrigger = (panel: DOMRect, trigger: Element | null) => {
 export function Modal({
   open = true,
   title,
+  closeLabel,
   close,
   children,
   mobile = false,
@@ -50,6 +51,8 @@ export function Modal({
   /** false plays the close and then unmounts; true (re)opens */
   open?: boolean;
   title: string;
+  /** the name of the close button, in the app's language */
+  closeLabel: string;
   close: () => void;
   children: ReactNode;
   mobile?: boolean;
@@ -197,7 +200,7 @@ export function Modal({
           <Heading>
             <span id="dialog-title">{title}</span>
           </Heading>
-          <Button icon="close" aria-label="Close dialog" className="-mr-2" onClick={close} />
+          <Button icon="close" aria-label={closeLabel} className="-mr-2" onClick={close} />
         </div>
         {children}
       </div>

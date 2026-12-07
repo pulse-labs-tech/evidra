@@ -1,0 +1,186 @@
+// Words of Settings, of the speech-model panel and of first-run setup.
+
+import { defineMessages } from '@evidra/i18n';
+
+export const settingsMessages = defineMessages(
+  {
+    title: 'Settings',
+    description: 'Your workspace, recording preferences, and privacy.',
+    profile: {
+      title: 'Profile & workspace',
+      name: 'Full name',
+      workspace: 'Workspace name',
+      saved: 'Preferences saved',
+      save: 'Save preferences',
+    },
+    transcriptLanguage: {
+      label: 'Transcript language',
+      /** `model` is the speech model's name */
+      device: (model: string) =>
+        `Tiếng Việt. ${model} recognizes Vietnamese only; English words in a Vietnamese meeting may come out wrong.`,
+      options: { auto: 'Auto detect', vi: 'Tiếng Việt', en: 'English' },
+    },
+    appearance: {
+      title: 'Appearance',
+      theme: 'Follows your system theme until you choose one here.',
+      useLight: 'Use light theme',
+      useDark: 'Use dark theme',
+      textSize: 'Transcript text size',
+      textSizeBody: 'Applies to live and saved transcripts on this device.',
+      standard: 'Standard',
+      large: 'Large',
+    },
+    language: {
+      title: 'Language',
+      body: 'The language of menus, buttons and messages. It does not change the language meetings are transcribed in.',
+      label: 'App language',
+      system: 'Same as system',
+    },
+    privacy: {
+      title: 'Privacy & storage',
+      body: 'Meetings, recordings, transcripts and notes are stored on this device only. Nothing is synced or uploaded.',
+      delete: 'Delete all meetings',
+    },
+    model: {
+      title: 'Speech recognition',
+      installed: 'Installed',
+      notInstalled: 'Not installed',
+      body: (model: string, size: string) =>
+        `Vietnamese transcription runs on this computer with ${model} (${size}). Audio never leaves the device. The model is downloaded once and verified before use.`,
+      resume: (received: string, total: string) => `Resume download (${received} of ${total})`,
+      download: 'Download model',
+      review: 'Review setup',
+      progress: 'Model download',
+    },
+    setup: {
+      welcomeTitle: 'Welcome to Evidra',
+      overviewTitle: 'Set up Evidra',
+      downloadsTitle: 'Getting things ready',
+      welcomeBody:
+        'Record, transcribe and review conversations. Speech recognition runs on this computer.',
+      overviewBody:
+        'Evidra turns conversations into notes with a transcription engine and a summarization engine.',
+      downloadsBody: 'You can start using Evidra once the transcription engine is ready.',
+      points: {
+        audio: 'Audio stays on this computer',
+        speech: 'Vietnamese speech recognition, run locally',
+        workspace: 'A calm, local-first workspace',
+      },
+      getStarted: 'Get started',
+      oneDownload: (size: string) => `One download of ${size}, once`,
+      step: (n: number) => `Step ${n}`,
+      stepDone: (n: number) => `Step ${n} done`,
+      stepper: (current: number) => `Setup step ${current} of 3`,
+      downloadEngine: 'Download Transcription Engine',
+      summarizationEngine: 'Summarization Engine',
+      summaryUnavailable: 'Not available yet · AI summaries are not connected',
+      downloadNote:
+        'The transcription model is downloaded once, verified before use, and picks up where it stopped if the download is interrupted.',
+      continue: 'Continue',
+      letsGo: 'Let’s go',
+      back: 'Back',
+      transcriptionEngine: 'Transcription engine',
+      ready: 'Ready',
+      downloading: 'Downloading',
+      installedReady: 'Installed and ready to transcribe.',
+      summaryOff: 'AI summaries are not connected yet',
+      notAvailable: 'Not available yet',
+      audioStays: 'Audio stays on this computer',
+      resumes: 'If you close Evidra, the download resumes from where it stopped.',
+      unlocks: 'Continue unlocks when the transcription engine is ready.',
+      later: 'Set up later',
+      footnote: 'AI summaries are not connected yet. Meetings hold only what you record or upload.',
+    },
+  },
+  {
+    vi: {
+      title: 'Cài đặt',
+      description: 'Không gian làm việc, tùy chọn ghi âm và quyền riêng tư của bạn.',
+      profile: {
+        title: 'Hồ sơ & không gian làm việc',
+        name: 'Họ và tên',
+        workspace: 'Tên không gian làm việc',
+        saved: 'Đã lưu tùy chọn',
+        save: 'Lưu tùy chọn',
+      },
+      transcriptLanguage: {
+        label: 'Ngôn ngữ bản chép lời',
+        device: (model) =>
+          `Tiếng Việt. ${model} chỉ nhận dạng tiếng Việt; từ tiếng Anh trong cuộc họp tiếng Việt có thể bị chép sai.`,
+        options: { auto: 'Tự động nhận diện', vi: 'Tiếng Việt', en: 'English' },
+      },
+      appearance: {
+        title: 'Giao diện',
+        theme: 'Theo giao diện của hệ thống cho tới khi bạn chọn tại đây.',
+        useLight: 'Dùng giao diện sáng',
+        useDark: 'Dùng giao diện tối',
+        textSize: 'Cỡ chữ bản chép lời',
+        textSizeBody: 'Áp dụng cho bản chép lời trực tiếp và đã lưu trên thiết bị này.',
+        standard: 'Chuẩn',
+        large: 'Lớn',
+      },
+      language: {
+        title: 'Ngôn ngữ',
+        body: 'Ngôn ngữ của menu, nút và thông báo. Không thay đổi ngôn ngữ dùng để chép lời cuộc họp.',
+        label: 'Ngôn ngữ ứng dụng',
+        system: 'Theo hệ thống',
+      },
+      privacy: {
+        title: 'Quyền riêng tư & lưu trữ',
+        body: 'Cuộc họp, bản ghi âm, bản chép lời và ghi chú chỉ được lưu trên thiết bị này. Không có gì được đồng bộ hay tải lên.',
+        delete: 'Xóa tất cả cuộc họp',
+      },
+      model: {
+        title: 'Nhận dạng giọng nói',
+        installed: 'Đã cài đặt',
+        notInstalled: 'Chưa cài đặt',
+        body: (model, size) =>
+          `Việc chép lời tiếng Việt chạy ngay trên máy tính này với ${model} (${size}). Âm thanh không bao giờ rời khỏi thiết bị. Mô hình được tải một lần và được kiểm tra trước khi dùng.`,
+        resume: (received, total) => `Tiếp tục tải (${received} trên ${total})`,
+        download: 'Tải mô hình',
+        review: 'Xem lại phần thiết lập',
+        progress: 'Tiến độ tải mô hình',
+      },
+      setup: {
+        welcomeTitle: 'Chào mừng đến với Evidra',
+        overviewTitle: 'Thiết lập Evidra',
+        downloadsTitle: 'Đang chuẩn bị mọi thứ',
+        welcomeBody:
+          'Ghi âm, chép lời và xem lại các cuộc trò chuyện. Việc nhận dạng giọng nói chạy ngay trên máy tính này.',
+        overviewBody:
+          'Evidra biến các cuộc trò chuyện thành ghi chú bằng một bộ máy chép lời và một bộ máy tóm tắt.',
+        downloadsBody: 'Bạn có thể bắt đầu dùng Evidra khi bộ máy chép lời đã sẵn sàng.',
+        points: {
+          audio: 'Âm thanh ở lại trên máy tính này',
+          speech: 'Nhận dạng giọng nói tiếng Việt, chạy ngay trên máy',
+          workspace: 'Một không gian làm việc yên tĩnh, ưu tiên dữ liệu trên máy',
+        },
+        getStarted: 'Bắt đầu',
+        oneDownload: (size) => `Chỉ tải một lần, ${size}`,
+        step: (n) => `Bước ${n}`,
+        stepDone: (n) => `Bước ${n} đã xong`,
+        stepper: (current) => `Bước thiết lập ${current}/3`,
+        downloadEngine: 'Tải bộ máy chép lời',
+        summarizationEngine: 'Bộ máy tóm tắt',
+        summaryUnavailable: 'Chưa có · Bản tóm tắt AI chưa được kết nối',
+        downloadNote:
+          'Mô hình chép lời được tải một lần, được kiểm tra trước khi dùng và tiếp tục từ chỗ dừng nếu quá trình tải bị gián đoạn.',
+        continue: 'Tiếp tục',
+        letsGo: 'Bắt đầu thôi',
+        back: 'Quay lại',
+        transcriptionEngine: 'Bộ máy chép lời',
+        ready: 'Sẵn sàng',
+        downloading: 'Đang tải',
+        installedReady: 'Đã cài đặt và sẵn sàng chép lời.',
+        summaryOff: 'Bản tóm tắt AI chưa được kết nối',
+        notAvailable: 'Chưa có',
+        audioStays: 'Âm thanh ở lại trên máy tính này',
+        resumes: 'Nếu bạn đóng Evidra, việc tải sẽ tiếp tục từ chỗ đã dừng.',
+        unlocks: 'Nút Tiếp tục mở khi bộ máy chép lời đã sẵn sàng.',
+        later: 'Thiết lập sau',
+        footnote:
+          'Bản tóm tắt AI chưa được kết nối. Cuộc họp chỉ chứa những gì bạn ghi âm hoặc tải lên.',
+      },
+    },
+  },
+);

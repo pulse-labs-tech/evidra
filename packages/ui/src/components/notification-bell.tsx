@@ -22,13 +22,17 @@ const MAX = 34;
 export function NotificationBell({
   count,
   onClick,
-  label = 'Notifications',
+  label,
+  countLabel = label,
   className = '',
 }: {
   /** unread count; an increase is an arrival */
   count: number;
   onClick: () => void;
-  label?: string;
+  /** the button's name and tooltip, in the app's language */
+  label: string;
+  /** what a screen reader hears while there are unread items ("Notifications, 3 unread") */
+  countLabel?: string;
   className?: string;
 }) {
   const body = useRef<SVGGElement>(null);
@@ -91,7 +95,7 @@ export function NotificationBell({
   return (
     <button
       type="button"
-      aria-label={count > 0 ? `${label}, ${count} unread` : label}
+      aria-label={count > 0 ? countLabel : label}
       {...tooltipProps(label)}
       onClick={onClick}
       className={cn(buttonClass(), 'relative w-11 px-0', className)}

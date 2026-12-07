@@ -2,30 +2,36 @@
 // download where it cannot (web); and, on desktop, the one thing that blocks a
 // first transcript: a speech model that is not downloaded yet.
 
-import { DESKTOP_DOWNLOADS, detectDesktopOs } from '@evidra/core';
+import { desktopDownload, detectDesktopOs } from '@evidra/core';
+import { useLocale, useMessages } from '@evidra/i18n';
 import { Button, buttonClass, chevronNudge, cn, Icon } from '@evidra/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { speechModelQuery } from '../data/speech-model';
+import { homeMessages } from '../messages/home';
 import type { SpeechModel } from '../platform';
 import { useServices } from '../services';
 import { useUiActions } from '../shell/ui-state';
 
 export function StartActions() {
+  const t = useMessages(homeMessages);
+  const locale = useLocale();
   const { recorder } = useServices().platform;
   const { openDialog } = useUiActions();
   if (!recorder) {
-    const download =
-      DESKTOP_DOWNLOADS[detectDesktopOs(navigator.userAgent, navigator.maxTouchPoints)];
+    const download = desktopDownload(
+      detectDesktopOs(navigator.userAgent, navigator.maxTouchPoints),
+      locale,
+    );
     return (
       <a
         href={download.url}
         rel="noreferrer"
         className={buttonClass('primary')}
-        title={`${download.requirements}. Always the newest version.`}
+        title={t.start.downloadTitle(download.requirements)}
       >
         <Icon name="download" />
-        Download for {download.label}
+        {t.start.download(download.label)}
       </a>
     );
   }
@@ -36,14 +42,14 @@ export function StartActions() {
         icon="mic"
         onClick={() => openDialog({ id: 'new-meeting', method: 'record' })}
       >
-        Record
+        {t.record}
       </Button>
       <Button
         variant="secondary"
         icon="upload"
         onClick={() => openDialog({ id: 'new-meeting', method: 'upload' })}
       >
-        Upload a file
+        {t.start.upload}
       </Button>
     </div>
   );
@@ -56,16 +62,17 @@ export function SpeechModelReminder() {
 }
 
 function Reminder({ model }: { model: SpeechModel }) {
+  const t = useMessages(homeMessages).start;
   const { data: status } = useQuery(speechModelQuery(model));
   if (!status || status.state === 'ready') return null;
   return (
     <div className="mt-6 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warning-subtle py-2 pl-4 pr-2 text-sm text-warning">
       <span className="flex items-center gap-2">
         <Icon name="warning" className="h-4 w-4" />
-        Download the speech model before your first transcript.
+        {t.speechModel}
       </span>
       <Link to="/settings" className={cn(buttonClass(), 'group text-ink hover:bg-surface/60')}>
-        Open Settings
+        {t.openSettings}
         <Icon name="arrow" className={chevronNudge} />
       </Link>
     </div>

@@ -3,7 +3,9 @@
 // navigation never shows a loading flash for data the loader already has.
 
 import type { ActionItem, ActionItemPatch, Automation, IntegrationId, Profile } from '@evidra/core';
+import { getMessages } from '@evidra/i18n';
 import { queryOptions, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { meetingMessages } from '../messages/meeting';
 import { useServices } from '../services';
 
 export const keys = {
@@ -84,7 +86,10 @@ export function useSaveSummary(meetingId: string) {
   return useMutation({
     mutationFn: async (text: string) => {
       const summary = await repository.saveSummary(meetingId, text);
-      await repository.logActivity(meetingId, `Summary edited by you · Version ${summary.version}`);
+      await repository.logActivity(
+        meetingId,
+        getMessages(meetingMessages).activity.summaryEdited(summary.version),
+      );
       return summary;
     },
     onSuccess: (summary) => {

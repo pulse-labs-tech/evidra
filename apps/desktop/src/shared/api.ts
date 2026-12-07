@@ -31,6 +31,8 @@ export const recordingUrl = (recordingId: string) =>
 export const MAX_PEAK_BARS = 512;
 /** The renderer learns the OS account name from this argument (sandboxed preloads have argv). */
 export const USER_ARG = '--evidra-user=';
+/** The OS's preferred languages, as JSON, in the same way. */
+export const LANGUAGES_ARG = '--evidra-languages=';
 
 /** Capture format: 16 kHz mono float32 in [-1, 1] (what whisper.cpp expects). */
 export const CAPTURE_SAMPLE_RATE = 16_000;
@@ -72,6 +74,8 @@ export type DesktopApi = {
   platform: NodeJS.Platform;
   /** the OS account name, the profile's starting name */
   userName: string;
+  /** the OS's preferred languages, most preferred first (BCP 47 tags); empty when unknown */
+  systemLanguages: readonly string[];
   /**
    * The workspace document, kept in a file in the app's data folder (localStorage is capped at
    * a few megabytes). Reads are synchronous; writes go to disk shortly after.

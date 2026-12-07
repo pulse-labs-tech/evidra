@@ -1,10 +1,17 @@
+import { useMessages } from '@evidra/i18n';
 import { Button, HoldToConfirm } from '@evidra/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { useDeleteMeeting } from '../data/queries';
+import { commonMessages } from '../messages/common';
+import { dialogMessages } from '../messages/dialogs';
 import { useServices } from '../services';
+import { useErrorText } from '../shell/error-text';
 import { useUiActions } from '../shell/ui-state';
 
 export function DeleteMeetingDialog({ meetingId, title }: { meetingId: string; title: string }) {
+  const t = useMessages(dialogMessages).delete;
+  const common = useMessages(commonMessages);
+  const errorText = useErrorText();
   const { closeDialog, notify } = useUiActions();
   const { platform } = useServices();
   const navigate = useNavigate();
@@ -12,32 +19,30 @@ export function DeleteMeetingDialog({ meetingId, title }: { meetingId: string; t
   return (
     <>
       <p className="text-sm leading-7 text-secondary">
-        “{title}” and its transcript, notes and activity
-        {platform.recordings ? ', and its recording,' : ''} are deleted from this device. This
-        cannot be undone.
+        {t.body(title, Boolean(platform.recordings))}
       </p>
       {remove.error && (
         <p role="alert" className="mt-3 text-sm text-danger">
-          {remove.error.message}
+          {errorText(remove.error)}
         </p>
       )}
       <div className="mt-6 flex justify-end gap-3">
-        <Button onClick={closeDialog}>Cancel</Button>
+        <Button onClick={closeDialog}>{common.cancel}</Button>
         <HoldToConfirm
-          confirmedLabel="Meeting deleted"
+          confirmedLabel={t.done}
           onConfirm={() =>
             // leave the meeting's page first, so it never renders a meeting that is gone
             void navigate({ to: '/meetings' }).then(() =>
               remove.mutate(meetingId, {
                 onSuccess: () => {
                   closeDialog();
-                  notify('Meeting deleted');
+                  notify(t.done);
                 },
               }),
             )
           }
         >
-          Hold to delete meeting
+          {t.hold}
         </HoldToConfirm>
       </div>
     </>

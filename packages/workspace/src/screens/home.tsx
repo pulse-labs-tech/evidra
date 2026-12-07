@@ -5,6 +5,7 @@
 // except what is in flight (the on-air dot while recording).
 
 import {
+  formatDate,
   formatDuration,
   formatMeetingDate,
   formatTime,
@@ -12,6 +13,7 @@ import {
   needsAttention,
   thisWeek,
 } from '@evidra/core';
+import { useLocale, useMessages } from '@evidra/i18n';
 import {
   Button,
   buttonClass,
@@ -33,6 +35,9 @@ import { EmptyMeetings } from '../components/empty-meetings';
 import { SpeechModelReminder, StartActions } from '../components/start-meeting';
 import { queries } from '../data/queries';
 import { sourceGlyph } from '../meeting/source-glyph';
+import { commonMessages } from '../messages/common';
+import { homeMessages } from '../messages/home';
+import { shellMessages } from '../messages/shell';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { useUiActions } from '../shell/ui-state';
@@ -52,11 +57,9 @@ export const homeRoute = createRoute({
 /** meetings listed beside the latest one */
 const EARLIER = 5;
 
-const dayName = (d: Date) => d.toLocaleDateString('en-US', { weekday: 'long' });
-const monthDay = (d: Date) => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
 function HomeScreen() {
+  const t = useMessages(homeMessages);
+  const locale = useLocale();
   const services = useServices();
   const { openDialog } = useUiActions();
   const capture = useCaptureStatus();
@@ -79,17 +82,17 @@ function HomeScreen() {
       <header className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6 border-b border-line pb-8">
         <div className="min-w-0">
           <h1 className="text-4xl font-semibold leading-[1.05] tracking-[-0.04em] sm:text-5xl">
-            {dayName(now)}, <br />
-            <span className="text-secondary">{monthDay(now)}</span>
+            {formatDate(now, locale, 'weekday')}, <br />
+            <span className="text-secondary">{formatDate(now, locale, 'longDate')}</span>
           </h1>
           <p className="mt-4 text-sm leading-6 text-secondary">
             {week.count > 0
-              ? `${plural(week.count, 'meeting')} this week, ${formatDuration(week.minutes)} of conversation.`
+              ? t.weekSummary(week.count, formatDuration(week.minutes, locale))
               : meetings.length > 0
-                ? 'No meetings yet this week.'
+                ? t.noMeetingsThisWeek
                 : recorder
-                  ? 'Record a meeting or upload one; it is transcribed on this computer.'
-                  : 'Meetings are recorded and transcribed in the desktop app, on your computer.'}
+                  ? t.introDevice
+                  : t.introBrowser}
           </p>
         </div>
         <StartActions />
@@ -109,9 +112,7 @@ function HomeScreen() {
             <Icon name="users" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-ink">
-              {open} action {open === 1 ? 'item needs' : 'items need'} an owner or a due date
-            </span>
+            <span className="block text-sm font-semibold text-ink">{t.openItems(open)}</span>
             <span className="mt-1 block truncate text-sm text-secondary">{openMeeting.title}</span>
           </span>
           <Icon name="chevron" className={chevronNudge} />
@@ -124,11 +125,9 @@ function HomeScreen() {
           {rest.length > 0 && <Earlier meetings={rest.slice(0, EARLIER)} total={meetings.length} />}
         </div>
       ) : (
-        <EmptyMeetings title="No meetings yet" className="mt-10">
+        <EmptyMeetings title={t.empty.title} className="mt-10">
           <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-secondary">
-            {recorder
-              ? 'Your first meeting will appear here, word for word.'
-              : 'Meetings recorded in the desktop app stay on that computer; this browser has none.'}
+            {recorder ? t.empty.device : t.empty.browser}
           </p>
         </EmptyMeetings>
       )}
@@ -140,7 +139,7 @@ function HomeScreen() {
           onClick={() => openDialog({ id: 'new-meeting', method: 'record' })}
           className="fixed bottom-24 right-4 z-30 min-h-14 rounded-lg px-5 shadow-menu md:hidden"
         >
-          Record
+          {t.record}
         </Button>
       )}
     </>
@@ -149,6 +148,9 @@ function HomeScreen() {
 
 /** A recording or a transcription in progress: the one thing on Home that moves. */
 function InFlight() {
+  const t = useMessages(homeMessages);
+  const shell = useMessages(shellMessages);
+  const common = useMessages(commonMessages);
   const capture = useCaptureStatus();
   const { openDialog } = useUiActions();
   if (capture.recording)
@@ -163,15 +165,15 @@ function InFlight() {
         />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">
-            {capture.title || 'Untitled meeting'}
+            {capture.title || common.untitledMeeting}
           </span>
           <span className="text-xs text-secondary">
-            {capture.paused ? 'Paused' : 'Recording'} ·{' '}
+            {capture.paused ? shell.paused : shell.recording} ·{' '}
             <CaptureClock className="font-mono tabular-nums" />
           </span>
         </span>
         <Link to="/capture/live" className={buttonClass('primary')}>
-          Return to recording
+          {shell.returnToRecording}
         </Link>
       </div>
     );
@@ -187,16 +189,16 @@ function InFlight() {
       />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">
-          {capture.title || 'Your meeting'}
+          {capture.title || common.yourMeeting}
         </span>
         <span className="text-xs text-secondary">
           {capture.failed ? (
-            'Transcription stopped'
+            t.inFlight.stopped
           ) : capture.ready ? (
-            'Transcript ready'
+            t.inFlight.ready
           ) : (
             <>
-              Transcribing ·{' '}
+              {t.inFlight.transcribing} ·{' '}
               <span className="font-mono tabular-nums">
                 <CaptureProgressValue />%
               </span>
@@ -209,7 +211,11 @@ function InFlight() {
         className="group"
         onClick={() => openDialog({ id: 'processing' })}
       >
-        {capture.failed ? 'See why' : capture.ready ? 'View result' : 'View progress'}
+        {capture.failed
+          ? t.inFlight.seeWhy
+          : capture.ready
+            ? t.inFlight.viewResult
+            : t.inFlight.viewProgress}
         <Icon name="arrow" className={chevronNudge} />
       </Button>
     </div>
@@ -218,6 +224,9 @@ function InFlight() {
 
 /** The newest meeting, large, opened on the first thing said in it. */
 function Latest({ meeting }: { meeting: Meeting }) {
+  const t = useMessages(homeMessages);
+  const common = useMessages(commonMessages);
+  const locale = useLocale();
   const services = useServices();
   const { data: segments } = useSuspenseQuery(queries.segments(services, meeting.id));
   const first = segments.find((s) => s.text.trim());
@@ -232,7 +241,8 @@ function Latest({ meeting }: { meeting: Meeting }) {
         </span>
         <span className="mt-5 flex items-center gap-2 text-sm text-secondary">
           <Icon name={sourceGlyph(meeting.tag)} className="h-4 w-4" />
-          {formatMeetingDate(meeting.startedAt)} · {formatDuration(meeting.durationMinutes)}
+          {formatMeetingDate(meeting.startedAt, locale)} ·{' '}
+          {formatDuration(meeting.durationMinutes, locale)}
         </span>
         <span
           id="latest-meeting"
@@ -247,7 +257,7 @@ function Latest({ meeting }: { meeting: Meeting }) {
             “{first.text.trim()}”
           </blockquote>
           <figcaption className="mt-2 text-sm text-secondary">
-            {first.speaker} at{' '}
+            {t.quoteAt(common.speaker(first.speaker))}{' '}
             <Link
               to="/meetings/$meetingId"
               params={{ meetingId: meeting.id }}
@@ -264,10 +274,12 @@ function Latest({ meeting }: { meeting: Meeting }) {
 }
 
 function Earlier({ meetings, total }: { meetings: Meeting[]; total: number }) {
+  const t = useMessages(homeMessages);
+  const locale = useLocale();
   return (
     <section aria-labelledby="earlier-meetings" className="min-w-0">
       <Heading className="mb-3" level={2}>
-        <span id="earlier-meetings">Earlier</span>
+        <span id="earlier-meetings">{t.earlier}</span>
       </Heading>
       <ol className="divide-y divide-line border-y border-line">
         {meetings.map((m) => (
@@ -286,7 +298,8 @@ function Earlier({ meetings, total }: { meetings: Meeting[]; total: number }) {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-ink">{m.title}</span>
                 <span className="mt-0.5 block text-xs text-secondary">
-                  {formatMeetingDate(m.startedAt)} · {formatDuration(m.durationMinutes)}
+                  {formatMeetingDate(m.startedAt, locale)} ·{' '}
+                  {formatDuration(m.durationMinutes, locale)}
                 </span>
               </span>
               <Icon name="chevron" className={cn(chevronNudge, 'h-4 w-4')} />
@@ -295,7 +308,7 @@ function Earlier({ meetings, total }: { meetings: Meeting[]; total: number }) {
         ))}
       </ol>
       <Link to="/meetings" className={cn(buttonClass(), 'group -ml-3 mt-3')}>
-        All {total} meetings
+        {t.allMeetings(total)}
         <Icon name="arrow" className={chevronNudge} />
       </Link>
     </section>

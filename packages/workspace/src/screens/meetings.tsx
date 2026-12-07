@@ -2,6 +2,7 @@
 // survive reloads and can be shared.
 
 import { formatMeetingDate } from '@evidra/core';
+import { useLocale, useMessages } from '@evidra/i18n';
 import {
   Button,
   cardLink,
@@ -20,6 +21,9 @@ import { EmptyMeetings } from '../components/empty-meetings';
 import { queries } from '../data/queries';
 import { matchesMeeting } from '../dialogs/search';
 import { MeetingCard } from '../meeting/meeting-card';
+import { commonMessages } from '../messages/common';
+import { meetingsMessages } from '../messages/meetings';
+import { shellMessages } from '../messages/shell';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { PageTitle } from '../shell/page-title';
@@ -40,12 +44,15 @@ export const meetingsRoute = createRoute({
   component: MeetingsScreen,
 });
 
-const VIEWS = [
-  { value: 'grid', label: 'Grid', icon: 'grid' },
-  { value: 'list', label: 'List', icon: 'list' },
-] as const;
-
 function MeetingsScreen() {
+  const t = useMessages(meetingsMessages);
+  const common = useMessages(commonMessages);
+  const shell = useMessages(shellMessages);
+  const locale = useLocale();
+  const views = [
+    { value: 'grid', label: t.grid, icon: 'grid' },
+    { value: 'list', label: t.list, icon: 'list' },
+  ] as const;
   const services = useServices();
   const { q, view } = meetingsRoute.useSearch();
   const navigate = meetingsRoute.useNavigate();
@@ -58,22 +65,17 @@ function MeetingsScreen() {
 
   return (
     <>
-      <PageTitle
-        text="Meetings"
-        description="Browse conversations and return to the evidence behind every decision."
-      />
+      <PageTitle text={t.title} description={t.description} />
       {!meetings.length && (
-        <EmptyMeetings title="No meetings yet" className="mt-5">
-          <p className="mt-2 text-sm text-secondary">
-            Record a meeting or upload a recording; it is transcribed on this device.
-          </p>
+        <EmptyMeetings title={t.empty.title} className="mt-5">
+          <p className="mt-2 text-sm text-secondary">{t.empty.body}</p>
           <Button
             variant="primary"
             icon="plus"
             className="mt-5"
             onClick={() => openDialog({ id: 'new-meeting' })}
           >
-            New meeting
+            {shell.newMeeting}
           </Button>
         </EmptyMeetings>
       )}
@@ -84,21 +86,21 @@ function MeetingsScreen() {
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary"
           />
           <Input
-            aria-label="Search meetings"
-            placeholder="Search by title, participant, or project"
+            aria-label={t.searchLabel}
+            placeholder={t.searchPlaceholder}
             className="w-full pl-9"
             value={q}
             onChange={(e) => setSearch({ q: e.target.value })}
           />
         </div>
         {q && (
-          <Button onClick={() => setSearch({ q: '' })} aria-label="Clear search" icon="close" />
+          <Button onClick={() => setSearch({ q: '' })} aria-label={t.clearSearch} icon="close" />
         )}
         <div className="ml-auto shrink-0">
           <Segmented
-            label="View"
+            label={t.view}
             labelClass="sr-only"
-            options={[...VIEWS]}
+            options={[...views]}
             value={view}
             onChange={(v) => setSearch({ view: ViewSchema.parse(v) })}
           />
@@ -125,8 +127,10 @@ function MeetingsScreen() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold text-ink">{m.title}</span>
                 <span className="mt-1.5 block truncate text-sm font-normal text-secondary">
-                  {formatMeetingDate(m.startedAt)} · {m.durationMinutes} min ·{' '}
-                  {m.participants.length ? `${m.participants.length} participants` : m.tag}
+                  {formatMeetingDate(m.startedAt, locale)} · {t.minutes(m.durationMinutes)} ·{' '}
+                  {m.participants.length
+                    ? common.participants(m.participants.length)
+                    : common.tag(m.tag)}
                 </span>
               </span>
               <Icon name="chevron" className={chevronNudge} />
@@ -135,9 +139,7 @@ function MeetingsScreen() {
         </div>
       )}
       {!results.length && meetings.length > 0 && (
-        <p className="p-10 text-center text-sm text-secondary">
-          No meetings match this search. Try another title or participant.
-        </p>
+        <p className="p-10 text-center text-sm text-secondary">{t.noMatch}</p>
       )}
     </>
   );

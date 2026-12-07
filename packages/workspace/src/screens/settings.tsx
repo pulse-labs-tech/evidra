@@ -1,22 +1,24 @@
-import { type Profile, TranscriptLanguageSchema, type TranscriptLanguage } from '@evidra/core';
+import {
+  isLocale,
+  LOCALE_NAMES,
+  LOCALES,
+  type Profile,
+  TranscriptLanguageSchema,
+} from '@evidra/core';
+import { setLocalePreference, useLocalePreference, useMessages } from '@evidra/i18n';
 import { Button, field, Heading, Input, Panel, Segmented, Select } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { SpeechModelPanel } from '../components/speech-model-panel';
 import { queries, useSaveProfile } from '../data/queries';
+import { settingsMessages } from '../messages/settings';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { PageTitle } from '../shell/page-title';
 import { useTheme } from '../shell/theme';
 import { type TranscriptSize, useTranscriptSize } from '../shell/transcript-size';
 import { useUiActions } from '../shell/ui-state';
-
-const LANGUAGES: Record<TranscriptLanguage, string> = {
-  auto: 'Auto detect',
-  vi: 'Tiếng Việt',
-  en: 'English',
-};
 
 export const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -25,6 +27,7 @@ export const settingsRoute = createRoute({
 });
 
 function SettingsScreen() {
+  const t = useMessages(settingsMessages);
   const services = useServices();
   const { dark, toggle } = useTheme();
   const { size, setSize } = useTranscriptSize();
@@ -35,22 +38,19 @@ function SettingsScreen() {
 
   return (
     <>
-      <PageTitle
-        text="Settings"
-        description="Your workspace, recording preferences, and privacy."
-      />
+      <PageTitle text={t.title} description={t.description} />
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel className="p-6">
-          <Heading>Profile & workspace</Heading>
+          <Heading>{t.profile.title}</Heading>
           <form
             className="mt-5 space-y-5"
             onSubmit={(e) => {
               e.preventDefault();
-              saveProfile.mutate(profile, { onSuccess: () => notify('Preferences saved') });
+              saveProfile.mutate(profile, { onSuccess: () => notify(t.profile.saved) });
             }}
           >
             <label className="block text-sm font-medium">
-              Full name
+              {t.profile.name}
               <Input
                 required
                 autoComplete="name"
@@ -60,7 +60,7 @@ function SettingsScreen() {
               />
             </label>
             <label className="block text-sm font-medium">
-              Workspace name
+              {t.profile.workspace}
               <Input
                 required
                 autoComplete="organization"
@@ -72,15 +72,14 @@ function SettingsScreen() {
             {services.platform.speechModel ? (
               // on device, PhoWhisper is the only model: there is nothing to choose
               <div className="text-sm">
-                <p className="font-medium">Transcript language</p>
+                <p className="font-medium">{t.transcriptLanguage.label}</p>
                 <p className="mt-2 leading-6 text-secondary">
-                  Tiếng Việt. {services.platform.speechModel.name} recognizes Vietnamese only;
-                  English words in a Vietnamese meeting may come out wrong.
+                  {t.transcriptLanguage.device(services.platform.speechModel.name)}
                 </p>
               </div>
             ) : (
               <label className="block text-sm font-medium">
-                Transcript language
+                {t.transcriptLanguage.label}
                 <Select
                   className={`${field} mt-2 w-full`}
                   value={profile.language}
@@ -93,14 +92,14 @@ function SettingsScreen() {
                 >
                   {TranscriptLanguageSchema.options.map((l) => (
                     <option key={l} value={l}>
-                      {LANGUAGES[l]}
+                      {t.transcriptLanguage.options[l]}
                     </option>
                   ))}
                 </Select>
               </label>
             )}
             <Button type="submit" variant="primary" disabled={saveProfile.isPending}>
-              Save preferences
+              {t.profile.save}
             </Button>
           </form>
         </Panel>
@@ -109,44 +108,67 @@ function SettingsScreen() {
             <SpeechModelPanel model={services.platform.speechModel} />
           )}
           <Panel className="p-6">
-            <Heading>Appearance</Heading>
-            <p className="my-3 text-sm text-secondary">
-              Follows your system theme until you choose one here.
-            </p>
+            <Heading>{t.language.title}</Heading>
+            <p className="my-3 text-sm leading-6 text-secondary">{t.language.body}</p>
+            <AppLanguage />
+          </Panel>
+          <Panel className="p-6">
+            <Heading>{t.appearance.title}</Heading>
+            <p className="my-3 text-sm text-secondary">{t.appearance.theme}</p>
             <Button variant="secondary" icon={dark ? 'sun' : 'moon'} onClick={toggle}>
-              Use {dark ? 'light' : 'dark'} theme
+              {dark ? t.appearance.useLight : t.appearance.useDark}
             </Button>
             <div className="mt-5 border-t border-line pt-5">
-              <p className="text-sm font-medium">Transcript text size</p>
-              <p className="mb-3 mt-1 text-sm text-secondary">
-                Applies to live and saved transcripts on this device.
-              </p>
+              <p className="text-sm font-medium">{t.appearance.textSize}</p>
+              <p className="mb-3 mt-1 text-sm text-secondary">{t.appearance.textSizeBody}</p>
               <div className="w-fit">
                 <Segmented
-                  label="Transcript text size"
+                  label={t.appearance.textSize}
                   value={size}
                   onChange={(next) => setSize(next as TranscriptSize)}
                   options={[
-                    { value: 'standard', label: 'Standard' },
-                    { value: 'large', label: 'Large' },
+                    { value: 'standard', label: t.appearance.standard },
+                    { value: 'large', label: t.appearance.large },
                   ]}
                 />
               </div>
             </div>
           </Panel>
           <Panel className="p-6">
-            <Heading>Privacy & storage</Heading>
-            <p className="my-3 text-sm leading-6 text-secondary">
-              {
-                'Meetings, recordings, transcripts and notes are stored on this device only. Nothing is synced or uploaded.'
-              }
-            </p>
+            <Heading>{t.privacy.title}</Heading>
+            <p className="my-3 text-sm leading-6 text-secondary">{t.privacy.body}</p>
             <Button variant="secondary" onClick={() => openDialog({ id: 'reset-local-data' })}>
-              Delete all meetings
+              {t.privacy.delete}
             </Button>
           </Panel>
         </div>
       </div>
     </>
+  );
+}
+
+/** The app's language: the system's, or one chosen here. Applies at once, no reload. */
+function AppLanguage() {
+  const t = useMessages(settingsMessages).language;
+  const preference = useLocalePreference();
+  return (
+    <label className="block text-sm font-medium">
+      <span className="sr-only">{t.label}</span>
+      <Select
+        className={`${field} w-full`}
+        value={preference}
+        onChange={(e) => {
+          const next = e.target.value;
+          if (next === 'system' || isLocale(next)) setLocalePreference(next);
+        }}
+      >
+        <option value="system">{t.system}</option>
+        {LOCALES.map((l) => (
+          <option key={l} value={l} lang={l}>
+            {LOCALE_NAMES[l]}
+          </option>
+        ))}
+      </Select>
+    </label>
   );
 }

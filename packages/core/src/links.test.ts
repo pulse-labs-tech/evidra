@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DESKTOP_DOWNLOADS, detectDesktopOs } from './links';
+import { DESKTOP_DOWNLOADS, desktopDownload, detectDesktopOs } from './links';
+import { LOCALES } from './locale';
 
 const ua = {
   win: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36',
@@ -44,12 +45,28 @@ describe('DESKTOP_DOWNLOADS', () => {
     for (const url of files) expect(url).toContain('/releases/download/desktop-latest/');
   });
 
-  it('gives every system install steps, since none of the installers is signed yet', () => {
-    for (const d of Object.values(DESKTOP_DOWNLOADS)) expect(d.steps.length).toBeGreaterThan(20);
-  });
-
   it('offers one Linux file, the .deb, which a double-click installs', () => {
     expect(DESKTOP_DOWNLOADS.linux.url).toMatch(/.deb$/);
     expect(DESKTOP_DOWNLOADS.linux.others).toEqual([]);
+  });
+});
+
+describe('desktopDownload', () => {
+  it('gives every system install steps in every language, since no installer is signed yet', () => {
+    for (const locale of LOCALES) {
+      for (const os of ['windows', 'mac', 'linux'] as const) {
+        const d = desktopDownload(os, locale);
+        expect(d.steps.length).toBeGreaterThan(20);
+        expect(d.requirements).not.toBe('');
+        expect(d.url).toBe(DESKTOP_DOWNLOADS[os].url);
+      }
+    }
+  });
+
+  it('words the other files in the person’s language, with the same links', () => {
+    expect(desktopDownload('mac', 'en').others).toEqual([
+      { label: 'Intel Mac', url: DESKTOP_DOWNLOADS.mac.others[0]!.url },
+    ]);
+    expect(desktopDownload('mac', 'vi').others[0]!.label).toBe('Mac Intel');
   });
 });

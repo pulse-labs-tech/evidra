@@ -1,21 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { exportFileName } from './export';
 import type { Meeting } from './schemas';
-import { describeStep, destinationFor, moveStep } from './workflow';
+import { DESTINATION_IDS, destinationFor, moveStep, WORKFLOW_DESTINATIONS } from './workflow';
 
 describe('workflow steps', () => {
-  it('describes a step in words', () => {
-    expect(describeStep({ action: 'create-tasks', destination: 'jira' })).toBe(
-      'Create tasks in Jira',
-    );
-    expect(describeStep({ action: 'send-summary', destination: 'telegram' })).toBe(
-      'Send the summary to Telegram',
-    );
-  });
-
   it('keeps a destination that fits a new action, else picks the first that does', () => {
     expect(destinationFor('create-tasks', 'linear')).toBe('linear');
     expect(destinationFor('send-summary', 'jira')).toBe('slack');
+  });
+
+  it('lists every destination once, tasks first, as the Integrations page shows them', () => {
+    expect(DESTINATION_IDS).toEqual(['jira', 'linear', 'notion', 'slack', 'telegram', 'email']);
+    expect(new Set(DESTINATION_IDS).size).toBe(DESTINATION_IDS.length);
+    expect(WORKFLOW_DESTINATIONS['create-tasks']).toContain('jira');
   });
 
   it('moves a step up or down, never past the ends', () => {

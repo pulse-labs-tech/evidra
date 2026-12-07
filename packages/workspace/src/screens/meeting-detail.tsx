@@ -8,6 +8,7 @@ import {
   isOnDeviceMeeting,
   meetingToMarkdown,
 } from '@evidra/core';
+import { useLocale, useMessages } from '@evidra/i18n';
 import {
   Avatar,
   Badge,
@@ -33,16 +34,21 @@ import { MiniPlayer } from '../meeting/mini-player';
 import { NotesTab } from '../meeting/notes-tab';
 import { OverviewTab } from '../meeting/overview-tab';
 import { sourceGlyph } from '../meeting/source-glyph';
-import { DETAIL_TABS, type DetailTab, DetailTabSchema, tabFromLabel } from '../meeting/tabs';
+import {
+  DETAIL_TABS,
+  type DetailTab,
+  DetailTabSchema,
+  SIDE_TABS,
+  toDetailTab,
+} from '../meeting/tabs';
 import { TranscriptTab } from '../meeting/transcript-tab';
 import { usePlayback } from '../meeting/use-playback';
+import { commonMessages } from '../messages/common';
+import { meetingMessages } from '../messages/meeting';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { useUiActions } from '../shell/ui-state';
 import { useWide } from '../shell/use-wide';
-
-/** the tabs beside the transcript, where "Transcript" is its own column */
-const SIDE_TABS = (Object.keys(DETAIL_TABS) as DetailTab[]).filter((k) => k !== 'transcript');
 
 export const meetingRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -62,6 +68,9 @@ export const meetingRoute = createRoute({
 });
 
 function MeetingDetailScreen() {
+  const msg = useMessages(meetingMessages);
+  const common = useMessages(commonMessages);
+  const locale = useLocale();
   const services = useServices();
   const { recordings } = services.platform;
   const queryClient = useQueryClient();
@@ -108,11 +117,8 @@ function MeetingDetailScreen() {
       {current === 'overview' && <OverviewTab meeting={m} segments={segments} onCite={cite} />}
       {current === 'actions' && (
         <>
-          <Heading>Action items</Heading>
-          <p className="mt-4 max-w-prose text-sm leading-6 text-secondary">
-            Action items are extracted by AI, which is not connected yet. Use Notes to keep your
-            own, and “Save to notes” in the transcript to quote a passage with its time.
-          </p>
+          <Heading>{msg.actions.title}</Heading>
+          <p className="mt-4 max-w-prose text-sm leading-6 text-secondary">{msg.actions.body}</p>
         </>
       )}
       {current === 'notes' && <NotesTab meetingId={meetingId} />}
@@ -137,28 +143,26 @@ function MeetingDetailScreen() {
   const details = (
     <>
       <Panel className="p-5">
-        <Heading level={3}>Participants</Heading>
+        <Heading level={3}>{msg.participants.title}</Heading>
         {!m.participants.length && (
-          <p className="mt-4 text-sm text-secondary">Speakers are not identified yet.</p>
+          <p className="mt-4 text-sm text-secondary">{msg.participants.none}</p>
         )}
         <ul className="mt-4 space-y-3">
           {m.participants.map((n) => (
             <li key={n} className="flex items-center gap-3 text-sm">
-              <Avatar name={n} />
-              {n}
+              <Avatar name={common.speaker(n)} />
+              {common.speaker(n)}
             </li>
           ))}
         </ul>
       </Panel>
       <Panel className="p-5">
-        <Heading level={3}>Processing status</Heading>
+        <Heading level={3}>{msg.processing.title}</Heading>
         <p className="mt-4 flex gap-2 text-sm">
           <Icon name="check" className="text-success" />
-          Transcribed on this device
+          {msg.processing.done}
         </p>
-        <p className="mt-2 text-sm leading-6 text-secondary">
-          Speakers, summary and action items are not connected yet.
-        </p>
+        <p className="mt-2 text-sm leading-6 text-secondary">{msg.processing.pending}</p>
       </Panel>
     </>
   );
@@ -167,10 +171,10 @@ function MeetingDetailScreen() {
     const summary = await queryClient.ensureQueryData(queries.summary(services, meetingId));
     const result = await services.platform.saveFile(
       exportFileName(m),
-      meetingToMarkdown(m, summary, segments),
+      meetingToMarkdown(m, summary, segments, locale),
       'text/markdown',
     );
-    if (result === 'saved') notify('Meeting exported as Markdown');
+    if (result === 'saved') notify(msg.exported);
   };
 
   return (
@@ -180,7 +184,7 @@ function MeetingDetailScreen() {
           name="chevron"
           className="h-4 w-4 rotate-180 transition-transform duration-150 group-hover:-translate-x-0.5"
         />
-        Meetings
+        {msg.back}
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-1 items-start gap-5">
@@ -191,28 +195,28 @@ function MeetingDetailScreen() {
             {/* keyed: a rename form opened on one meeting never carries over to another */}
             <MeetingTitle key={meetingId} meetingId={meetingId} title={m.title} />
             <div className="mb-6 mt-3 flex flex-wrap items-center gap-3 text-sm text-secondary">
-              <span>{formatMeetingDate(m.startedAt)}</span>
+              <span>{formatMeetingDate(m.startedAt, locale)}</span>
               <span aria-hidden="true">·</span>
-              <span>{m.durationMinutes} min</span>
+              <span>{msg.minutes(m.durationMinutes)}</span>
               {m.participants.length > 0 && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>{m.participants.length} participants</span>
+                  <span>{common.participants(m.participants.length)}</span>
                 </>
               )}
-              <Badge icon={sourceGlyph(m.tag)}>{m.tag}</Badge>
-              <Badge icon="shield">Stored on this device</Badge>
+              <Badge icon={sourceGlyph(m.tag)}>{common.tag(m.tag)}</Badge>
+              <Badge icon="shield">{msg.storedOnDevice}</Badge>
             </div>
           </div>
         </div>
         <div className="flex gap-2">
           <Button variant="secondary" icon="upload" onClick={() => void exportMeeting()}>
-            Export
+            {msg.export}
           </Button>
           <Button
             variant="secondary"
             icon="trash"
-            aria-label="Delete meeting"
+            aria-label={msg.deleteMeeting}
             onClick={() => openDialog({ id: 'delete-meeting', meetingId, title: m.title })}
           />
         </div>
@@ -223,8 +227,8 @@ function MeetingDetailScreen() {
         <div className="mt-6 grid items-start gap-5 xl:grid-cols-2">
           <Panel className="p-5 sm:p-6">
             <div className="mb-5 flex flex-wrap items-center gap-3">
-              <Heading className="flex-1">Transcript</Heading>
-              <Badge icon="file">Original source</Badge>
+              <Heading className="flex-1">{msg.tabs.transcript}</Heading>
+              <Badge icon="file">{msg.originalSource}</Badge>
             </div>
             <div className="max-h-[calc(100dvh-16rem)] overflow-y-auto pr-1">
               <TranscriptTab
@@ -243,14 +247,16 @@ function MeetingDetailScreen() {
               className="static"
               playback={playback}
               peaks={src ? (peaks ?? undefined) : undefined}
-              note="Played from the recording on this device."
+              note={msg.playerNote}
             />
             <Panel className="overflow-hidden">
               <div className="border-b border-line px-4 pt-2">
                 <Tabs
-                  values={SIDE_TABS.map((k) => DETAIL_TABS[k])}
-                  value={DETAIL_TABS[sideTab]}
-                  change={(label) => void setTab(tabFromLabel(label))}
+                  label={msg.tabsLabel}
+                  values={SIDE_TABS}
+                  labels={msg.tabs}
+                  value={sideTab}
+                  change={(next) => void setTab(toDetailTab(next))}
                 />
               </div>
               <div className="p-5 sm:p-6">{tabContent(sideTab)}</div>
@@ -261,9 +267,11 @@ function MeetingDetailScreen() {
       ) : (
         <>
           <Tabs
-            values={Object.values(DETAIL_TABS)}
-            value={DETAIL_TABS[tab]}
-            change={(label) => void setTab(tabFromLabel(label))}
+            label={msg.tabsLabel}
+            values={DETAIL_TABS}
+            labels={msg.tabs}
+            value={tab}
+            change={(next) => void setTab(toDetailTab(next))}
           />
           <div className="mt-6 grid items-start gap-5">
             <Panel className="p-5 sm:p-6">{tabContent(tab)}</Panel>
@@ -277,6 +285,8 @@ function MeetingDetailScreen() {
 
 /** The title, with a rename form in its place while editing. */
 function MeetingTitle({ meetingId, title }: { meetingId: string; title: string }) {
+  const msg = useMessages(meetingMessages);
+  const common = useMessages(commonMessages);
   const rename = useRenameMeeting(meetingId);
   const [draft, setDraft] = useState<string | null>(null);
   if (draft === null) {
@@ -287,7 +297,7 @@ function MeetingTitle({ meetingId, title }: { meetingId: string; title: string }
         </Heading>
         <Button
           icon="edit"
-          aria-label="Rename meeting"
+          aria-label={msg.rename}
           className="-my-1.5 shrink-0 text-secondary"
           onClick={() => setDraft(title)}
         />
@@ -304,7 +314,7 @@ function MeetingTitle({ meetingId, title }: { meetingId: string; title: string }
       }}
     >
       <Input
-        aria-label="Meeting title"
+        aria-label={msg.titleLabel}
         autoFocus
         required
         maxLength={200}
@@ -319,10 +329,10 @@ function MeetingTitle({ meetingId, title }: { meetingId: string; title: string }
         }}
       />
       <Button type="submit" variant="primary" disabled={rename.isPending}>
-        Save
+        {common.save}
       </Button>
       <Button type="button" onClick={() => setDraft(null)}>
-        Cancel
+        {common.cancel}
       </Button>
     </form>
   );

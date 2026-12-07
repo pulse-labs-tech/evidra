@@ -5,8 +5,10 @@
 // chip is "on air" (it goes grey while paused), pause/resume is the accent's
 // tonal control, and stopping is the solid red action.
 
+import { useMessages } from '@evidra/i18n';
 import { Button, cn } from '@evidra/ui';
 import type { ReactNode } from 'react';
+import { captureMessages } from '../messages/capture';
 import { CaptureClock } from './capture-clock';
 
 const BAR_DELAYS = [0, -0.42, -0.18, -0.7, -0.3];
@@ -43,10 +45,11 @@ export function RecordingControls({
   onTogglePause: () => void;
   onStop: () => void;
 }) {
+  const t = useMessages(captureMessages).controls;
   return (
     <div
       role="region"
-      aria-label="Recording controls"
+      aria-label={t.label}
       className="sticky bottom-24 z-10 mx-auto mt-4 flex w-full flex-wrap items-center justify-center gap-2 rounded-3xl border border-line-strong bg-surface p-2 shadow-menu sm:w-fit sm:rounded-full md:bottom-6"
     >
       <div
@@ -65,7 +68,7 @@ export function RecordingControls({
         {meter ?? <LevelBars paused={paused} />}
       </div>
       <Button icon="bookmark" variant="secondary" className="rounded-full" onClick={onBookmark}>
-        Bookmark
+        {t.bookmark}
       </Button>
       <Button
         icon={paused ? 'play' : 'pause'}
@@ -74,11 +77,11 @@ export function RecordingControls({
         aria-pressed={paused}
         onClick={onTogglePause}
       >
-        {paused ? 'Resume' : 'Pause'}
+        {paused ? t.resume : t.pause}
       </Button>
       <Button variant="danger" className="rounded-full px-4" onClick={onStop}>
         <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-sm bg-current" />
-        Stop & review
+        {t.stop}
       </Button>
     </div>
   );
