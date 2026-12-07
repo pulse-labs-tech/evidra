@@ -263,3 +263,7 @@ export function createLocalRepository({
 /** Action items nobody owns yet or with no due date: the "needs attention" count. */
 export const needsAttention = (items: ActionItem[]) =>
   items.filter((a) => !a.done && (!a.owner || !a.due)).length;
+
+/** Share of action items that are done, 0–100; null when there are none to measure. */
+export const doneRate = (items: Pick<ActionItem, 'done'>[]): number | null =>
+  items.length ? Math.round((items.filter((a) => a.done).length / items.length) * 100) : null;

@@ -85,3 +85,28 @@ export function thisWeek(
   }
   return { count, minutes };
 }
+
+export type MonthTotal = { count: number; minutes: number };
+
+/** Meetings and minutes in each month (January → December, local time) of that year. */
+export function monthlyActivity(
+  meetings: Pick<Meeting, 'startedAt' | 'durationMinutes'>[],
+  year: number,
+): MonthTotal[] {
+  const months = Array.from({ length: 12 }, (): MonthTotal => ({ count: 0, minutes: 0 }));
+  for (const m of meetings) {
+    const at = new Date(m.startedAt);
+    if (at.getFullYear() !== year) continue;
+    const month = months[at.getMonth()]!;
+    month.count++;
+    month.minutes += m.durationMinutes;
+  }
+  return months;
+}
+
+/** The years that have meetings, newest first; always includes the current one. */
+export function meetingYears(meetings: Pick<Meeting, 'startedAt'>[], now = new Date()): number[] {
+  const years = new Set([now.getFullYear()]);
+  for (const m of meetings) years.add(new Date(m.startedAt).getFullYear());
+  return [...years].sort((a, b) => b - a);
+}

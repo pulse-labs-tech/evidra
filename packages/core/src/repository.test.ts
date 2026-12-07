@@ -4,6 +4,7 @@ import { createSampleWorkspace } from './fixtures';
 import {
   createLocalRepository,
   memoryStorage,
+  doneRate,
   needsAttention,
   NotFoundError,
   StorageError,
@@ -256,5 +257,13 @@ describe('createLocalRepository (older data)', () => {
     const { repo, storage } = setup();
     await repo.saveProfile({ name: 'Tuan', workspace: 'Pulse', language: 'vi' });
     expect((await setup(storage).repo.getProfile()).name).toBe('Tuan');
+  });
+});
+
+describe('doneRate', () => {
+  it('is the rounded share of finished items, or null with none', () => {
+    expect(doneRate([])).toBeNull();
+    expect(doneRate([{ done: true }, { done: false }, { done: false }])).toBe(33);
+    expect(doneRate([{ done: true }])).toBe(100);
   });
 });

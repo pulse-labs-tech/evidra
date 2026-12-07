@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { dailyActivity, thisWeek, weeklyActivity, weekToDate } from './activity';
+import {
+  dailyActivity,
+  meetingYears,
+  monthlyActivity,
+  thisWeek,
+  weeklyActivity,
+  weekToDate,
+} from './activity';
 
 // Wednesday
 const NOW = new Date('2026-12-02T15:00:00');
@@ -76,5 +83,37 @@ describe('thisWeek', () => {
 
   it('is empty without meetings', () => {
     expect(thisWeek([], NOW)).toEqual({ count: 0, minutes: 0 });
+  });
+});
+
+describe('monthlyActivity', () => {
+  const at = (iso: string, durationMinutes: number) => ({ startedAt: iso, durationMinutes });
+
+  it('totals meetings and minutes per month of the year, January first', () => {
+    const months = monthlyActivity(
+      [
+        at('2026-01-05T10:00:00', 30),
+        at('2026-01-20T10:00:00', 15),
+        at('2026-12-07T09:00:00', 60),
+        at('2025-12-31T09:00:00', 99),
+      ],
+      2026,
+    );
+    expect(months).toHaveLength(12);
+    expect(months[0]).toEqual({ count: 2, minutes: 45 });
+    expect(months[11]).toEqual({ count: 1, minutes: 60 });
+    expect(months.slice(1, 11).every((m) => m.count === 0 && m.minutes === 0)).toBe(true);
+  });
+
+  it('is twelve empty months when nothing happened that year', () => {
+    expect(monthlyActivity([], 2026).every((m) => m.count === 0)).toBe(true);
+  });
+});
+
+describe('meetingYears', () => {
+  it('lists the years with meetings, newest first, and always the current one', () => {
+    const now = new Date(2026, 11, 7);
+    expect(meetingYears([{ startedAt: '2024-03-01T10:00:00' }], now)).toEqual([2026, 2024]);
+    expect(meetingYears([], now)).toEqual([2026]);
   });
 });
