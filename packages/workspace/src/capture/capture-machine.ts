@@ -3,7 +3,7 @@
 //   idle ──START(record|join|link)──▶ recording.running ⇄ recording.paused
 //     │                                   │ END
 //     └──START(upload)──────────────▶ processing ──DONE──▶ ready
-//                                         │ FAILED          ▲
+//                                         │ FAILED, CANCEL  ▲
 //                                         ▼                 │
 //                                       failed ──RETRY──────┘ (via processing)
 //
@@ -65,6 +65,8 @@ export const unavailableProcessing: ProcessMeeting = ({ onError }) => {
   return () => {};
 };
 
+export const CANCELLED = 'Transcription stopped.';
+
 const START_CAPTURE = [
   { guard: 'isUpload', target: 'processing', actions: 'begin' },
   { target: 'recording', actions: 'begin' },
@@ -101,6 +103,8 @@ type Events =
   | { type: 'DONE'; result: ProcessResult }
   | { type: 'FAILED'; message: string }
   | { type: 'RETRY' }
+  /** stop processing; the recording or upload is kept, so it can be tried again */
+  | { type: 'CANCEL' }
   | { type: 'DISMISS' };
 
 export const createCaptureMachine = (
@@ -237,6 +241,11 @@ export const createCaptureMachine = (
               error: ({ event }) => event.message,
               failedWhile: 'processing',
             }),
+          },
+          // leaving the state stops the processor (its cleanup cancels the transcription)
+          CANCEL: {
+            target: 'failed',
+            actions: assign({ error: CANCELLED, failedWhile: 'processing' }),
           },
         },
       },

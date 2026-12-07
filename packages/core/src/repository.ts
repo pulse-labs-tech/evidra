@@ -16,6 +16,7 @@ import {
   type Summary,
   type WorkspaceDocument,
   WorkspaceDocumentSchema,
+  defaultAfterConfirm,
 } from './schemas';
 
 export interface WorkspaceRepository {
@@ -73,9 +74,21 @@ export class NotFoundError extends Error {
   }
 }
 
-const STORAGE_KEY = 'evidra.workspace.v1';
+/** The device would not store the workspace (full, or storage unavailable): nothing changed. */
+export class StorageError extends Error {
+  constructor(cause: unknown) {
+    super('This change could not be saved: storage on this device is full or unavailable.', {
+      cause,
+    });
+    this.name = 'StorageError';
+  }
+}
 
-/** A workspace with nothing in it yet: no meetings, connections or workflow. */
+export const STORAGE_KEY = 'evidra.workspace.v1';
+
+const clone = <T>(value: T): T => structuredClone(value);
+
+/** A workspace with nothing in it yet: no meetings or connections, the example workflow off. */
 export const createEmptyWorkspace = (profile: Profile): WorkspaceDocument => ({
   version: 1,
   meetings: [],
@@ -86,7 +99,7 @@ export const createEmptyWorkspace = (profile: Profile): WorkspaceDocument => ({
   activity: [],
   profile,
   connections: [],
-  automation: { enabled: false, jiraSync: 'ok' },
+  automation: { enabled: false, afterConfirm: defaultAfterConfirm() },
 });
 
 export function createLocalRepository({
@@ -115,25 +128,29 @@ export function createLocalRepository({
     }
     return fresh();
   };
-  const write = (doc: WorkspaceDocument) => {
+  // A write that fails throws: a change the device did not keep must never look saved
+  // (it would be gone after a restart).
+  const write = (next: WorkspaceDocument) => {
     try {
-      storage.setItem(STORAGE_KEY, JSON.stringify(doc));
-    } catch {
-      // quota or private mode: the session keeps working in memory
+      storage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch (error) {
+      throw new StorageError(error);
     }
   };
   let doc = read();
+  // Changes apply to a copy, which replaces the document only once it is valid and stored.
   const update = <T>(change: (draft: WorkspaceDocument) => T): T => {
-    const result = change(doc);
-    doc = WorkspaceDocumentSchema.parse(doc);
-    write(doc);
+    const draft = structuredClone(doc);
+    const result = change(draft);
+    const next = WorkspaceDocumentSchema.parse(draft);
+    write(next);
+    doc = next;
     return result;
   };
-  const clone = <T>(value: T): T => structuredClone(value);
 
   return {
     listMeetings: async () =>
-      clone([...doc.meetings].sort((a, b) => b.startedAt.localeCompare(a.startedAt))),
+      clone(doc.meetings.toSorted((a, b) => b.startedAt.localeCompare(a.startedAt))),
     getMeeting: async (meetingId) => clone(doc.meetings.find((m) => m.id === meetingId) ?? null),
     listSegments: async (meetingId) =>
       clone(
@@ -236,8 +253,9 @@ export function createLocalRepository({
       }),
 
     resetLocalData: async () => {
-      doc = { ...fresh(), profile: doc.profile, connections: doc.connections };
-      write(doc);
+      const next = { ...fresh(), profile: doc.profile, connections: doc.connections };
+      write(next);
+      doc = next;
     },
   };
 }

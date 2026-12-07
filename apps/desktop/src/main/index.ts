@@ -35,13 +35,16 @@ import { APP_ORIGIN, registerAppScheme, serveRecordings, serveRenderer } from '.
 import { parseMeetingLink } from './meeting-link';
 import { createRecordingStore, type RecordingStore } from './recordings';
 import { createTranscriptionService } from './transcription';
+import { createWorkspaceFile, STORAGE_KEY_PATTERN, type WorkspaceFile } from './workspace-file';
 
 const DEV_URL = process.env['ELECTRON_RENDERER_URL'];
 const appUrl = DEV_URL ?? `${APP_ORIGIN}/`;
 
 registerAppScheme();
 
-if (!app.requestSingleInstanceLock()) app.quit();
+// a second launch hands its arguments to the first (second-instance) and starts nothing itself
+const primary = app.requestSingleInstanceLock();
+if (!primary) app.quit();
 // evidra:// links (from the browser extension) open this app
 if (!app.isDefaultProtocolClient('evidra')) app.setAsDefaultProtocolClient('evidra');
 // matches the installer's shortcuts (electron-builder appId), so the taskbar groups one app
@@ -68,6 +71,10 @@ const RecordingId = z.uuid();
 const CaptureChunk = z.object({
   recordingId: RecordingId,
   samples: z.instanceof(Float32Array).refine((s) => s.length > 0 && s.length <= MAX_CHUNK_SAMPLES),
+});
+const StorageSet = z.object({
+  key: z.string().regex(STORAGE_KEY_PATTERN),
+  value: z.string().max(500_000_000),
 });
 const PeaksRequest = z.object({
   recordingId: RecordingId,
@@ -143,7 +150,7 @@ function allowSystemAudio() {
   });
 }
 
-function registerIpc(recordings: RecordingStore) {
+function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
   const models = createModelStore(join(app.getPath('userData'), 'models'));
   const transcription = createTranscriptionService({
     workerPath: join(__dirname, 'stt-worker.js'),
@@ -163,6 +170,18 @@ function registerIpc(recordings: RecordingStore) {
     );
     return bytes ? { state: 'partial', bytes, total: totalBytes } : { state: 'missing' };
   };
+
+  // synchronous: the repository reads the workspace once, before the first screen
+  ipcMain.on(IPC.storageGet, (event, key: unknown) => {
+    const valid = trusted(event) && typeof key === 'string' && STORAGE_KEY_PATTERN.test(key);
+    event.returnValue = valid ? workspace.read(key) : null;
+  });
+
+  ipcMain.on(IPC.storageSet, (event, payload: unknown) => {
+    if (!trusted(event)) return;
+    const request = StorageSet.safeParse(payload);
+    if (request.success) workspace.write(request.data.key, request.data.value);
+  });
 
   ipcMain.handle(IPC.saveFile, async (event, payload: unknown) => {
     if (!trusted(event)) throw new Error('Untrusted sender');
@@ -312,14 +331,24 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-void app.whenReady().then(() => {
-  if (!DEV_URL) serveRenderer(join(__dirname, '../renderer'));
-  const recordings = createRecordingStore(join(app.getPath('userData'), 'recordings'));
-  serveRecordings(recordings);
-  registerIpc(recordings);
-  allowSystemAudio();
-  createWindow();
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+if (primary)
+  void app.whenReady().then(() => {
+    if (!DEV_URL) serveRenderer(join(__dirname, '../renderer'));
+    const recordings = createRecordingStore(join(app.getPath('userData'), 'recordings'));
+    serveRecordings(recordings);
+    const workspace = createWorkspaceFile(join(app.getPath('userData'), 'workspace'), (error) =>
+      console.error('[workspace] could not be saved', error),
+    );
+    // the last change of the session is on disk before the app exits
+    app.on('will-quit', (event) => {
+      if (workspace.idle()) return;
+      event.preventDefault();
+      void workspace.flush().finally(() => app.quit());
+    });
+    registerIpc(recordings, workspace);
+    allowSystemAudio();
+    createWindow();
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
   });
-});

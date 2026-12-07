@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createActor } from 'xstate';
 import {
+  CANCELLED,
   type CaptureRecorder,
   createCaptureMachine,
   type ProcessMeeting,
@@ -157,6 +158,33 @@ describe('capture machine', () => {
     actor.send({ type: 'START', title: 'Second', method: 'upload' });
     expect(actor.getSnapshot().context.title).toBe('First');
     expect(actor.getSnapshot().matches('recording')).toBe(true);
+  });
+
+  it('cancels processing: the work stops, the take is kept and can be tried again', () => {
+    let stopped = 0;
+    const processor: ProcessMeeting = () => () => {
+      stopped++;
+    };
+    const recorder = fakeRecorder();
+    const actor = createActor(createCaptureMachine(processor, recorder)).start();
+    actor.send({ type: 'START', title: '', method: 'record' });
+    actor.send({ type: 'END' });
+    actor.send({ type: 'CANCEL' });
+    const snap = actor.getSnapshot();
+    expect(snap.value).toBe('failed');
+    expect(snap.context).toMatchObject({ error: CANCELLED, failedWhile: 'processing' });
+    expect(stopped).toBe(1);
+    expect(recorder.calls).not.toContain('discard');
+    actor.send({ type: 'RETRY' });
+    expect(actor.getSnapshot().value).toBe('processing');
+  });
+
+  it('ignores START while processing', () => {
+    const actor = createActor(createCaptureMachine(steppedProcessing)).start();
+    actor.send({ type: 'START', title: 'First', method: 'upload' });
+    actor.send({ type: 'START', title: 'Second', method: 'record' });
+    expect(actor.getSnapshot().matches('processing')).toBe(true);
+    expect(actor.getSnapshot().context.title).toBe('First');
   });
 });
 

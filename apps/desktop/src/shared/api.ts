@@ -19,6 +19,8 @@ export const IPC = {
   recordingsClear: 'recordings:clear',
   meetingLinkTake: 'link:take',
   meetingLink: 'link:meeting',
+  storageGet: 'storage:get',
+  storageSet: 'storage:set',
 } as const;
 
 /** Recordings play from this scheme: `evidra-media://recordings/<id>.wav` (16-bit PCM). */
@@ -70,6 +72,14 @@ export type DesktopApi = {
   platform: NodeJS.Platform;
   /** the OS account name, the profile's starting name */
   userName: string;
+  /**
+   * The workspace document, kept in a file in the app's data folder (localStorage is capped at
+   * a few megabytes). Reads are synchronous; writes go to disk shortly after.
+   */
+  storage: {
+    getItem(key: string): string | null;
+    setItem(key: string, value: string): void;
+  };
   saveFile(name: string, content: string): Promise<'saved' | 'cancelled'>;
   speechModel: {
     name: string;

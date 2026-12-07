@@ -10,3 +10,4 @@ export * from './repository';
 export * from './legacy';
 export * from './schemas';
 export * from './transcript';
+export * from './workflow';

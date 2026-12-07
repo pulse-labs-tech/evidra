@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { ZodError } from 'zod';
 import { createSampleWorkspace } from './fixtures';
-import { createLocalRepository, memoryStorage, needsAttention, NotFoundError } from './repository';
+import {
+  createLocalRepository,
+  memoryStorage,
+  needsAttention,
+  NotFoundError,
+  StorageError,
+} from './repository';
+import { defaultAfterConfirm } from './schemas';
 
 const NOW = new Date('2026-12-02T10:00:00');
 const PROFILE = { name: 'Admin', workspace: 'My workspace', language: 'vi' } as const;
@@ -43,7 +51,10 @@ describe('createLocalRepository', () => {
     const { repo } = setup();
     expect(await repo.listMeetings()).toEqual([]);
     expect(await repo.listConnections()).toEqual([]);
-    expect(await repo.getAutomation()).toEqual({ enabled: false, jiraSync: 'ok' });
+    expect(await repo.getAutomation()).toEqual({
+      enabled: false,
+      afterConfirm: defaultAfterConfirm(),
+    });
     expect(await repo.getProfile()).toEqual(PROFILE);
     expect((await repo.dailyActivity(4)).every((d) => d.value === 0)).toBe(true);
   });
@@ -141,6 +152,64 @@ describe('createLocalRepository', () => {
   });
 });
 
+describe('createLocalRepository (failed writes)', () => {
+  const meeting = {
+    id: 'rec-2',
+    title: 'Họp',
+    tag: 'Recorded',
+    startedAt: '2026-12-03T09:00:00.000Z',
+    durationMinutes: 1,
+    participants: [],
+    shared: false,
+  };
+
+  it('rejects a change the device could not store and keeps the last stored state', async () => {
+    const storage = memoryStorage();
+    const { repo } = setup(storage);
+    await repo.saveNotes('rec-1', 'kept');
+    storage.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+    await expect(repo.addMeeting(meeting, [])).rejects.toBeInstanceOf(StorageError);
+    expect(await repo.listMeetings()).toEqual([]);
+    expect(await repo.getNotes('rec-1')).toBe('kept');
+  });
+
+  it('leaves the workspace untouched when a change is invalid', async () => {
+    const { repo } = setup();
+    await expect(repo.addMeeting({ ...meeting, title: '' }, [])).rejects.toBeInstanceOf(ZodError);
+    // a later valid change still works: the invalid one never reached the document
+    await repo.addMeeting(meeting, []);
+    expect((await repo.listMeetings()).map((m) => m.id)).toEqual(['rec-2']);
+  });
+});
+
+describe('createLocalRepository (workflow)', () => {
+  it('keeps the workflow the user set up across launches', async () => {
+    const { repo, storage } = setup();
+    const afterConfirm = [
+      { id: 's1', action: 'send-summary', destination: 'email', enabled: false },
+    ] as const;
+    await repo.updateAutomation({ afterConfirm: [...afterConfirm] });
+    expect((await setup(storage).repo.getAutomation()).afterConfirm).toEqual(afterConfirm);
+  });
+
+  it('gives a document stored by an older version the example workflow', async () => {
+    const storage = memoryStorage();
+    const { repo } = setup(storage);
+    await repo.saveNotes('x', 'y');
+    const stored = JSON.parse(storage.getItem('evidra.workspace.v1')!);
+    stored.automation = { enabled: false, jiraSync: 'ok' };
+    storage.setItem('evidra.workspace.v1', JSON.stringify(stored));
+    const reopened = setup(storage).repo;
+    expect(await reopened.getNotes('x')).toBe('y');
+    expect(await reopened.getAutomation()).toEqual({
+      enabled: false,
+      afterConfirm: defaultAfterConfirm(),
+    });
+  });
+});
+
 describe('createLocalRepository (older data)', () => {
   it('strips sample data an earlier version stored, keeping real meetings', async () => {
     const storage = memoryStorage();
@@ -175,7 +244,10 @@ describe('createLocalRepository (older data)', () => {
     expect(await repo.getSummary('product')).toBeNull();
     expect(await repo.getNotes('product')).toBe('');
     expect(await repo.listConnections()).toEqual([]);
-    expect((await repo.getAutomation()).jiraSync).toBe('ok');
+    expect(await repo.getAutomation()).toEqual({
+      enabled: false,
+      afterConfirm: defaultAfterConfirm(),
+    });
     // the sample's profile is replaced
     expect((await repo.getProfile()).name).toBe('Admin');
   });

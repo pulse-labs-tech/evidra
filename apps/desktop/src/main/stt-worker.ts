@@ -13,6 +13,10 @@ const send = (message: FromWorker) => port.postMessage(message);
 
 let transcriber: NativeTranscriber | null = null;
 let loadedWith = '';
+// An abort can arrive while the model loads or the file is read; the addon clears its own
+// flag when decoding starts, so the request is kept here and checked before that.
+let abortRequested = false;
+const CANCELLED = 'Transcription was cancelled';
 
 /** The .f32 file as a Float32Array (copied if the Buffer is not 4-byte aligned). */
 async function readPcm(path: string) {
@@ -44,6 +48,7 @@ async function transcribe(job: Extract<ToWorker, { type: 'transcribe' }>) {
     send({ type: 'loaded', loadMs: 0, whisperVersion: '' });
   }
   const samples = await readPcm(job.pcmPath);
+  if (abortRequested) throw new Error(CANCELLED);
   const stats = await transcriber.transcribe(samples, job.options, (segment) =>
     send({ type: 'segment', segment }),
   );
@@ -52,9 +57,11 @@ async function transcribe(job: Extract<ToWorker, { type: 'transcribe' }>) {
 
 port.on('message', ({ data }: { data: ToWorker }) => {
   if (data.type === 'abort') {
+    abortRequested = true;
     transcriber?.abort();
     return;
   }
+  abortRequested = false;
   transcribe(data).catch((error: unknown) =>
     send({ type: 'error', message: error instanceof Error ? error.message : String(error) }),
   );

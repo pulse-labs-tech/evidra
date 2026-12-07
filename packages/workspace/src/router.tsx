@@ -10,8 +10,10 @@ import { CaptureSync } from './capture/capture-sync';
 import type { WorkspaceServices } from './platform';
 import { rootRoute } from './routes/root';
 import { askRoute } from './screens/ask';
+import { automationsRoute } from './screens/automations';
 import { liveRoute } from './screens/capture';
 import { homeRoute } from './screens/home';
+import { integrationsRoute } from './screens/integrations';
 import { meetingRoute } from './screens/meeting-detail';
 import { meetingsRoute } from './screens/meetings';
 import { settingsRoute } from './screens/settings';
@@ -25,6 +27,8 @@ const routeTree = rootRoute.addChildren([
   meetingsRoute,
   meetingRoute,
   askRoute,
+  automationsRoute,
+  integrationsRoute,
   settingsRoute,
   liveRoute,
   setupRoute,

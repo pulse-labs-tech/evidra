@@ -2,9 +2,9 @@
 
 import { DESKTOP_DOWNLOADS, DESKTOP_LATEST_URL, detectDesktopOs } from '@evidra/core';
 import { Button, buttonClass, cn, field, type Glyph, Icon, Input, Select } from '@evidra/ui';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { CaptureContext } from '../capture/capture-context';
+import { CaptureContext, useCaptureStatus } from '../capture/capture-context';
 import type { CaptureMethod } from '../capture/capture-machine';
 import { useServices } from '../services';
 import { useUiActions } from '../shell/ui-state';
@@ -20,7 +20,8 @@ const METHODS: { id: CaptureMethod; label: string; icon: Glyph }[] = [
 const fileTitle = (file: File) => file.name.replace(/\.[^.]+$/, '').trim();
 
 export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string; url?: string }) {
-  const capture = CaptureContext.useActorRef();
+  const actor = CaptureContext.useActorRef();
+  const capture = useCaptureStatus();
   const { recorder } = useServices().platform;
   const navigate = useNavigate();
   const { closeDialog, openDialog } = useUiActions();
@@ -95,11 +96,37 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
     );
   }
 
+  // one capture at a time: the machine would ignore a second START, and the
+  // file or recording chosen here would be silently dropped
+  if (capture.recording || (capture.processing && !capture.ready && !capture.failed)) {
+    return (
+      <div className="py-4">
+        <p className="text-sm leading-6">
+          {capture.recording
+            ? `“${capture.title || 'Untitled meeting'}” is still being recorded. End it before you start another meeting.`
+            : `“${capture.title || 'Your meeting'}” is being transcribed. Start the next meeting when it is done, or stop it.`}
+        </p>
+        <div className="mt-6 flex justify-end gap-3">
+          <Button onClick={closeDialog}>Close</Button>
+          {capture.recording ? (
+            <Link to="/capture/live" onClick={closeDialog} className={buttonClass('primary')}>
+              Return to recording
+            </Link>
+          ) : (
+            <Button variant="primary" onClick={() => openDialog({ id: 'processing' })}>
+              View progress
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        capture.send({
+        actor.send({
           type: 'START',
           title: title.trim() || (file && upload ? fileTitle(file) : ''),
           method,

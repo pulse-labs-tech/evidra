@@ -31,7 +31,7 @@ import { useOnline } from './use-online';
 import { useGlobalShortcuts } from './use-shortcuts';
 
 type NavItem = {
-  to: '/' | '/meetings' | '/ask' | '/settings';
+  to: '/' | '/meetings' | '/ask' | '/automations' | '/integrations' | '/settings';
   label: string;
   icon: Glyph;
 };
@@ -40,6 +40,8 @@ const NAV: NavItem[] = [
   { to: '/', label: 'Home', icon: 'home' },
   { to: '/meetings', label: 'Meetings', icon: 'meeting' },
   { to: '/ask', label: 'Ask', icon: 'ask' },
+  { to: '/automations', label: 'Automations', icon: 'workflow' },
+  { to: '/integrations', label: 'Integrations', icon: 'integrations' },
 ];
 // TanStack Link marks the current route with data-status="active"; styling that
 // attribute (rather than activeProps, which concatenates classes without
@@ -47,8 +49,9 @@ const NAV: NavItem[] = [
 const NAV_ACTIVE =
   'data-[status=active]:bg-accent-subtle data-[status=active]:text-accent data-[status=active]:hover:bg-accent-subtle data-[status=active]:hover:text-accent';
 
+// five fit a phone: Integrations is reached from Automations
 const MOBILE_NAV: NavItem[] = [
-  ...NAV.slice(0, 3),
+  ...NAV.slice(0, 4),
   { to: '/settings', label: 'Settings', icon: 'settings' },
 ];
 
@@ -208,7 +211,7 @@ export function AppShell() {
           // 24px visible, 44px hit area through the ::before
           'fixed top-5 z-40 hidden h-6 min-h-6 w-6 rounded-full text-secondary before:absolute before:-inset-2.5 hover:text-ink md:inline-flex',
           'transition-[left,color,background-color,border-color,box-shadow,scale] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
-          '[&>svg]:h-3 [&>svg]:w-3[&>svg]:transition-transform [&>svg]:duration-300 [&>svg]:ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:[&>svg]:transition-none',
+          '[&>svg]:h-3 [&>svg]:w-3 [&>svg]:transition-transform [&>svg]:duration-300 [&>svg]:ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:[&>svg]:transition-none',
           rail ? 'left-[52px]' : 'left-[228px] [&>svg]:rotate-180',
         )}
       />
@@ -303,7 +306,7 @@ export function AppShell() {
 
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-surface px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
       >
         {MOBILE_NAV.map((n) => (
           <Link

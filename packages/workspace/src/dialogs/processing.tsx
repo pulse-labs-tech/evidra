@@ -68,6 +68,7 @@ function ProcessingProgress() {
   const progress = useCaptureProgress();
   const result = useCaptureResult();
   const method = CaptureContext.useSelector((s) => s.context.method);
+  const send = useCaptureSend();
   const { closeDialog } = useUiActions();
   const done = progress >= 100;
   const timing = result?.timing;
@@ -106,7 +107,13 @@ function ProcessingProgress() {
             <Icon name="arrow" className={chevronNudge} />
           </Link>
         ) : (
-          <Button onClick={closeDialog}>Continue in background</Button>
+          <>
+            {/* stopping keeps the recording or file: "Try again" picks it up */}
+            <Button onClick={() => send({ type: 'CANCEL' })}>Stop</Button>
+            <Button variant="secondary" onClick={closeDialog}>
+              Continue in background
+            </Button>
+          </>
         )}
       </div>
     </>

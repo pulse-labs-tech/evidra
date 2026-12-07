@@ -1,4 +1,4 @@
-import { createLocalRepository, createTranscriptSearch } from '@evidra/core';
+import { createLocalRepository, createTranscriptSearch, type KeyValueStorage } from '@evidra/core';
 import { createWorkspaceRouter, WorkspaceApp } from '@evidra/workspace';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -6,10 +6,18 @@ import { createProcessMeeting } from './capture/process-meeting';
 import { createDesktopRecorder } from './capture/recorder';
 import './index.css';
 
+// The workspace lives in a file in the app's data folder (localStorage is capped at a few
+// megabytes). Versions up to 0.4 kept it in localStorage: that copy is read until the
+// first change writes the file, and is left in place as it was.
+const storage: KeyValueStorage = {
+  getItem: (key) => window.evidra.storage.getItem(key) ?? localStorage.getItem(key),
+  setItem: (key, value) => window.evidra.storage.setItem(key, value),
+};
+
 // Real data only: the workspace starts empty (sample data left by an earlier version is
 // removed), meetings come from recordings and uploads transcribed here.
 const repository = createLocalRepository({
-  storage: localStorage,
+  storage,
   profile: {
     name: window.evidra.userName.trim() || 'You',
     workspace: 'My workspace',

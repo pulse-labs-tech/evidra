@@ -76,6 +76,8 @@ function HomeScreen() {
     label: months[i] !== months[i - 1] ? months[i]! : '',
   }));
   const open = needsAttention(actionItems);
+  // the Record button waits while a meeting is still being transcribed
+  const busyProcessing = capture.processing && !capture.ready && !capture.failed;
   // the meeting the first item needing an owner or a date belongs to
   const firstOpen = actionItems.find((a) => !a.done && (!a.owner || !a.due));
   const openMeeting = meetings.find((m) => m.id === firstOpen?.meetingId);
@@ -201,7 +203,7 @@ function HomeScreen() {
         </div>
       )}
 
-      {!capture.recording && services.platform.recorder && (
+      {!capture.recording && !busyProcessing && services.platform.recorder && (
         <Button
           variant="primary"
           icon="mic"

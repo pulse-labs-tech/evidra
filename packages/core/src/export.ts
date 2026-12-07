@@ -18,10 +18,15 @@ export function meetingToMarkdown(meeting: Meeting, summary: Summary | null, seg
   ].join('\n\n');
 }
 
-export const exportFileName = (meeting: Meeting) =>
-  `${meeting.title
+/** "Họp đội Q4" → "hop-doi-q4.md"; a title with no Latin letters or digits → "meeting.md". */
+export const exportFileName = (meeting: Meeting) => {
+  const slug = meeting.title
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/\p{M}/gu, '')
+    // đ has no decomposed form: without this it would be dropped
+    .replace(/đ/g, 'd')
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')}.md`;
+    .replace(/^-|-$/g, '');
+  return `${slug || 'meeting'}.md`;
+};

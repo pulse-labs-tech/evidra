@@ -24,3 +24,6 @@ packages/stt/native/whisper.cpp/
 # desktop installers (pnpm package:desktop) and dev logs
 apps/desktop/release/
 apps/desktop/*.log
+
+# Claude Code worktrees (local, per session)
+.claude/worktrees/

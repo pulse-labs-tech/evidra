@@ -11,8 +11,8 @@ export function EndMeetingDialog() {
   return (
     <>
       <p className="text-sm leading-7 text-secondary">
-        End “{title || 'Untitled meeting'}” and prepare the transcript, cited summary, and action
-        items? Your notes will remain available.
+        End “{title || 'Untitled meeting'}” and transcribe it on this computer? Your notes stay with
+        the meeting.
       </p>
       <div className="mt-6 flex justify-end gap-3">
         <Button onClick={closeDialog}>Keep recording</Button>
@@ -25,7 +25,7 @@ export function EndMeetingDialog() {
             void navigate({ to: '/' });
           }}
         >
-          End & process meeting
+          End & transcribe
         </Button>
       </div>
     </>

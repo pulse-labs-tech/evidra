@@ -42,6 +42,7 @@
     "**/out/**",
     "**/.output/**",
     "**/.wxt/**",
-    "**/routeTree.gen.ts"
+    "**/routeTree.gen.ts",
+    ".claude/worktrees/**"
   ]
 }

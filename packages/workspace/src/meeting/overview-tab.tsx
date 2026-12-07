@@ -1,5 +1,5 @@
-// AI summary (editable, versioned), decisions, next steps and open questions —
-// every claim with its transcript citation.
+// The meeting's overview: the AI summary (editable, versioned) once one exists;
+// until then, what is known for certain about the on-device transcript.
 
 import {
   formatTime,
@@ -8,7 +8,7 @@ import {
   type Segment,
   UPLOADED_TAG,
 } from '@evidra/core';
-import { Badge, Button, field, Heading, Icon } from '@evidra/ui';
+import { Badge, Button, field, Heading } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { queries, useSaveSummary } from '../data/queries';
@@ -29,9 +29,6 @@ export function OverviewTab({
   const { data: summary } = useSuspenseQuery(queries.summary(services, meetingId));
   const save = useSaveSummary(meetingId);
   const [draft, setDraft] = useState<string | null>(null);
-  const cite = (seconds: number | number[]) => (
-    <Citation seconds={seconds} segments={segments} onOpen={onCite} />
-  );
 
   if (!summary) {
     return isOnDeviceMeeting(meeting) ? (
@@ -75,37 +72,15 @@ export function OverviewTab({
         </form>
       ) : (
         <>
-          {/* the summary is the feature: a tinted block with its citations */}
+          {/* the summary is the feature: a tinted block (its citations come with the AI model) */}
           <p className="rounded-lg border border-accent/20 bg-accent-subtle p-4 text-base leading-7">
-            {summary.text} {cite([154, 522])}
+            {summary.text}
           </p>
           <Button icon="file" onClick={() => setDraft(summary.text)} className="mt-2">
             Edit summary
           </Button>
         </>
       )}
-      <div className="my-6 border-t border-line" />
-      <Heading level={3}>Decisions</Heading>
-      <div className="mt-4 flex items-start gap-3">
-        <Icon name="check" className="mt-1.5 text-success" />
-        <p className="text-base leading-7">
-          Prioritize the onboarding experience; move the advanced workflow builder to the next
-          release. {cite(522)}
-        </p>
-      </div>
-      <Heading level={3} className="mt-7">
-        Next steps
-      </Heading>
-      <p className="mt-4 text-base leading-7">
-        Minh will prepare the API contract by Friday. {cite(318)}
-      </p>
-      <Heading level={3} className="mt-7">
-        Unresolved questions
-      </Heading>
-      <p className="mt-3 text-sm leading-6 text-secondary">
-        The exact mobile scope is not confirmed. Review the source before treating it as finalized.
-      </p>
-      {cite(154)}
       <p className="mt-6 border-t border-line pt-4 text-xs text-secondary">
         Version {summary.version} ·{' '}
         {summary.editedByUser ? 'Edited by you' : 'AI summary · Verify claims against sources'}

@@ -79,13 +79,38 @@ export const IntegrationIdSchema = z.enum([
   'jira',
   'zoom',
   'microsoft-teams',
+  'linear',
+  'telegram',
+  'email',
 ]);
 export type IntegrationId = z.infer<typeof IntegrationIdSchema>;
 
-export const AutomationSchema = z.object({
+export const WorkflowActionSchema = z.enum(['create-tasks', 'send-summary']);
+export type WorkflowAction = z.infer<typeof WorkflowActionSchema>;
+
+/** One step the user set up to run after they confirm a meeting's action items. */
+export const WorkflowStepSchema = z.object({
+  id: z.string().min(1),
+  action: WorkflowActionSchema,
+  destination: IntegrationIdSchema,
   enabled: z.boolean(),
-  /** the post-meeting workflow's external step */
-  jiraSync: z.enum(['ok', 'failed']),
+});
+export type WorkflowStep = z.infer<typeof WorkflowStepSchema>;
+
+/** The product definition's example: tasks to Jira, the summary to Telegram. */
+export const defaultAfterConfirm = (): WorkflowStep[] => [
+  { id: 'tasks', action: 'create-tasks', destination: 'jira', enabled: true },
+  { id: 'summary', action: 'send-summary', destination: 'telegram', enabled: true },
+];
+
+export const AutomationSchema = z.object({
+  /** whether the workflow runs; nothing can run until AI and integrations are connected */
+  enabled: z.boolean(),
+  /**
+   * The steps after "Confirm action items", in order, as the user set them up. A document
+   * an older version stored has none and gets the example (its `jiraSync` field is dropped).
+   */
+  afterConfirm: z.array(WorkflowStepSchema).max(20).default(defaultAfterConfirm),
 });
 export type Automation = z.infer<typeof AutomationSchema>;
 

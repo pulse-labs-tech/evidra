@@ -170,7 +170,11 @@ export function createDesktopRecorder(api: DesktopApi['capture']) {
     for (const stream of s.streams) stream.getTracks().forEach((t) => t.stop());
     await s.context.close();
     level = 0;
-    const { seconds } = await api.finish(s.recordingId);
+    const { seconds } = await api.finish(s.recordingId).catch((error: unknown) => {
+      // main could not write it (e.g. the disk is full): drop the broken file
+      void api.discard(s.recordingId).catch(() => {});
+      throw error;
+    });
     return { recordingId: s.recordingId, startedAt: s.startedAt, seconds };
   }
 
@@ -200,7 +204,7 @@ export function createDesktopRecorder(api: DesktopApi['capture']) {
       return opening.then(() => undefined);
     },
     async importFile(file) {
-      const current = await take;
+      const current = await take.catch(() => null);
       if (current && importedFrom === file) return current;
       discardTake();
       const { recordingId, seconds } = await writeRecording(api, await decodeFile(file));
@@ -218,7 +222,9 @@ export function createDesktopRecorder(api: DesktopApi['capture']) {
     stop() {
       const ending = session;
       session = Promise.resolve(null);
-      take = ending.then((s) => (s ? close(s) : null)).catch(() => null);
+      // a take that could not be saved rejects with the reason, which processing shows
+      take = ending.then((s) => (s ? close(s) : null));
+      take.catch(() => {});
     },
     discard: discardTake,
     take: () => take,

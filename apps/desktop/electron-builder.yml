@@ -37,7 +37,7 @@ nsis:
   deleteAppDataOnUninstall: false
 # macOS: one dmg per CPU (the addon is built natively for each: Metal on Apple silicon, AVX2 on
 # Intel). Not notarized (no Apple developer account), so builds are ad-hoc signed and the first
-# launch needs right-click > Open.
+# launch needs System Settings > Privacy & Security > Open Anyway (macOS 15 removed right-click > Open).
 mac:
   target: dmg
   category: public.app-category.productivity

@@ -17,7 +17,8 @@ const WAV_HEADER_BYTES = 44;
 /** Peaks below this RMS stay low instead of being scaled up to full height. */
 const QUIET_RMS = 0.02;
 
-type Open = { stream: WriteStream; samples: number };
+/** A recording being written; `error` is set when the disk refused a write (e.g. full). */
+type Open = { stream: WriteStream; samples: number; error?: Error };
 
 /** Canonical 44-byte header: PCM, mono, 16-bit, 16 kHz. */
 function wavHeader(samples: number) {
@@ -149,14 +150,22 @@ export function createRecordingStore(directory: string) {
     async start() {
       await mkdir(directory, { recursive: true });
       const id = randomUUID();
-      open.set(id, { stream: createWriteStream(path(id)), samples: 0 });
+      const recording: Open = { stream: createWriteStream(path(id)), samples: 0 };
+      // without a listener a write error would be an uncaught exception in main;
+      // the recording stops growing and finish() reports it
+      recording.stream.on('error', (error) => {
+        recording.error ??= error;
+      });
+      open.set(id, recording);
       return id;
     },
 
     /** false when the recording is not open (finished, discarded, or full) */
     append(id: string, samples: Float32Array) {
       const recording = open.get(id);
-      if (!recording || recording.samples + samples.length > MAX_SAMPLES) return false;
+      if (!recording || recording.error || recording.samples + samples.length > MAX_SAMPLES) {
+        return false;
+      }
       recording.stream.write(Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength));
       recording.samples += samples.length;
       return true;
@@ -167,7 +176,12 @@ export function createRecordingStore(directory: string) {
       if (recording) {
         open.delete(id);
         recording.stream.end();
-        await finished(recording.stream);
+        await finished(recording.stream).catch(() => {});
+        if (recording.error) {
+          throw new Error(
+            `The recording could not be saved on this computer (${recording.error.message}). Free some disk space and record again.`,
+          );
+        }
         lengths.set(id, recording.samples);
       }
       const samples = lengths.get(id);

@@ -119,8 +119,6 @@ export function createSampleWorkspace(now = new Date()): WorkspaceDocument {
     activity: [],
     profile: { name: 'Duong Nguyen', workspace: 'Studio workspace', language: 'auto' },
     connections: ['google-calendar'],
-    automation: { enabled: true, jiraSync: 'failed' },
+    automation: { enabled: true, afterConfirm: [] },
   };
 }
-
-/** People who can own an action item in the sample workspace. */

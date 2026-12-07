@@ -17,6 +17,7 @@ import {
 import type { CaptureRecorder } from '../capture/capture-machine';
 import { RecordingControls } from '../capture/recording-controls';
 import { queries, useSaveNotes } from '../data/queries';
+import { useAutosavedText } from '../meeting/use-autosaved-text';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { useUiActions } from '../shell/ui-state';
@@ -44,8 +45,10 @@ function LiveScreen() {
   const send = useCaptureSend();
   const readElapsed = useReadElapsed();
   const { openDialog, notify } = useUiActions();
-  const { data: notes = '' } = useQuery(queries.notes(services, DRAFT_NOTES));
+  const { data: savedNotes = '' } = useQuery(queries.notes(services, DRAFT_NOTES));
   const saveNotes = useSaveNotes(DRAFT_NOTES);
+  // saved once typing pauses: each save writes the whole workspace
+  const [notes, setNotes] = useAutosavedText(savedNotes, (text) => saveNotes.mutate(text));
   const recorder = services.platform.recorder;
   const method = CaptureContext.useSelector((s) => s.context.method);
   const wantsSystemAudio = CaptureContext.useSelector((s) => s.context.systemAudio);
@@ -62,7 +65,7 @@ function LiveScreen() {
   const bookmark = () => {
     const at = formatTime(readElapsed());
     const mark = `[${at}] Bookmarked moment`;
-    saveNotes.mutate(notes ? `${notes}\n${mark}` : mark);
+    setNotes((text) => (text ? `${text}\n${mark}` : mark));
     notify(`Bookmark added at ${at} · Saved in your notes`);
   };
 
@@ -138,7 +141,7 @@ function LiveScreen() {
             <textarea
               aria-label="Live meeting note"
               value={notes}
-              onChange={(e) => saveNotes.mutate(e.target.value)}
+              onChange={(e) => setNotes(e.target.value)}
               className={`${field} mt-2 min-h-32 w-full py-3`}
             />
           </label>

@@ -34,7 +34,6 @@ export const rootRoute = createRootRouteWithContext<RouterContext>()({
     Promise.all([
       queryClient.ensureQueryData(queries.profile(services)),
       queryClient.ensureQueryData(queries.actionItems(services)),
-      queryClient.ensureQueryData(queries.automation(services)),
     ]),
   component: AppShell,
   notFoundComponent: NotFound,

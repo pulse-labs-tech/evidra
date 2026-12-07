@@ -17,6 +17,10 @@ import {
 const api: DesktopApi = {
   platform: process.platform,
   userName: process.argv.find((a) => a.startsWith(USER_ARG))?.slice(USER_ARG.length) ?? '',
+  storage: {
+    getItem: (key) => ipcRenderer.sendSync(IPC.storageGet, key) as string | null,
+    setItem: (key, value) => ipcRenderer.send(IPC.storageSet, { key, value }),
+  },
   saveFile: (name, content) => ipcRenderer.invoke(IPC.saveFile, { name, content }),
   speechModel: {
     name: 'PhoWhisper medium',
