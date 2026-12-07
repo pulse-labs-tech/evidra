@@ -53,7 +53,7 @@ React Compiler is on, but structure still decides what re-renders:
    toast host read the state.
 4. **Hover must not re-render lists.** Use CSS (`hover:`, `focus-visible:`)
    for highlights and one delegated listener on the container; memo the
-   items (`ActivityHeatmap` cells, `Waveform` bars).
+   items (`Waveform` bars, meeting rows).
 5. **Memo keys are values, not fresh objects.** Key `useMemo`/effects on
    strings or ids; an array literal from the parent changes every render and
    restarts animations.

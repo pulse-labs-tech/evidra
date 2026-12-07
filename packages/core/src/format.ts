@@ -18,6 +18,13 @@ export const formatMeetingDate = (iso: string, now = new Date()) => {
   return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time(d)}`;
 };
 
+/** 42 → "42 min" · 60 → "1 h" · 160 → "2 h 40 min" */
+export const formatDuration = (totalMinutes: number) => {
+  const m = Math.max(0, Math.round(totalMinutes));
+  if (m < 60) return `${m} min`;
+  return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+};
+
 /** "Tuesday, December 1" */
 export const todayLabel = (now = new Date()) =>
   now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });

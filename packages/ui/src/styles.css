@@ -63,32 +63,7 @@
   --color-brand-slack-green: #2eb67d;
   --color-brand-slack-yellow: #ecb22e;
 
-  /* hero entrance — rise for free-standing copy, fade for elements whose
-     rects feed the hero's letter-mask/anchor pole (no transforms there) */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-hero-rise: hero-rise 0.8s var(--ease-out-expo) both;
-  --animate-hero-fade: hero-fade 0.9s var(--ease-out-expo) both;
-
-  @keyframes hero-rise {
-    from {
-      opacity: 0;
-      transform: translateY(12px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-  @keyframes hero-fade {
-    from {
-      opacity: 0;
-      filter: blur(4px);
-    }
-    to {
-      opacity: 1;
-      filter: none;
-    }
-  }
 
   /* feedback (ns-ui toast-undo-fuse timings; the dialog shade animates in
      Modal on WAAPI, so its close can reverse it) */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyActivity, weeklyActivity, weekToDate } from './activity';
+import { dailyActivity, thisWeek, weeklyActivity, weekToDate } from './activity';
 
 // Wednesday
 const NOW = new Date('2026-12-02T15:00:00');
@@ -52,5 +52,29 @@ describe('dailyActivity', () => {
     );
     // Mon–Wed of each week: Friday last week is not counted yet
     expect(weekToDate(days, NOW)).toEqual({ current: 1, previous: 2 });
+  });
+});
+
+const meeting = (s: string, durationMinutes: number) => ({
+  startedAt: new Date(s).toISOString(),
+  durationMinutes,
+});
+
+describe('thisWeek', () => {
+  it('counts meetings from Monday 00:00 up to now, with their minutes', () => {
+    const week = thisWeek(
+      [
+        meeting('2026-11-30T00:00:00', 30), // Monday, first minute of the week
+        meeting('2026-12-02T09:00:00', 45), // earlier today
+        meeting('2026-11-29T23:59:00', 60), // Sunday before: last week
+        meeting('2026-12-02T18:00:00', 20), // later today: not started yet
+      ],
+      NOW,
+    );
+    expect(week).toEqual({ count: 2, minutes: 75 });
+  });
+
+  it('is empty without meetings', () => {
+    expect(thisWeek([], NOW)).toEqual({ count: 0, minutes: 0 });
   });
 });

@@ -67,3 +67,21 @@ export function weekToDate(days: DayActivity[], now = new Date()) {
     previous: sum(days.slice(-14, -7).slice(0, elapsed)),
   };
 }
+
+/** Meetings that started this week (Monday 00:00, local time, up to now) and how long they ran. */
+export function thisWeek(
+  meetings: Pick<Meeting, 'startedAt' | 'durationMinutes'>[],
+  now = new Date(),
+) {
+  const from = weekStart(now).getTime();
+  const to = now.getTime();
+  let count = 0;
+  let minutes = 0;
+  for (const m of meetings) {
+    const at = Date.parse(m.startedAt);
+    if (at < from || at > to) continue;
+    count++;
+    minutes += m.durationMinutes;
+  }
+  return { count, minutes };
+}

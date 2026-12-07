@@ -9,7 +9,6 @@ import { useServices } from '../services';
 export const keys = {
   all: ['workspace'] as const,
   meetings: () => [...keys.all, 'meetings'] as const,
-  dailyActivity: (weeks: number) => [...keys.meetings(), 'daily-activity', weeks] as const,
   meeting: (id: string) => [...keys.meetings(), id] as const,
   segments: (id: string) => [...keys.meeting(id), 'segments'] as const,
   peaks: (id: string, bars: number) => [...keys.meeting(id), 'peaks', bars] as const,
@@ -27,11 +26,6 @@ type Services = ReturnType<typeof useServices>;
 export const queries = {
   meetings: ({ repository }: Services) =>
     queryOptions({ queryKey: keys.meetings(), queryFn: () => repository.listMeetings() }),
-  dailyActivity: ({ repository }: Services, weeks = 26) =>
-    queryOptions({
-      queryKey: keys.dailyActivity(weeks),
-      queryFn: () => repository.dailyActivity(weeks),
-    }),
   meeting: ({ repository }: Services, id: string) =>
     queryOptions({ queryKey: keys.meeting(id), queryFn: () => repository.getMeeting(id) }),
   segments: ({ repository }: Services, id: string) =>
