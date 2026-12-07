@@ -13,13 +13,33 @@ import { EASE_OUT_EXPO, reducedMotion } from '../lib/motion';
 // focus, and dismissed on press, scroll or Escape. It opens below its trigger by
 // default; a rail of icons down the screen's edge opens it to the right, and the
 // trace then runs out of the edge facing the icon.
+//
+// Evidra's addition, the hand-off: within the delay group the tooltip does not
+// close and re-trace on the next trigger. It glides there (position and size on
+// a soft spring, 260ms) and its label rolls like an odometer in the direction
+// of travel: the old word leaves blurring out one way while the new one arrives
+// from the other, clipped to the box. Sweeping down the sidebar rail reads as
+// one object following the pointer. The cold open keeps ns-ui's trace and
+// timings; its label also comes in from a 2px blur. Reduced motion: no glide,
+// no roll, no trace.
 
 /** Which side of its trigger the tooltip opens on (it flips when there is no room). */
 export type TooltipSide = 'bottom' | 'top' | 'right' | 'left';
 
+/** A soft spring (about 3% overshoot), sampled for CSS `linear()`. */
+const GLIDE =
+  'linear(0, 0.1 4%, 0.34 9.5%, 0.62 16%, 0.83 23%, 0.95 30%, 1.02 38%, 1.03 46%, 1.015 57%, 1.004 72%, 1)';
+
+type Placement = { x: number; y: number; w: number; h: number; placed: TooltipSide };
+
 const tooltip = (() => {
   let root: HTMLDivElement | null = null;
+  /** clips the words, so a roll never spills past the border */
   let label: HTMLSpanElement | null = null;
+  /** the words on show */
+  let words: HTMLSpanElement | null = null;
+  /** where the tooltip last was: a hand-off glides from here */
+  let last: Placement | null = null;
   let edges: HTMLSpanElement[] = [];
   let owner: HTMLElement | null = null;
   let timer = 0;
@@ -35,10 +55,11 @@ const tooltip = (() => {
       `<span class="absolute inset-0 bg-surface shadow-menu"></span>` +
       `<span class="absolute inset-x-0 top-0 h-px bg-line-strong"></span><span class="absolute inset-x-0 bottom-0 h-px bg-line-strong"></span>` +
       `<span class="absolute inset-y-0 left-0 w-px bg-line-strong"></span><span class="absolute inset-y-0 right-0 w-px bg-line-strong"></span>` +
-      `<span class="relative block"></span>`;
+      `<span class="relative block overflow-hidden"><span class="block"></span></span>`;
     const parts = Array.from(root.children) as HTMLSpanElement[];
     edges = parts.slice(1, 5);
     label = parts[5] ?? null;
+    words = (label?.firstElementChild as HTMLSpanElement | null) ?? null;
     document.body.appendChild(root);
     const dismiss = () => hide(true);
     window.addEventListener('scroll', dismiss, true);
@@ -49,10 +70,13 @@ const tooltip = (() => {
   // the tooltip takes its trigger's colour scheme (it is portalled to <body>)
   const skin = (el: HTMLElement, target: HTMLElement, text: string) => {
     el.className = `${getComputedStyle(target).colorScheme.includes('dark') ? 'scheme-dark' : 'scheme-light'} pointer-events-none fixed left-0 top-0 z-[110] whitespace-nowrap px-2 py-1 font-sans text-xs font-medium text-ink`;
-    label!.textContent = text;
+    words!.textContent = text;
   };
-  const reveal = (target: HTMLElement, text: string, side: TooltipSide) => {
+  const reveal = (target: HTMLElement, text: string, side: TooltipSide, warm: boolean) => {
     const el = build();
+    // a fade-out still running from the last close would dim the hand-off
+    for (const a of el.getAnimations()) a.cancel();
+    const before = words!.textContent ?? '';
     owner = target;
     skin(el, target, text);
     el.style.visibility = 'visible';
@@ -83,7 +107,10 @@ const tooltip = (() => {
       ? Math.round(placed === 'bottom' ? r.bottom + gap : r.top - gap - h)
       : clamp(r.top + r.height / 2 - h / 2, h, window.innerHeight);
     el.style.transform = `translate(${x}px, ${y}px)`;
+    const from = last;
+    last = { x, y, w, h, placed };
     if (reducedMotion()) return;
+    if (warm && from && from.placed === placed) return glide(el, from, last, before, text);
     const [top, bottom, left, right] = edges as [
       HTMLElement,
       HTMLElement,
@@ -125,7 +152,7 @@ const tooltip = (() => {
       fill: 'backwards',
     });
     // the label settles in from the trigger's side
-    const from = {
+    const nudge = {
       bottom: 'translateY(-3px)',
       top: 'translateY(3px)',
       right: 'translateX(-3px)',
@@ -133,8 +160,8 @@ const tooltip = (() => {
     }[placed];
     label!.animate(
       [
-        { opacity: 0, transform: from },
-        { opacity: 1, transform: 'none' },
+        { opacity: 0, transform: nudge, filter: 'blur(2px)' },
+        { opacity: 1, transform: 'none', filter: 'none' },
       ],
       {
         duration: 130,
@@ -142,6 +169,50 @@ const tooltip = (() => {
         easing: ease,
         fill: 'backwards',
       },
+    );
+  };
+  /** The hand-off: slide and resize to the next trigger, rolling the words the way it moves. */
+  const glide = (el: HTMLElement, from: Placement, to: Placement, before: string, text: string) => {
+    el.animate(
+      [
+        {
+          transform: `translate(${from.x}px, ${from.y}px)`,
+          width: `${from.w}px`,
+          height: `${from.h}px`,
+        },
+        { transform: `translate(${to.x}px, ${to.y}px)`, width: `${to.w}px`, height: `${to.h}px` },
+      ],
+      { duration: 260, easing: GLIDE },
+    );
+    if (before === text) return;
+    // a stack of triggers (the rail) rolls up or down; a row rolls sideways
+    const stacked = to.placed === 'right' || to.placed === 'left';
+    const travel = Math.sign(stacked ? to.y - from.y : to.x - from.x) || 1;
+    const shift = (px: number) => (stacked ? `translateY(${px}px)` : `translateX(${px}px)`);
+    for (const old of label!.querySelectorAll('[data-leaving]')) old.remove();
+    const leaving = document.createElement('span');
+    leaving.dataset.leaving = '';
+    leaving.className = 'absolute left-0 top-0 block';
+    leaving.textContent = before;
+    label!.appendChild(leaving);
+    leaving
+      .animate(
+        [
+          { opacity: 1, transform: 'none', filter: 'none' },
+          { opacity: 0, transform: shift(-8 * travel), filter: 'blur(3px)' },
+        ],
+        { duration: 170, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' },
+      )
+      .finished.then(
+        () => leaving.remove(),
+        () => leaving.remove(),
+      );
+    words!.animate(
+      [
+        { opacity: 0, transform: shift(8 * travel), filter: 'blur(3px)' },
+        { opacity: 1, transform: 'none', filter: 'none' },
+      ],
+      { duration: 240, delay: 40, easing: EASE_OUT_EXPO, fill: 'backwards' },
     );
   };
   const hide = (instant = false) => {
@@ -170,8 +241,12 @@ const tooltip = (() => {
       window.clearTimeout(timer);
       if (owner === target) return;
       const warm = owner !== null || performance.now() - lastClose < 300;
-      if (warm) reveal(target, text, side);
-      else timer = window.setTimeout(() => target.isConnected && reveal(target, text, side), 500);
+      if (warm) reveal(target, text, side, true);
+      else
+        timer = window.setTimeout(
+          () => target.isConnected && reveal(target, text, side, false),
+          500,
+        );
     },
     hide(target: HTMLElement) {
       if (owner === target || owner === null) hide();
