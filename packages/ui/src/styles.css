@@ -54,7 +54,7 @@
   --color-overlay: #00000066;
   /* brand marks (the integrations): the makers' own colours, the one place
      besides meeting covers where a hue other than the accent appears */
-  --color-brand-jira: #1868db;
+  --color-brand-jira: #ff8b00;
   --color-brand-linear: #5e6ad2;
   --color-brand-telegram: #26a5e4;
   --color-brand-on-telegram: #ffffff;
@@ -169,8 +169,7 @@
     --color-overlay: #00000099;
     /* brand marks (the integrations): the makers' own colours, the one place
        besides meeting covers where a hue other than the accent appears */
-    /* Jira's #1868db (Atlassian, 2025) sinks on black: Atlassian's dark-theme blue */
-    --color-brand-jira: #579dff;
+    --color-brand-jira: #ff8b00;
     --color-brand-linear: #5e6ad2;
     --color-brand-telegram: #26a5e4;
     --color-brand-on-telegram: #ffffff;
@@ -210,7 +209,7 @@
     --color-overlay: #00000066;
     /* brand marks (the integrations): the makers' own colours, the one place
        besides meeting covers where a hue other than the accent appears */
-    --color-brand-jira: #1868db;
+    --color-brand-jira: #ff8b00;
     --color-brand-linear: #5e6ad2;
     --color-brand-telegram: #26a5e4;
     --color-brand-on-telegram: #ffffff;

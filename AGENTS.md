@@ -65,7 +65,7 @@ rules.
   interface around them stays neutral. They are decorative, never derived from the transcript.
 - Brand marks (integrations: Jira, Linear, Slack, Telegram…) are the other exception: they are
   the makers' identity, so they keep their own colours (`brand-*` tokens, lifted on dark only
-  where a colour would vanish, as Jira's blue does). Only the mark is coloured: its tile, the
+  where a colour would vanish). Jira is orange (`#ff8b00`) by the product owner's decision. Only the mark is coloured: its tile, the
   card and every control around it stay neutral. A mark with no colour of its own (Notion) and
   generic glyphs (email) take the text colour. Marks are Simple Icons paths (CC0) in `icon.tsx`.
 - Icons: only through `<Icon name=… />` (`packages/ui/src/components/icon.tsx`, Iconsax: Linear
