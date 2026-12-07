@@ -52,6 +52,16 @@
   --color-wave: #d6d6d0;
   --color-highlight: #ffe8a3;
   --color-overlay: #00000066;
+  /* brand marks (the integrations): the makers' own colours, the one place
+     besides meeting covers where a hue other than the accent appears */
+  --color-brand-jira: #1868db;
+  --color-brand-linear: #5e6ad2;
+  --color-brand-telegram: #26a5e4;
+  --color-brand-on-telegram: #ffffff;
+  --color-brand-slack-red: #e01e5a;
+  --color-brand-slack-blue: #36c5f0;
+  --color-brand-slack-green: #2eb67d;
+  --color-brand-slack-yellow: #ecb22e;
 
   /* hero entrance — rise for free-standing copy, fade for elements whose
      rects feed the hero's letter-mask/anchor pole (no transforms there) */
@@ -182,6 +192,17 @@
     --color-wave: #454545;
     --color-highlight: #594100;
     --color-overlay: #00000099;
+    /* brand marks (the integrations): the makers' own colours, the one place
+       besides meeting covers where a hue other than the accent appears */
+    /* Jira's #1868db (Atlassian, 2025) sinks on black: Atlassian's dark-theme blue */
+    --color-brand-jira: #579dff;
+    --color-brand-linear: #5e6ad2;
+    --color-brand-telegram: #26a5e4;
+    --color-brand-on-telegram: #ffffff;
+    --color-brand-slack-red: #e01e5a;
+    --color-brand-slack-blue: #36c5f0;
+    --color-brand-slack-green: #2eb67d;
+    --color-brand-slack-yellow: #ecb22e;
     --shadow-menu: 0 0 0 1px rgb(255 255 255 / 0.04), 0 14px 28px -8px rgb(0 0 0 / 0.75);
     --shadow-modal: 0 0 0 1px rgb(255 255 255 / 0.06), 0 28px 56px -12px rgb(0 0 0 / 0.9);
     --shadow-thumb: 0 1px 2px rgb(0 0 0 / 0.6);
@@ -212,6 +233,16 @@
     --color-wave: #d6d6d0;
     --color-highlight: #ffe8a3;
     --color-overlay: #00000066;
+    /* brand marks (the integrations): the makers' own colours, the one place
+       besides meeting covers where a hue other than the accent appears */
+    --color-brand-jira: #1868db;
+    --color-brand-linear: #5e6ad2;
+    --color-brand-telegram: #26a5e4;
+    --color-brand-on-telegram: #ffffff;
+    --color-brand-slack-red: #e01e5a;
+    --color-brand-slack-blue: #36c5f0;
+    --color-brand-slack-green: #2eb67d;
+    --color-brand-slack-yellow: #ecb22e;
     --shadow-menu: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 14px 28px -8px rgb(0 0 0 / 0.14);
     --shadow-modal: 0 8px 16px -4px rgb(0 0 0 / 0.08), 0 28px 56px -12px rgb(0 0 0 / 0.26);
     --shadow-thumb: 0 1px 2px rgb(0 0 0 / 0.2);

@@ -57,6 +57,11 @@ rules.
   pretends to show what was said. Like a photo they are content, not chrome, so their palettes
   are the one place hues other than the accent appear (and they are eased down on dark). The
   interface around them stays neutral. They are decorative, never derived from the transcript.
+- Brand marks (integrations: Jira, Linear, Slack, Telegram…) are the other exception: they are
+  the makers' identity, so they keep their own colours (`brand-*` tokens, lifted on dark only
+  where a colour would vanish, as Jira's blue does). Only the mark is coloured: its tile, the
+  card and every control around it stay neutral. A mark with no colour of its own (Notion) and
+  generic glyphs (email) take the text colour. Marks are Simple Icons paths (CC0) in `icon.tsx`.
 - Icons: only through `<Icon name=… />` (`packages/ui/src/components/icon.tsx`, Iconsax: Linear
   by default, `duotone` = Bulk for the selected item). Never import an icon set elsewhere. No
   sparkle glyph (the generic "AI" mark): the assistant and summary use `summary`, Ask uses `ask`.

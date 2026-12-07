@@ -46,7 +46,7 @@ function IntegrationsScreen() {
           <li key={d.id}>
             <Panel className="flex h-full flex-col p-5">
               <div className="flex items-center gap-3">
-                {/* the brand's mark in ink on a neutral tile (no brand colours) */}
+                {/* the maker's mark in its own colours; the tile stays neutral */}
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-line bg-subtle text-ink">
                   <Icon name={LOGOS[d.id] ?? 'integrations'} weight="fill" />
                 </span>
