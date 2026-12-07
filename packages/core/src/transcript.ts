@@ -35,6 +35,25 @@ export function transcriptSegments(meetingId: string, spans: TimedText[]): Segme
   return segments;
 }
 
+/**
+ * The segment playing at `position` (seconds): the last one to start at or before it, or -1
+ * before the first. Segments are in start order; a binary search, so a long transcript costs
+ * the playhead a few steps a tick.
+ */
+export function segmentAt(segments: readonly Pick<Segment, 'startSeconds'>[], position: number) {
+  let low = 0;
+  let high = segments.length - 1;
+  let found = -1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    if (segments[middle]!.startSeconds <= position) {
+      found = middle;
+      low = middle + 1;
+    } else high = middle - 1;
+  }
+  return found;
+}
+
 /** Tags of meetings transcribed on this device, from a recording or an uploaded file. */
 export const RECORDED_TAG = 'Recorded';
 export const UPLOADED_TAG = 'Uploaded';

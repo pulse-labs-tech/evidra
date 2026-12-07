@@ -230,17 +230,17 @@ function MeetingDetailScreen() {
               <Heading className="flex-1">{msg.tabs.transcript}</Heading>
               <Badge icon="file">{msg.originalSource}</Badge>
             </div>
-            <div className="max-h-[calc(100dvh-16rem)] overflow-y-auto pr-1">
-              <TranscriptTab
-                meetingId={meetingId}
-                segments={segments}
-                playback={playback}
-                citedAt={t}
-                returnTo={undefined}
-                onReturn={() => {}}
-                showHeader={false}
-              />
-            </div>
+            <TranscriptTab
+              meetingId={meetingId}
+              segments={segments}
+              playback={playback}
+              citedAt={t}
+              returnTo={undefined}
+              onReturn={() => {}}
+              showHeader={false}
+              // the passages scroll on their own; search and filters stay above them
+              listClassName="max-h-[calc(100dvh-20rem)] overflow-y-auto overscroll-contain"
+            />
           </Panel>
           <div className="space-y-4">
             <AudioPlayer

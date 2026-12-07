@@ -105,7 +105,10 @@ export function AudioPlayer({
           className="min-h-6 w-full"
         />
       </label>
-      <p className="mt-3 text-xs leading-5 text-secondary">{failed ? t.missing : note}</p>
+      <p className="mt-3 text-xs leading-5 text-secondary">
+        {/* no recording at all (the web sample) is not a recording gone missing */}
+        {failed ? (playback.src === undefined ? t.none : t.missing) : note}
+      </p>
     </Panel>
   );
 }

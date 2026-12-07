@@ -11,7 +11,7 @@
 
 import { type ButtonHTMLAttributes } from 'react';
 import { cn } from '../lib/cn';
-import { type Glyph, Icon } from './icon';
+import { type Glyph, Icon, type IconWeight } from './icon';
 import { tooltipProps } from './tooltip';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'tonal' | 'ghost' | 'danger';
@@ -37,6 +37,7 @@ export const buttonClass = (variant: ButtonVariant = 'ghost') => `${BASE} ${VARI
 export function Button({
   variant = 'ghost',
   icon,
+  iconWeight,
   children,
   className = '',
   title,
@@ -44,6 +45,8 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   icon?: Glyph;
+  /** `duotone` marks a toggled-on state, such as a saved bookmark */
+  iconWeight?: IconWeight;
 }) {
   // icon-only buttons get the shared tooltip (their title, else their aria-label)
   const tip = tooltipProps(
@@ -74,7 +77,7 @@ export function Button({
       }}
       className={cn(buttonClass(variant), !children && 'w-11 px-0', className)}
     >
-      {icon && <Icon name={icon} />}
+      {icon && <Icon name={icon} weight={iconWeight} />}
       {children}
     </button>
   );

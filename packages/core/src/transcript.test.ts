@@ -2,9 +2,27 @@ import { describe, expect, it } from 'vitest';
 import {
   isOnDeviceMeeting,
   recordedMeeting,
+  segmentAt,
   transcriptSegments,
   UNIDENTIFIED_SPEAKER,
 } from './transcript';
+
+describe('segmentAt', () => {
+  const segments = [0, 28, 56, 84].map((startSeconds) => ({ startSeconds }));
+
+  it('finds the last segment to start at or before the playhead', () => {
+    expect(segmentAt(segments, 0)).toBe(0);
+    expect(segmentAt(segments, 27)).toBe(0);
+    expect(segmentAt(segments, 28)).toBe(1);
+    expect(segmentAt(segments, 83.9)).toBe(2);
+    expect(segmentAt(segments, 3600)).toBe(3);
+  });
+
+  it('is -1 before the first segment and for an empty transcript', () => {
+    expect(segmentAt([{ startSeconds: 5 }], 4)).toBe(-1);
+    expect(segmentAt([], 10)).toBe(-1);
+  });
+});
 
 describe('transcriptSegments', () => {
   it('keeps VAD times, floors the citation second, drops empty text', () => {

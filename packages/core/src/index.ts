@@ -10,6 +10,7 @@ export * from './repository';
 export * from './legacy';
 export * from './locale';
 export * from './schemas';
+export * from './text-match';
 export * from './transcript';
 export * from './workflow';
 export * from './sample';
