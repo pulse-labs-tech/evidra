@@ -69,18 +69,25 @@ describe('loadStorageKey', () => {
     await load(wrapper());
     const stored = readFileSync(file, 'utf8');
     const none = wrapper({ isAsyncEncryptionAvailable: async () => false });
-    expect((await load(none)).encryption.state).toBe('locked');
+    expect((await load(none)).encryption).toMatchObject({ state: 'locked', reason: 'unavailable' });
     const refuses = wrapper({
       decryptStringAsync: async () => {
         throw new Error('denied');
       },
     });
     const result = await load(refuses);
-    expect(result.encryption.state).toBe('locked');
+    expect(result.encryption).toMatchObject({
+      state: 'locked',
+      reason: 'unreadable',
+      detail: 'Error: denied',
+    });
     expect(result.keys).toBeNull();
     expect(readFileSync(file, 'utf8')).toBe(stored);
     writeFileSync(file, 'not json');
-    expect((await load(wrapper())).encryption.state).toBe('locked');
+    expect((await load(wrapper())).encryption).toMatchObject({
+      state: 'locked',
+      reason: 'unreadable',
+    });
   });
 
   it('wraps the same key again when the OS rotated its own', async () => {
@@ -107,7 +114,10 @@ describe('loadStorageKey', () => {
   });
 
   it('never replaces a lost key while encrypted files exist', async () => {
-    expect((await load(wrapper(), 'win32', true)).encryption.state).toBe('locked');
+    expect((await load(wrapper(), 'win32', true)).encryption).toMatchObject({
+      state: 'locked',
+      reason: 'missing',
+    });
     expect(existsSync(file)).toBe(false);
   });
 });

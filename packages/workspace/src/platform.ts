@@ -44,12 +44,13 @@ export type RecordingFiles = {
 
 /**
  * Whether what the app keeps on this device is encrypted at rest (desktop: AES-256-GCM, the key
- * protected by the OS). `locked`: encrypted data exists but its key could not be unlocked.
+ * protected by the OS). `locked`: encrypted data exists but its key could not be unlocked; `reason`
+ * is how it failed and `detail` the technical text (shown small, for support).
  */
 export type StorageEncryption =
   | { state: 'encrypted'; keyStore: 'dpapi' | 'keychain' | 'keyring' }
   | { state: 'unavailable' }
-  | { state: 'locked' };
+  | { state: 'locked'; reason: 'unavailable' | 'unreadable' | 'missing'; detail: string };
 
 export type WorkspacePlatform = {
   kind: 'web' | 'desktop';

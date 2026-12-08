@@ -45,6 +45,7 @@ import { APP_ORIGIN, registerAppScheme, serveRecordings, serveRenderer } from '.
 import { parseMeetingLink } from './meeting-link';
 import { createRecordingStore, type RecordingStore } from './recordings';
 import { loadStorageKey } from './storage-key';
+import { resetLockedStorage } from './storage-reset';
 import { createTranscriptionService } from './transcription';
 import { TranscribeError, toTranscribeFailure } from './transcribe-error';
 import { createWorkspaceFile, STORAGE_KEY_PATTERN, type WorkspaceFile } from './workspace-file';
@@ -372,10 +373,22 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
     return link;
   });
 
-  ipcMain.handle(IPC.recordingsClear, (event) => {
+  ipcMain.handle(IPC.recordingsClear, async (event) => {
     if (!trusted(event)) throw new Error('Untrusted sender');
     for (const job of jobs.values()) job.abort();
-    return recordings.clear();
+    await recordings.clear();
+    if (encryption.state === 'locked') {
+      // the key cannot be opened, so what it protected is gone for good: remove it with the key
+      // and restart, which makes a new one. Without this the app stays locked for ever.
+      const userData = app.getPath('userData');
+      await resetLockedStorage({
+        keyFile: join(userData, 'storage-key.json'),
+        workspaceDir: join(userData, 'workspace'),
+      });
+      console.warn('[storage] locked storage deleted at the user request; restarting');
+      app.relaunch();
+      app.exit(0);
+    }
   });
 }
 

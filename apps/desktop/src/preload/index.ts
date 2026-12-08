@@ -35,7 +35,17 @@ function encryption(): StorageEncryption {
   try {
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     if (typeof parsed === 'object' && parsed !== null && 'state' in parsed) {
-      if (parsed.state === 'locked') return { state: 'locked' };
+      if (parsed.state === 'locked') {
+        const reason =
+          'reason' in parsed &&
+          (parsed.reason === 'unavailable' ||
+            parsed.reason === 'unreadable' ||
+            parsed.reason === 'missing')
+            ? parsed.reason
+            : 'unreadable';
+        const detail = 'detail' in parsed && typeof parsed.detail === 'string' ? parsed.detail : '';
+        return { state: 'locked', reason, detail };
+      }
       if (
         parsed.state === 'encrypted' &&
         'keyStore' in parsed &&

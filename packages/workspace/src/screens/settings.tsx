@@ -161,7 +161,13 @@ function EncryptionStatus({ encryption }: { encryption: StorageEncryption | unde
           body: t.encryptedBody(t.keyStores[encryption.keyStore]),
         } as const)
       : encryption?.state === 'locked'
-        ? ({ tone: 'warning', icon: 'warning', label: t.locked, body: t.lockedBody } as const)
+        ? ({
+            tone: 'warning',
+            icon: 'warning',
+            label: t.locked,
+            body: t.lockedBody[encryption.reason],
+            detail: encryption.detail,
+          } as const)
         : ({
             tone: 'warning',
             icon: 'warning',
@@ -174,6 +180,11 @@ function EncryptionStatus({ encryption }: { encryption: StorageEncryption | unde
         {status.label}
       </Badge>
       <p className="mt-2 text-sm leading-6 text-secondary">{status.body}</p>
+      {'detail' in status && status.detail ? (
+        <p className="mt-1 break-words font-mono text-xs leading-5 text-secondary">
+          {t.detail(status.detail)}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -53,8 +53,15 @@ export const settingsMessages = defineMessages(
         },
         unavailableBody:
           'This system has no keyring Evidra can protect a key with, so recordings and transcripts are stored as plain files. Set up a system keyring (on Linux: GNOME Keyring or KWallet) and restart Evidra to encrypt them.',
-        lockedBody:
-          "The system keychain did not unlock Evidra's key, so encrypted meetings can't be read and changes aren't saved. Unlock the keychain, then restart Evidra.",
+        lockedBody: {
+          unavailable:
+            "The system key store isn't available, so Evidra can't open its key: encrypted meetings can't be read and changes aren't saved. Unlock or start your system keyring (on Linux: GNOME Keyring or KWallet), then restart Evidra.",
+          unreadable:
+            "This account can't open Evidra's key. That happens when the data folder came from another account or computer, or the system's own key was reset. The meetings it protected can't be recovered, and nothing new is saved until you start over: Delete all meetings removes them and the old key, and Evidra restarts with a new one.",
+          missing:
+            "Encrypted meetings are here but their key file is gone, so they can't be read and nothing new is saved. Delete all meetings removes them, and Evidra restarts with a new key.",
+        },
+        detail: (text: string) => `Details: ${text}`,
         webBody:
           "This browser demo keeps its data in the browser's local storage, unencrypted. The desktop app encrypts recordings and transcripts on the device.",
       },
@@ -162,8 +169,15 @@ export const settingsMessages = defineMessages(
           },
           unavailableBody:
             'Hệ thống này không có keyring để Evidra bảo vệ khóa, nên bản ghi âm và bản chép lời được lưu dưới dạng tệp thường. Hãy cài đặt keyring của hệ thống (trên Linux: GNOME Keyring hoặc KWallet) rồi khởi động lại Evidra để mã hóa chúng.',
-          lockedBody:
-            'Keychain của hệ thống không mở khóa của Evidra, nên không đọc được các cuộc họp đã mã hóa và thay đổi sẽ không được lưu. Hãy mở khóa keychain rồi khởi động lại Evidra.',
+          lockedBody: {
+            unavailable:
+              'Kho khóa của hệ thống đang không dùng được, nên Evidra không mở được khóa: không đọc được các cuộc họp đã mã hóa và thay đổi sẽ không được lưu. Hãy mở khóa hoặc khởi động keyring của hệ thống (trên Linux: GNOME Keyring hoặc KWallet) rồi khởi động lại Evidra.',
+            unreadable:
+              'Tài khoản này không mở được khóa của Evidra. Điều đó xảy ra khi thư mục dữ liệu đến từ tài khoản hoặc máy khác, hoặc khóa gốc của hệ thống đã bị đặt lại. Các cuộc họp mà khóa bảo vệ không thể khôi phục, và sẽ không lưu được gì mới cho đến khi bạn bắt đầu lại: "Xóa tất cả cuộc họp" sẽ xóa chúng cùng khóa cũ, rồi Evidra khởi động lại với một khóa mới.',
+            missing:
+              'Các cuộc họp đã mã hóa còn đó nhưng tệp khóa của chúng đã mất, nên không đọc được và sẽ không lưu được gì mới. "Xóa tất cả cuộc họp" sẽ xóa chúng, rồi Evidra khởi động lại với một khóa mới.',
+          },
+          detail: (text) => `Chi tiết: ${text}`,
           webBody:
             'Bản demo trên trình duyệt này giữ dữ liệu trong bộ nhớ cục bộ của trình duyệt, không mã hóa. Ứng dụng desktop mã hóa bản ghi âm và bản chép lời ngay trên thiết bị.',
         },

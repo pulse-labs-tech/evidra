@@ -265,7 +265,7 @@ export function createRecordingStore(directory: string, encryption: RecordingEnc
     async start() {
       if (encryption.mode === 'locked') {
         throw new Error(
-          'Recording is off: Evidra could not unlock its storage key in the system keychain. Unlock it and restart Evidra.',
+          'Recording is off: Evidra cannot open its storage key. Settings > Privacy & storage says why and what to do.',
         );
       }
       await mkdir(directory, { recursive: true });

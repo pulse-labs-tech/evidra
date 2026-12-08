@@ -41,11 +41,17 @@ export const ENCRYPTION_ARG = '--evidra-encryption=';
  * - encrypted: recordings and the workspace are encrypted; `keyStore` protects the key.
  * - unavailable: the OS has nothing to protect a key with (Linux without a keyring); files are plain.
  * - locked: encrypted data exists but its key could not be unwrapped; nothing new is saved.
+ *   `reason` says which way it failed and `detail` is the technical text, for Settings and support.
  */
+export type StorageLockReason =
+  | 'unavailable' // the OS offers no key store right now (a locked keyring)
+  | 'unreadable' // the key file is there but this account cannot unwrap it
+  | 'missing'; // encrypted files exist and the key file does not
+
 export type StorageEncryption =
   | { state: 'encrypted'; keyStore: 'dpapi' | 'keychain' | 'keyring' }
   | { state: 'unavailable' }
-  | { state: 'locked' };
+  | { state: 'locked'; reason: StorageLockReason; detail: string };
 
 /** Capture format: 16 kHz mono float32 in [-1, 1] (what whisper.cpp expects). */
 export const CAPTURE_SAMPLE_RATE = 16_000;

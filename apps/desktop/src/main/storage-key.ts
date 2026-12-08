@@ -8,12 +8,14 @@
 // - unavailable: the OS offers nothing to protect a key with (Linux without a keyring, where
 //                Chromium falls back to a fixed password): files stay plain, and Settings says so.
 // - locked:      a key exists, or encrypted files do, but the key cannot be unwrapped. Nothing
-//                is overwritten and nothing new is written until it can be.
+//                is overwritten and nothing new is written until it can be, or until the
+//                user deletes everything (storage-reset.ts). Every way in is logged with its
+//                reason, and the reason reaches Settings.
 
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
-import type { StorageEncryption } from '../shared/api';
+import type { StorageEncryption, StorageLockReason } from '../shared/api';
 import { type AtRestKeys, DATA_KEY_BYTES, deriveKeys, newDataKey } from './at-rest';
 
 /** What this file needs from Electron's `safeStorage` (passed in, so it can be tested). */
@@ -32,6 +34,10 @@ const NO_KEYRING = new Set(['basic_text', 'unknown']);
 export type StorageKey =
   | { encryption: Extract<StorageEncryption, { state: 'encrypted' }>; keys: AtRestKeys }
   | { encryption: Exclude<StorageEncryption, { state: 'encrypted' }>; keys: null };
+
+/** A short technical description of a failure, without paths. */
+const describe = (error: unknown) =>
+  (error instanceof Error ? `${error.name}: ${error.message}` : String(error)).slice(0, 200);
 
 /** Wraps the key and stores it: written whole to a temporary file, then renamed into place. */
 async function save(wrapper: KeyWrapper, file: string, key: Buffer) {
@@ -85,16 +91,25 @@ export async function loadStorageKey({
     encryption: { state: 'encrypted', keyStore },
     keys: deriveKeys(key),
   });
-  const locked: StorageKey = { encryption: { state: 'locked' }, keys: null };
+  const locked = (reason: StorageLockReason, detail: string): StorageKey => {
+    console.error(`[storage] locked (${reason}): ${detail}`);
+    return { encryption: { state: 'locked', reason, detail }, keys: null };
+  };
 
   if (existsSync(file)) {
-    if (!usable) return locked;
+    if (!usable) {
+      return locked(
+        'unavailable',
+        platform === 'linux'
+          ? `no usable keyring (${wrapper.getSelectedStorageBackend?.() ?? 'unknown'})`
+          : 'the system key store is not available',
+      );
+    }
     let unwrapped: Awaited<ReturnType<typeof unwrap>>;
     try {
       unwrapped = await unwrap(wrapper, file);
     } catch (error) {
-      console.error('[storage] the storage key could not be unwrapped', error);
-      return locked;
+      return locked('unreadable', describe(error));
     }
     if (unwrapped.shouldReEncrypt) {
       // the same key, wrapped again with the OS's new one; the old wrapping still works if this fails
@@ -104,7 +119,8 @@ export async function loadStorageKey({
     }
     return encrypted(unwrapped.key);
   }
-  if (hasEncryptedData()) return locked;
+  if (hasEncryptedData())
+    return locked('missing', 'encrypted files exist but storage-key.json does not');
   if (!usable) return { encryption: { state: 'unavailable' }, keys: null };
 
   // first run with a keyring: make the key, store it wrapped, and read it back before use
