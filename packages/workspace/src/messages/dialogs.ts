@@ -46,9 +46,9 @@ export const dialogMessages = defineMessages(
       consent:
         'I have informed participants and have permission to record or process this content.',
       uploadNote:
-        'The file is read and transcribed in Vietnamese on this device (PhoWhisper); nothing is uploaded. Most audio and video files work: MP3, M4A, WAV, MP4, WebM.',
+        'The file is read and transcribed in Vietnamese on this device (Evidra Voice); nothing is uploaded. Most audio and video files work: MP3, M4A, WAV, MP4, WebM.',
       recordNote: (both: boolean, join: boolean) =>
-        `Records ${both ? 'your microphone and what this computer plays (the other participants)' : 'your microphone'} on this device${join ? '; the meeting link opens in your browser' : ''}. The Vietnamese transcript (PhoWhisper) is made here after the meeting; nothing is uploaded.`,
+        `Records ${both ? 'your microphone and what this computer plays (the other participants)' : 'your microphone'} on this device${join ? '; the meeting link opens in your browser' : ''}. The Vietnamese transcript (Evidra Voice) is made here after the meeting; nothing is uploaded.`,
       startTranscribing: 'Start transcribing',
       startRecording: 'Start recording',
     },
@@ -132,9 +132,9 @@ export const dialogMessages = defineMessages(
         consent:
           'Tôi đã thông báo cho những người tham gia và được phép ghi âm hoặc xử lý nội dung này.',
         uploadNote:
-          'Tệp được đọc và chép lời bằng tiếng Việt ngay trên thiết bị này (PhoWhisper); không có gì được tải lên. Hầu hết tệp âm thanh và video đều dùng được: MP3, M4A, WAV, MP4, WebM.',
+          'Tệp được đọc và chép lời bằng tiếng Việt ngay trên thiết bị này (Evidra Voice); không có gì được tải lên. Hầu hết tệp âm thanh và video đều dùng được: MP3, M4A, WAV, MP4, WebM.',
         recordNote: (both, join) =>
-          `Ghi âm ${both ? 'micro của bạn và âm thanh máy tính này phát ra (những người tham gia khác)' : 'micro của bạn'} ngay trên thiết bị này${join ? '; liên kết cuộc họp sẽ mở trong trình duyệt' : ''}. Bản chép lời tiếng Việt (PhoWhisper) được tạo tại đây sau cuộc họp; không có gì được tải lên.`,
+          `Ghi âm ${both ? 'micro của bạn và âm thanh máy tính này phát ra (những người tham gia khác)' : 'micro của bạn'} ngay trên thiết bị này${join ? '; liên kết cuộc họp sẽ mở trong trình duyệt' : ''}. Bản chép lời tiếng Việt (Evidra Voice) được tạo tại đây sau cuộc họp; không có gì được tải lên.`,
         startTranscribing: 'Bắt đầu chép lời',
         startRecording: 'Bắt đầu ghi âm',
       },

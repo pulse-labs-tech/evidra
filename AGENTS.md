@@ -82,6 +82,9 @@ rules.
   transcribed on device; AI (summaries, action items, answers), OAuth and meeting-link capture
   are not connected, so desktop hides those controls or says so. Never add sample data on desktop. The web app's one tagged sample meeting
   (`offerSampleMeeting`, offered once) is the only sample there is.
+  The on-device engine is called **Evidra Voice** in copy (PhoWhisper medium on whisper.cpp,
+  with our own pipeline and settings): Settings credits PhoWhisper (VinAI) and whisper.cpp, and
+  nothing says Evidra trained the model. Code, ids and file names keep the technical names.
   System audio (what the speakers play) is captured on Windows only; macOS and Linux record the
   microphone, and their builds are CI-made and not yet run on real hardware: say so, never imply
   more.

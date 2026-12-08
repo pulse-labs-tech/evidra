@@ -23,7 +23,7 @@ export const captureMessages = defineMessages(
       microphone: 'Microphone',
       systemAudio: 'System audio',
       explainer:
-        'When you end the meeting, PhoWhisper transcribes the recording in Vietnamese on this computer, with a timestamp for every passage. Nothing leaves the device. Without a GPU this takes about as long as the meeting itself.',
+        'When you end the meeting, Evidra Voice transcribes the recording in Vietnamese on this computer, with a timestamp for every passage. Nothing leaves the device. Without a GPU this takes about as long as the meeting itself.',
       assistant: 'Meeting assistant',
       assistantBody:
         'AI suggestions are not connected yet. Notes you take here stay with the meeting.',
@@ -46,7 +46,7 @@ export const captureMessages = defineMessages(
       uploadRead: 'Audio read from the file on this device',
       recordingSaved: 'Recording saved on this device',
       modelLoaded: 'Speech model loaded',
-      transcribing: 'Transcribing in Vietnamese (PhoWhisper)',
+      transcribing: 'Transcribing in Vietnamese (Evidra Voice)',
       later: 'Speakers, summary and action items',
       states: {
         complete: 'Complete',
@@ -76,7 +76,7 @@ export const captureMessages = defineMessages(
         microphone: 'Micro',
         systemAudio: 'Âm thanh hệ thống',
         explainer:
-          'Khi bạn kết thúc cuộc họp, PhoWhisper chép lời bản ghi âm bằng tiếng Việt ngay trên máy tính này, kèm mốc thời gian cho từng đoạn. Không có gì rời khỏi thiết bị. Khi không có GPU, việc này mất xấp xỉ bằng thời lượng cuộc họp.',
+          'Khi bạn kết thúc cuộc họp, Evidra Voice chép lời bản ghi âm bằng tiếng Việt ngay trên máy tính này, kèm mốc thời gian cho từng đoạn. Không có gì rời khỏi thiết bị. Khi không có GPU, việc này mất xấp xỉ bằng thời lượng cuộc họp.',
         assistant: 'Trợ lý cuộc họp',
         assistantBody:
           'Gợi ý từ AI chưa được kết nối. Ghi chú bạn viết ở đây sẽ ở lại với cuộc họp.',
@@ -98,7 +98,7 @@ export const captureMessages = defineMessages(
         uploadRead: 'Đã đọc âm thanh từ tệp trên thiết bị này',
         recordingSaved: 'Đã lưu bản ghi âm trên thiết bị này',
         modelLoaded: 'Đã nạp mô hình giọng nói',
-        transcribing: 'Đang chép lời bằng tiếng Việt (PhoWhisper)',
+        transcribing: 'Đang chép lời bằng tiếng Việt (Evidra Voice)',
         later: 'Người nói, bản tóm tắt và việc cần làm',
         states: {
           complete: 'Xong',

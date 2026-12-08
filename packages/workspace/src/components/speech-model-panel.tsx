@@ -31,6 +31,7 @@ export function SpeechModelPanel({ model }: { model: SpeechModel }) {
       <p className="my-3 text-sm leading-6 text-secondary">
         {t.body(model.name, formatMegabytes(model.bytes))}
       </p>
+      <p className="mb-4 text-xs leading-5 text-secondary">{t.credit}</p>
       {downloading ? (
         <DownloadProgressBar model={model} />
       ) : (

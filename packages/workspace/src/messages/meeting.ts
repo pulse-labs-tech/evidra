@@ -56,7 +56,7 @@ export const meetingMessages = defineMessages(
       language: 'Vietnamese',
       howItStarts: 'How it starts',
       footnote:
-        'Transcribed on this device by PhoWhisper. An AI summary with decisions and next steps is not connected yet; every passage in the transcript keeps its time, so it can be cited.',
+        'Transcribed on this device by Evidra Voice. An AI summary with decisions and next steps is not connected yet; every passage in the transcript keeps its time, so it can be cited.',
     },
     transcript: {
       title: 'Transcript',
@@ -184,7 +184,7 @@ export const meetingMessages = defineMessages(
         language: 'Tiếng Việt',
         howItStarts: 'Mở đầu',
         footnote:
-          'Bản chép lời do PhoWhisper tạo ngay trên thiết bị này. Bản tóm tắt AI kèm quyết định và bước tiếp theo chưa được kết nối; mỗi đoạn trong bản chép lời đều giữ thời điểm của nó nên có thể trích dẫn.',
+          'Bản chép lời do Evidra Voice tạo ngay trên thiết bị này. Bản tóm tắt AI kèm quyết định và bước tiếp theo chưa được kết nối; mỗi đoạn trong bản chép lời đều giữ thời điểm của nó nên có thể trích dẫn.',
       },
       transcript: {
         title: 'Bản chép lời',

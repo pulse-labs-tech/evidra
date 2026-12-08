@@ -8,11 +8,11 @@ to the moment it was said.
 
 One codebase, three surfaces:
 
-| App              | Stack                                                               | Run                                |
-| ---------------- | ------------------------------------------------------------------- | ---------------------------------- |
-| `apps/web`       | Vite 8 SPA · TanStack Router                                        | `pnpm dev` → http://localhost:5173 |
-| `apps/desktop`   | Electron 45 · electron-vite · on-device Vietnamese STT (PhoWhisper) | `pnpm dev:desktop`                 |
-| `apps/extension` | WXT · Manifest V3 (Chrome, Firefox)                                 | `pnpm dev:extension`               |
+| App              | Stack                                                                 | Run                                |
+| ---------------- | --------------------------------------------------------------------- | ---------------------------------- |
+| `apps/web`       | Vite 8 SPA · TanStack Router                                          | `pnpm dev` → http://localhost:5173 |
+| `apps/desktop`   | Electron 45 · electron-vite · on-device Vietnamese STT (Evidra Voice) | `pnpm dev:desktop`                 |
+| `apps/extension` | WXT · Manifest V3 (Chrome, Firefox)                                   | `pnpm dev:extension`               |
 
 ## Getting started
 
@@ -90,6 +90,11 @@ upload, a utility process runs PhoWhisper medium with Silero VAD through the add
 their VAD timestamps. The meeting id is the recording id. Playback streams the file as WAV through
 the `evidra-media://` scheme (byte ranges, so seeking works) and the waveform is computed from
 it. Meeting links are not captured: Join opens the link and records this computer.
+
+In the app the engine is called **Evidra Voice**: PhoWhisper medium (VinAI's weights, unchanged,
+quantised to q5_0) on whisper.cpp v1.9.1, with Evidra's own audio pipeline, voice-activity
+segmentation and decoding settings. Settings credits both; copy never claims a model trained by
+Evidra.
 
 ```sh
 pnpm --filter @evidra/stt build:native   # once: clones whisper.cpp v1.9.1, builds the addon
@@ -218,4 +223,5 @@ yet, and the UI says so where it matters. The mobile app
 
 UI motion is ported from [ns-ui](https://design.helpmarq.com); each component's header names
 its source. PhoWhisper by VinAI Research (BSD-3-Clause): Le, Nguyen & Nguyen, _PhoWhisper:
-Automatic Speech Recognition for Vietnamese_, ICLR 2024 Tiny Papers.
+Automatic Speech Recognition for Vietnamese_, ICLR 2024 Tiny Papers. whisper.cpp by Georgi
+Gerganov and contributors (MIT); Silero VAD by Silero Team (MIT).

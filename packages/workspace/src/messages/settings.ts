@@ -47,6 +47,8 @@ export const settingsMessages = defineMessages(
       notInstalled: 'Not installed',
       body: (model: string, size: string) =>
         `Vietnamese transcription runs on this computer with ${model} (${size}). Audio never leaves the device. The model is downloaded once and verified before use.`,
+      credit:
+        "Evidra Voice is PhoWhisper medium by VinAI Research (BSD-3-Clause) running on whisper.cpp (MIT), with Evidra's own audio pipeline, voice detection and decoding settings.",
       resume: (received: string, total: string) => `Resume download (${received} of ${total})`,
       download: 'Download model',
       review: 'Review setup',
@@ -136,6 +138,8 @@ export const settingsMessages = defineMessages(
         notInstalled: 'Chưa cài đặt',
         body: (model, size) =>
           `Việc chép lời tiếng Việt chạy ngay trên máy tính này với ${model} (${size}). Âm thanh không bao giờ rời khỏi thiết bị. Mô hình được tải một lần và được kiểm tra trước khi dùng.`,
+        credit:
+          'Evidra Voice là PhoWhisper medium của VinAI Research (BSD-3-Clause) chạy trên whisper.cpp (MIT), cùng pipeline âm thanh, phát hiện giọng nói và thông số giải mã riêng của Evidra.',
         resume: (received, total) => `Tiếp tục tải (${received} trên ${total})`,
         download: 'Tải mô hình',
         review: 'Xem lại phần thiết lập',

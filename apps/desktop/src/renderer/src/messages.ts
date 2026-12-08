@@ -27,7 +27,7 @@ export const desktopMessages = defineMessages(
     nothingRecorded: 'Nothing was recorded.',
     /** the activity line of a finished transcript */
     transcribed: (upload: boolean, audio: string, took: string, factor: string) =>
-      `${upload ? 'Uploaded file transcribed' : 'Transcribed'} on this device: ${audio} of audio in ${took} (PhoWhisper medium, ${factor}× real time)`,
+      `${upload ? 'Uploaded file transcribed' : 'Transcribed'} on this device: ${audio} of audio in ${took} (Evidra Voice, ${factor}× real time)`,
   },
   {
     vi: {
@@ -51,7 +51,7 @@ export const desktopMessages = defineMessages(
       },
       nothingRecorded: 'Không có gì được ghi lại.',
       transcribed: (upload, audio, took, factor) =>
-        `${upload ? 'Đã chép lời tệp tải lên' : 'Đã chép lời'} trên thiết bị này: ${audio} âm thanh trong ${took} (PhoWhisper medium, ${factor}× thời gian thực)`,
+        `${upload ? 'Đã chép lời tệp tải lên' : 'Đã chép lời'} trên thiết bị này: ${audio} âm thanh trong ${took} (Evidra Voice, ${factor}× thời gian thực)`,
     },
   },
 );
