@@ -47,7 +47,7 @@ const aborts = (worker: InstanceType<typeof FakeWorker>) =>
   worker.sent.filter((m) => m.type === 'abort');
 
 let service: ReturnType<typeof createTranscriptionService>;
-const start = (options: { supportsCpu?: () => boolean } = {}) => {
+const start = (options: { missingCpuFlags?: () => string[]; platform?: NodeJS.Platform } = {}) => {
   service = createTranscriptionService({
     workerPath: 'worker.js',
     addonPath: 'addon.node',
@@ -155,26 +155,38 @@ describe('transcription service', () => {
     expect(aborts(workers[0]!)).toHaveLength(0);
   });
 
-  it('names a processor without AVX2 (Windows illegal-instruction exit) and other crashes', async () => {
-    const svc = start();
+  it('names a processor that cannot run the addon (Windows illegal-instruction exit) and other crashes', async () => {
+    const svc = start({ platform: 'win32' });
     const noAvx2 = svc.transcribe(job('a'), 10);
     const first = caught(noAvx2);
     await tick();
     workers[0]!.emit('exit', 0xc000001d);
-    expect(await first).toMatchObject({ code: 'no-avx2' });
+    expect(await first).toMatchObject({ code: 'cpu-unsupported' });
 
     const crash = svc.transcribe(job('b'), 10);
     const second = caught(crash);
     await tick();
-    workers[1]!.emit('exit', 139);
-    expect(await second).toMatchObject({ code: 'crashed', detail: 'exit code 139' });
+    workers[1]!.emit('exit', 0xc0000005);
+    expect(await second).toMatchObject({ code: 'crashed', detail: 'exit code 0xc0000005' });
+  });
+
+  it('reads a Linux crash by its signal and adds what the worker last wrote', async () => {
+    const result = start({ platform: 'linux' }).transcribe(job(), 10);
+    const error = caught(result);
+    await tick();
+    workers[0]!.stderr.emit('data', Buffer.from('ggml: out of range\nGGML_ASSERT failed\n'));
+    workers[0]!.emit('exit', 134);
+    expect(await error).toMatchObject({
+      code: 'crashed',
+      detail: 'SIGABRT, exit code 134: GGML_ASSERT failed',
+    });
   });
 
   it('refuses before starting a worker when the CPU cannot run the addon', async () => {
-    const result = start({ supportsCpu: () => false }).transcribe(job(), 10);
+    const result = start({ missingCpuFlags: () => ['fma', 'bmi2'] }).transcribe(job(), 10);
     const error = await caught(result);
     expect(error).toBeInstanceOf(TranscribeError);
-    expect(error).toMatchObject({ code: 'no-avx2' });
+    expect(error).toMatchObject({ code: 'cpu-unsupported', detail: 'missing fma, bmi2' });
     expect(workers).toHaveLength(0);
   });
 });

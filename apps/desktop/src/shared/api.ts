@@ -105,8 +105,9 @@ export type TranscribeFailureCode =
   | 'model-missing' // the speech model is not downloaded
   | 'recording-missing' // the recording was deleted
   | 'cancelled'
-  | 'no-avx2' // the processor lacks AVX2 (often a virtual machine that hides it)
-  | 'crashed' // the transcription process stopped; detail has its exit code
+  | 'cpu-unsupported' // the processor lacks instructions the engine uses (often a virtual machine that hides them); detail names them
+  | 'out-of-memory' // the system ended the transcription process, almost surely for memory
+  | 'crashed' // the transcription process stopped; detail has its signal, exit code and last words
   | 'failed'; // anything else; detail has the message
 
 export type TranscribeOutcome =

@@ -32,8 +32,10 @@ function failureText(failure: Extract<TranscribeOutcome, { state: 'failed' }>) {
       return t.recordingMissing;
     case 'cancelled':
       return t.cancelled;
-    case 'no-avx2':
-      return t.noAvx2;
+    case 'cpu-unsupported':
+      return t.cpuUnsupported(failure.detail);
+    case 'out-of-memory':
+      return t.outOfMemory;
     case 'crashed':
       return t.crashed(failure.detail);
     case 'failed':

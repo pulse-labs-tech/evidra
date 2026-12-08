@@ -97,6 +97,18 @@ jobs:
       - name: Check that the addon loads
         run: node -e "require('./packages/stt/native/build/Release/evidra_whisper.node'); console.log('addon loads')"
 
+      # one real decode with a tiny model (not the app's): loading alone does not run the engine's
+      # threads or its CPU kernels, and a crash there (a library clash, a bad build flag) only shows
+      # once it decodes. The runner's CPU is modern, so this does not cover an old one.
+      - name: Check that the addon transcribes (Linux)
+        if: runner.os == 'Linux'
+        working-directory: packages/stt
+        run: |
+          curl -fsSL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/tiny.bin" \
+            https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin
+          node --experimental-strip-types native/smoke.mjs "$RUNNER_TEMP/tiny.bin" \
+            native/whisper.cpp/bindings/go/samples/jfk.wav
+
       # the packaged app has to start and stay up: this catches a missing library, a bad
       # signature or a crash in the main process, which loading the addon alone does not
       - name: Check that the app starts (Linux)

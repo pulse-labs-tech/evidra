@@ -1,19 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { cpuInfoHasAvx2 } from './cpu';
+import { missingCpuFlags } from './cpu';
 
 const info = (flags: string) =>
   `processor\t: 0\nmodel name\t: x\nflags\t\t: ${flags}\nbogomips\t: 1\n`;
 
-describe('cpuInfoHasAvx2', () => {
-  it('finds avx2 among the flags', () => {
-    expect(cpuInfoHasAvx2(info('fpu sse4_2 avx avx2 bmi2'))).toBe(true);
+describe('missingCpuFlags', () => {
+  it('is empty when every instruction set the addon is built for is listed', () => {
+    expect(missingCpuFlags(info('fpu sse4_2 avx avx2 fma f16c bmi2 avx512f'))).toEqual([]);
   });
-  it('is false when the CPU lists flags without it (avx512 and avx are not avx2)', () => {
-    expect(cpuInfoHasAvx2(info('fpu sse4_2 avx'))).toBe(false);
-    expect(cpuInfoHasAvx2(info('fpu avx2_like avx512f'))).toBe(false);
+  it('names what is missing, also when AVX2 itself is there (a VM can hide only FMA or BMI2)', () => {
+    expect(missingCpuFlags(info('fpu sse4_2 avx avx2 f16c'))).toEqual(['fma', 'bmi2']);
+    expect(missingCpuFlags(info('fpu sse4_2 avx'))).toEqual(['avx2', 'fma', 'f16c', 'bmi2']);
+  });
+  it('matches whole flags only (avx2_like and avx512f are not avx2)', () => {
+    expect(missingCpuFlags(info('fpu sse4_2 avx avx2_like avx512f fma f16c bmi2'))).toEqual([
+      'avx2',
+    ]);
   });
   it('does not guess when there is no flags line', () => {
-    expect(cpuInfoHasAvx2('')).toBeUndefined();
-    expect(cpuInfoHasAvx2('processor : 0\nFeatures : fp asimd\n')).toBeUndefined();
+    expect(missingCpuFlags('')).toBeUndefined();
+    expect(missingCpuFlags('processor : 0\nFeatures : fp asimd\n')).toBeUndefined();
   });
 });

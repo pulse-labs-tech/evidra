@@ -30,8 +30,10 @@ export const desktopMessages = defineMessages(
       modelMissing: 'Download the speech model in Settings to transcribe on this device.',
       recordingMissing: 'This recording is no longer available.',
       cancelled: 'Transcription was cancelled.',
-      noAvx2:
-        'This processor does not support AVX2, which on-device transcription needs (Intel Core 4th generation, AMD Ryzen or newer). In a virtual machine, turn on AVX2 or host-CPU passthrough.',
+      cpuUnsupported: (detail: string) =>
+        `This processor lacks instructions that on-device transcription needs${detail ? ` (${detail})` : ''}: AVX2, FMA, F16C and BMI2 (Intel Core 4th generation, AMD Ryzen or newer). In a virtual machine, turn on host-CPU passthrough.`,
+      outOfMemory:
+        'The system stopped the transcription process, most likely because the computer ran out of memory. Transcription needs about 2 GB free: close other apps and try again.',
       crashed: (detail: string) =>
         `The transcription process stopped unexpectedly (${detail}). Try again.`,
       failed: (detail: string) =>
@@ -70,8 +72,10 @@ export const desktopMessages = defineMessages(
           'Hãy tải mô hình nhận dạng giọng nói trong Cài đặt để chép lời trên thiết bị này.',
         recordingMissing: 'Bản ghi này không còn nữa.',
         cancelled: 'Đã hủy chép lời.',
-        noAvx2:
-          'Bộ xử lý này không hỗ trợ AVX2, thứ mà việc chép lời trên thiết bị cần (Intel Core thế hệ 4, AMD Ryzen hoặc mới hơn). Trong máy ảo, hãy bật AVX2 hoặc chuyển thẳng CPU của máy chủ.',
+        cpuUnsupported: (detail) =>
+          `Bộ xử lý này thiếu các lệnh mà việc chép lời trên thiết bị cần${detail ? ` (${detail})` : ''}: AVX2, FMA, F16C và BMI2 (Intel Core thế hệ 4, AMD Ryzen hoặc mới hơn). Trong máy ảo, hãy chuyển thẳng CPU của máy chủ (host-CPU passthrough).`,
+        outOfMemory:
+          'Hệ thống đã dừng tiến trình chép lời, nhiều khả năng do máy hết bộ nhớ. Chép lời cần khoảng 2 GB trống: hãy đóng bớt ứng dụng khác rồi thử lại.',
         crashed: (detail) => `Tiến trình chép lời dừng đột ngột (${detail}). Hãy thử lại.`,
         failed: (detail) =>
           detail

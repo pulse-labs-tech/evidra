@@ -8,15 +8,11 @@ import { decodeThreads, dropFabricated, suppressedSeconds, transcribeOptions } f
 import type { TranscribeProgress, TranscriptResult } from '../shared/api';
 import type { FromWorker, ToWorker } from './stt-protocol';
 import { TranscribeError } from './transcribe-error';
+import { workerExitError } from './worker-exit';
 
 const IDLE_MS = 10 * 60_000;
-/** Windows STATUS_ILLEGAL_INSTRUCTION: the addon is built for AVX2 CPUs. */
-const ILLEGAL_INSTRUCTION = 0xc000001d;
-
-const stoppedError = (code: number) =>
-  code >>> 0 === ILLEGAL_INSTRUCTION
-    ? new TranscribeError('no-avx2')
-    : new TranscribeError('crashed', `exit code ${code}`);
+/** How much of the worker's stderr is kept: its last line says why it died (a failed assertion). */
+const STDERR_KEPT = 2000;
 
 type Job = {
   pcmPath: string;
@@ -28,31 +24,39 @@ type Job = {
 export function createTranscriptionService({
   workerPath,
   addonPath,
-  supportsCpu = () => true,
+  missingCpuFlags = () => [],
+  platform = process.platform,
 }: {
   workerPath: string;
   addonPath: string;
-  /** false when the processor cannot run the addon: checked before a worker is started */
-  supportsCpu?: () => boolean;
+  /** the instruction sets the processor lacks for the addon (none: it can run it), checked before a worker is started */
+  missingCpuFlags?: () => string[];
+  platform?: NodeJS.Platform;
 }) {
   let child: UtilityProcess | null = null;
   let idle: NodeJS.Timeout | undefined;
   let whisperVersion = '';
   let queue: Promise<unknown> = Promise.resolve();
   const threads = decodeThreads(availableParallelism());
+  /** what each worker has written to stderr (the tail), for the error when it dies */
+  const stderrOf = new WeakMap<UtilityProcess, string>();
 
   const spawn = () => {
-    const process = utilityProcess.fork(workerPath, [], {
+    const worker = utilityProcess.fork(workerPath, [], {
       serviceName: 'Evidra transcription',
       stdio: 'pipe',
     });
-    process.stderr?.on('data', (chunk: Buffer) => console.warn(`[stt] ${chunk.toString().trim()}`));
-    // a pipe nobody reads fills up and stalls the process that writes to it
-    process.stdout?.on('data', () => {});
-    process.once('exit', () => {
-      if (child === process) child = null;
+    worker.stderr?.on('data', (chunk: Buffer) => {
+      const text = chunk.toString();
+      console.warn(`[stt] ${text.trim()}`);
+      stderrOf.set(worker, `${stderrOf.get(worker) ?? ''}${text}`.slice(-STDERR_KEPT));
     });
-    return process;
+    // a pipe nobody reads fills up and stalls the process that writes to it
+    worker.stdout?.on('data', () => {});
+    worker.once('exit', () => {
+      if (child === worker) child = null;
+    });
+    return worker;
   };
 
   const run = (job: Job, durationSeconds: number, signal?: AbortSignal) =>
@@ -80,7 +84,7 @@ export function createTranscriptionService({
       };
       const onExit = (code: number) => {
         settle();
-        reject(stoppedError(code));
+        reject(workerExitError(code, platform, stderrOf.get(worker)));
       };
       const onMessage = (message: FromWorker) => {
         switch (message.type) {
@@ -156,7 +160,12 @@ export function createTranscriptionService({
      * only: a decode already running is stopped, a job still in the queue is dropped.
      */
     transcribe(job: Job, durationSeconds: number, signal?: AbortSignal) {
-      if (!supportsCpu()) return Promise.reject(new TranscribeError('no-avx2'));
+      const missing = missingCpuFlags();
+      if (missing.length) {
+        return Promise.reject(
+          new TranscribeError('cpu-unsupported', `missing ${missing.join(', ')}`),
+        );
+      }
       const next = queue.then(() => {
         if (signal?.aborted) throw new TranscribeError('cancelled');
         return run(job, durationSeconds, signal);

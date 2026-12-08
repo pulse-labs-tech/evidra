@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { signalOf, workerExitError } from './worker-exit';
+
+describe('signalOf', () => {
+  it('reads the signal from a number, a shell status or a core-dump wait status', () => {
+    expect(signalOf(11)).toBe('SIGSEGV');
+    expect(signalOf(139)).toBe('SIGSEGV'); // 128 + 11, and 11 with the core-dump bit
+    expect(signalOf(132)).toBe('SIGILL');
+    expect(signalOf(134)).toBe('SIGABRT');
+  });
+  it('does not take an ordinary exit for a signal', () => {
+    expect(signalOf(0)).toBeUndefined();
+    expect(signalOf(1)).toBeUndefined();
+    expect(signalOf(256)).toBeUndefined();
+  });
+});
+
+describe('workerExitError', () => {
+  it('names an illegal instruction as a CPU that cannot run the engine (Windows and POSIX)', () => {
+    expect(workerExitError(0xc000001d, 'win32')).toMatchObject({
+      code: 'cpu-unsupported',
+      detail: 'illegal instruction (0xc000001d)',
+    });
+    // Electron may report the Windows status as a signed integer
+    expect(workerExitError(0xc000001d | 0, 'win32')).toMatchObject({ code: 'cpu-unsupported' });
+    expect(workerExitError(132, 'linux')).toMatchObject({ code: 'cpu-unsupported' });
+    expect(workerExitError(4, 'linux')).toMatchObject({ code: 'cpu-unsupported' });
+  });
+
+  it('calls a SIGKILL the system ended it for memory', () => {
+    expect(workerExitError(137, 'linux')).toMatchObject({ code: 'out-of-memory' });
+    expect(workerExitError(9, 'darwin')).toMatchObject({ code: 'out-of-memory' });
+  });
+
+  it('keeps the signal, the exit code and the last line of stderr for any other crash', () => {
+    expect(workerExitError(139, 'linux')).toMatchObject({
+      code: 'crashed',
+      detail: 'SIGSEGV, exit code 139',
+    });
+    expect(
+      workerExitError(134, 'linux', 'loading\nGGML_ASSERT(ne0 % 32 == 0) failed\n'),
+    ).toMatchObject({
+      code: 'crashed',
+      detail: 'SIGABRT, exit code 134: GGML_ASSERT(ne0 % 32 == 0) failed',
+    });
+    expect(workerExitError(1, 'linux')).toMatchObject({ code: 'crashed', detail: 'exit code 1' });
+    expect(workerExitError(0xc0000005 | 0, 'win32')).toMatchObject({
+      code: 'crashed',
+      detail: 'exit code 0xc0000005',
+    });
+  });
+
+  it('cuts a long last line', () => {
+    const error = workerExitError(134, 'linux', `x${'y'.repeat(400)}`);
+    expect(error.detail.length).toBeLessThan(200);
+    expect(error.detail.endsWith('…')).toBe(true);
+  });
+});

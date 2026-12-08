@@ -21,9 +21,9 @@ import { join } from 'node:path';
 import {
   ADDON_FILE,
   classifyDownloadError,
-  cpuInfoHasAvx2,
   createModelStore,
   LEGACY_MODEL_FILES,
+  missingCpuFlags,
   SPEECH_MODELS,
   WHISPER_LARGE_V3,
 } from '@evidra/stt';
@@ -175,13 +175,16 @@ function allowSystemAudio() {
 const chromiumFetch: typeof fetch = (input, init) =>
   net.fetch(typeof input === 'string' ? input : input instanceof URL ? input.href : input, init);
 
-/** Linux only: the addon needs AVX2. True when it is there or when the kernel does not say. */
-function linuxHasAvx2() {
-  if (process.platform !== 'linux') return true;
+/**
+ * Linux only: the instruction sets the addon is built for that this CPU does not list (none when
+ * it has them all, or when the kernel does not say).
+ */
+function linuxMissingCpuFlags(): string[] {
+  if (process.platform !== 'linux') return [];
   try {
-    return cpuInfoHasAvx2(readFileSync('/proc/cpuinfo', 'utf8')) !== false;
+    return missingCpuFlags(readFileSync('/proc/cpuinfo', 'utf8')) ?? [];
   } catch {
-    return true;
+    return [];
   }
 }
 
@@ -191,7 +194,7 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
   const transcription = createTranscriptionService({
     workerPath: join(__dirname, 'stt-worker.js'),
     addonPath,
-    supportsCpu: linuxHasAvx2,
+    missingCpuFlags: linuxMissingCpuFlags,
   });
   app.on('will-quit', () => transcription.dispose());
 
