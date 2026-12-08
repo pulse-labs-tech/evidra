@@ -5,10 +5,12 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import { SPEECH_MODELS } from '@evidra/stt/models';
 import {
   type DesktopApi,
+  ENCRYPTION_ARG,
   IPC,
   type MeetingLink,
   type ModelStatus,
   recordingUrl,
+  type StorageEncryption,
   type TranscribeProgress,
   type TranscriptResult,
   LANGUAGES_ARG,
@@ -26,10 +28,34 @@ function systemLanguages(): readonly string[] {
   }
 }
 
+/** What main found at start; a missing or malformed argument claims nothing. */
+function encryption(): StorageEncryption {
+  const raw = process.argv.find((a) => a.startsWith(ENCRYPTION_ARG))?.slice(ENCRYPTION_ARG.length);
+  try {
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (typeof parsed === 'object' && parsed !== null && 'state' in parsed) {
+      if (parsed.state === 'locked') return { state: 'locked' };
+      if (
+        parsed.state === 'encrypted' &&
+        'keyStore' in parsed &&
+        (parsed.keyStore === 'dpapi' ||
+          parsed.keyStore === 'keychain' ||
+          parsed.keyStore === 'keyring')
+      ) {
+        return { state: 'encrypted', keyStore: parsed.keyStore };
+      }
+    }
+  } catch {
+    // fall through
+  }
+  return { state: 'unavailable' };
+}
+
 const api: DesktopApi = {
   platform: process.platform,
   userName: process.argv.find((a) => a.startsWith(USER_ARG))?.slice(USER_ARG.length) ?? '',
   systemLanguages: systemLanguages(),
+  encryption: encryption(),
   storage: {
     getItem: (key) => ipcRenderer.sendSync(IPC.storageGet, key) as string | null,
     setItem: (key, value) => ipcRenderer.send(IPC.storageSet, { key, value }),

@@ -33,6 +33,19 @@ export const MAX_PEAK_BARS = 512;
 export const USER_ARG = '--evidra-user=';
 /** The OS's preferred languages, as JSON, in the same way. */
 export const LANGUAGES_ARG = '--evidra-languages=';
+/** Whether recordings and the workspace are encrypted on disk, as JSON, in the same way. */
+export const ENCRYPTION_ARG = '--evidra-encryption=';
+
+/**
+ * Encryption at rest (AES-256-GCM, the key wrapped by the OS).
+ * - encrypted: recordings and the workspace are encrypted; `keyStore` protects the key.
+ * - unavailable: the OS has nothing to protect a key with (Linux without a keyring); files are plain.
+ * - locked: encrypted data exists but its key could not be unwrapped; nothing new is saved.
+ */
+export type StorageEncryption =
+  | { state: 'encrypted'; keyStore: 'dpapi' | 'keychain' | 'keyring' }
+  | { state: 'unavailable' }
+  | { state: 'locked' };
 
 /** Capture format: 16 kHz mono float32 in [-1, 1] (what whisper.cpp expects). */
 export const CAPTURE_SAMPLE_RATE = 16_000;
@@ -76,6 +89,8 @@ export type DesktopApi = {
   userName: string;
   /** the OS's preferred languages, most preferred first (BCP 47 tags); empty when unknown */
   systemLanguages: readonly string[];
+  /** whether what this app keeps on disk (recordings, the workspace) is encrypted */
+  encryption: StorageEncryption;
   /**
    * The workspace document, kept in a file in the app's data folder (localStorage is capped at
    * a few megabytes). Reads are synchronous; writes go to disk shortly after.
