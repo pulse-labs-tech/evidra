@@ -85,7 +85,7 @@ jobs:
           path: |
             packages/stt/native/whisper.cpp
             packages/stt/native/build
-          key: stt-native-${{ matrix.name }}-${{ steps.cc.outputs.version }}-${{ hashFiles('packages/stt/native/build.mjs', 'packages/stt/native/CMakeLists.txt', 'packages/stt/native/src/**') }}
+          key: stt-native-${{ matrix.name }}-${{ steps.cc.outputs.version }}-${{ hashFiles('packages/stt/native/build.mjs', 'packages/stt/native/patch-ggml.mjs', 'packages/stt/native/CMakeLists.txt', 'packages/stt/native/src/**') }}
 
       - run: pnpm package:desktop
         env:

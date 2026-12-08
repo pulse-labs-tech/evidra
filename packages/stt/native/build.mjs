@@ -2,7 +2,9 @@
 //
 //   1. whisper.cpp is cloned at tag v1.9.1 into native/whisper.cpp (gitignored)
 //      and the checkout must be the pinned commit; anything else stops here.
-//   2. cmake-js configures and compiles CMakeLists.txt. The addon uses Node-API
+//   2. on Linux one allocator change is applied to ggml (patch-ggml.mjs: Electron cannot take a
+//      1 GiB aligned block); the check above keeps it to the pinned source.
+//   3. cmake-js configures and compiles CMakeLists.txt. The addon uses Node-API
 //      only (ABI-stable), so one build loads in Node and in Electron.
 //
 // Windows: needs MSVC (VS 2019, 2022 or 2026 Build Tools with the C++ workload) and
@@ -10,9 +12,10 @@
 // macOS: Xcode command-line tools and CMake (Metal is enabled by whisper.cpp).
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { patchGgml } from './patch-ggml.mjs';
 
 const WHISPER_TAG = 'v1.9.1';
 const WHISPER_COMMIT = 'f049fff95a089aa9969deb009cdd4892b3e74916';
@@ -34,6 +37,13 @@ if (head !== WHISPER_COMMIT) {
   console.error(`whisper.cpp is at ${head}, expected ${WHISPER_TAG} (${WHISPER_COMMIT}).`);
   console.error(`Delete ${source} and run this again.`);
   process.exit(1);
+}
+
+if (process.platform === 'linux') {
+  const ggml = join(source, 'ggml', 'src', 'ggml.c');
+  const text = readFileSync(ggml, 'utf8');
+  const patched = patchGgml(text);
+  if (patched !== text) writeFileSync(ggml, patched);
 }
 
 // `--out <dir>` builds elsewhere; other arguments (e.g. --CDEVIDRA_OPENMP=ON) go to cmake-js
