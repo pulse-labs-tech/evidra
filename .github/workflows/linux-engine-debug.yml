@@ -66,10 +66,15 @@ jobs:
         run: |
           f="$RUNNER_TEMP/strace.txt"
           wc -l "$f" || exit 0
-          echo "--- signals and exits"
-          grep -nE "SIGTRAP|SIGSEGV|SIGABRT|SIGILL|killed|exited with" "$f" | head -30
-          line=$(grep -nE "SIGTRAP" "$f" | head -1 | cut -d: -f1)
-          echo "--- 70 lines before the first SIGTRAP (line $line)"
-          if [ -n "$line" ]; then sed -n "$((line > 70 ? line - 70 : 1)),$((line + 5))p" "$f"; fi
-          echo "--- failed mmap/brk/madvise/mprotect"
-          grep -E "(mmap|brk|mremap|madvise|mprotect|munmap)\(.*(ENOMEM|EAGAIN|EPERM|EINVAL)" "$f" | head -20
+          grep -n -e '--- SIG' -e 'killed by' "$f" | grep -v rt_sigaction | head -20 || true
+          line=$(grep -n -e '--- SIGTRAP' "$f" | head -1 | cut -d: -f1 || true)
+          echo "--- 80 lines before the first SIGTRAP (line $line)"
+          if [ -n "$line" ]; then sed -n "$((line > 80 ? line - 80 : 1)),$((line + 8))p" "$f" | cut -c1-230; fi
+          echo "--- failed memory syscalls"
+          grep -E "(mmap|brk|mremap|madvise|mprotect|munmap)(.*= -1 " "$f" | head -20 | cut -c1-230 || true
+
+      - name: D - the large model in the installed app with Chromium logging
+        if: always()
+        continue-on-error: true
+        run: |
+          xvfb-run -a timeout 300 evidra --engine-check="$RUNNER_TEMP/models/large.bin" --disable-gpu             --enable-logging=stderr --v=1 2>&1 | grep -v -e dbus -e "revert mtime" | tail -40 | cut -c1-300
