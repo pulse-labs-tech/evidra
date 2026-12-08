@@ -1,0 +1,75 @@
+name: Linux engine debug
+
+# Run workflow: builds the Linux .deb, installs it and runs the engine check three ways (large
+# model under strace, tiny model in the app, large model in plain Node) to tell a crash that only
+# the packaged app has from one in the addon itself. Prints, builds no release.
+on:
+  workflow_dispatch:
+
+jobs:
+  debug:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Find the compiler
+        id: cc
+        run: echo "version=$(gcc -dumpfullversion)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            packages/stt/native/whisper.cpp
+            packages/stt/native/build
+          key: stt-native-linux-x64-${{ steps.cc.outputs.version }}-${{ hashFiles('packages/stt/native/build.mjs', 'packages/stt/native/CMakeLists.txt', 'packages/stt/native/src/**') }}
+      - run: pnpm package:desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Install the .deb and the tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb strace gdb "./$(ls apps/desktop/release/*/Evidra-*-linux-x64.deb)"
+          mkdir -p "$RUNNER_TEMP/models"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/models/large.bin" \
+            https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-q5_0.bin
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/models/tiny.bin" \
+            https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin
+          ulimit -a
+
+      - name: A - the tiny model in the installed app
+        continue-on-error: true
+        run: xvfb-run -a timeout 300 evidra --engine-check="$RUNNER_TEMP/models/tiny.bin" --disable-gpu
+
+      - name: B - the large model in plain Node (the addon alone)
+        continue-on-error: true
+        working-directory: packages/stt
+        run: |
+          node --experimental-strip-types native/smoke.mjs "$RUNNER_TEMP/models/large.bin" \
+            native/whisper.cpp/bindings/go/samples/jfk.wav
+
+      - name: C - the large model in the installed app under strace
+        continue-on-error: true
+        run: |
+          xvfb-run -a strace -f -tt -o "$RUNNER_TEMP/strace.txt" timeout 300 \
+            evidra --engine-check="$RUNNER_TEMP/models/large.bin" --disable-gpu
+          echo "exit $?"
+      - name: C - what happened just before the crash
+        if: always()
+        run: |
+          f="$RUNNER_TEMP/strace.txt"
+          wc -l "$f" || exit 0
+          echo "--- signals and exits"
+          grep -nE "SIGTRAP|SIGSEGV|SIGABRT|SIGILL|killed|exited with" "$f" | head -30
+          line=$(grep -nE "SIGTRAP" "$f" | head -1 | cut -d: -f1)
+          echo "--- 70 lines before the first SIGTRAP (line $line)"
+          if [ -n "$line" ]; then sed -n "$((line > 70 ? line - 70 : 1)),$((line + 5))p" "$f"; fi
+          echo "--- failed mmap/brk/madvise/mprotect"
+          grep -E "(mmap|brk|mremap|madvise|mprotect|munmap)\(.*(ENOMEM|EAGAIN|EPERM|EINVAL)" "$f" | head -20
