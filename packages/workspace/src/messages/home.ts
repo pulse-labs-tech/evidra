@@ -38,6 +38,7 @@ export const homeMessages = defineMessages(
       hours: 'Time recorded',
       doneRate: 'Action items done',
       noItems: 'No action items',
+      count: (count: number) => `${count} ${count === 1 ? 'meeting' : 'meetings'}`,
     },
     performance: {
       title: 'Performance',
@@ -113,6 +114,7 @@ export const homeMessages = defineMessages(
         hours: 'Thời gian ghi âm',
         doneRate: 'Việc cần làm đã xong',
         noItems: 'Chưa có việc cần làm',
+        count: (count) => `${count} cuộc họp`,
       },
       performance: {
         title: 'Hiệu năng',
