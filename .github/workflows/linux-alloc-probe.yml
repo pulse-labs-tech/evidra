@@ -55,7 +55,10 @@ jobs:
           console.log('result', m.exports.alloc(n, a));
           EOJ
           sed -i 's/^          //' run.js
-          electron="$(ls "$GITHUB_WORKSPACE"/apps/desktop/node_modules/electron/dist/electron)"
+          pkg="$(dirname "$(find "$GITHUB_WORKSPACE/node_modules/.pnpm" -path '*node_modules/electron/package.json' | head -1)")"
+          echo "electron package: $pkg"
+          if [ ! -x "$pkg/dist/electron" ]; then (cd "$pkg" && node install.js); fi
+          electron="$pkg/dist/electron"
           ldd --version | head -1
           for runtime in node electron; do
             for align in 0 64 4096; do
