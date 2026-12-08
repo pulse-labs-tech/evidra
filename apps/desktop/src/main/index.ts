@@ -9,9 +9,11 @@ import {
   ipcMain,
   Menu,
   nativeTheme,
+  safeStorage,
   session,
   shell,
 } from 'electron';
+import { readdirSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
@@ -24,10 +26,12 @@ import {
 } from '@evidra/stt';
 import { z } from 'zod';
 import {
+  ENCRYPTION_ARG,
   IPC,
   MAX_CHUNK_SAMPLES,
   MAX_PEAK_BARS,
   type ModelStatus,
+  type StorageEncryption,
   type TranscribeProgress,
   LANGUAGES_ARG,
   USER_ARG,
@@ -35,6 +39,7 @@ import {
 import { APP_ORIGIN, registerAppScheme, serveRecordings, serveRenderer } from './protocol';
 import { parseMeetingLink } from './meeting-link';
 import { createRecordingStore, type RecordingStore } from './recordings';
+import { loadStorageKey } from './storage-key';
 import { createTranscriptionService } from './transcription';
 import { createWorkspaceFile, STORAGE_KEY_PATTERN, type WorkspaceFile } from './workspace-file';
 
@@ -54,6 +59,8 @@ if (process.platform === 'win32') app.setAppUserModelId('tech.pulselabs.evidra')
 if (app.isPackaged && process.platform !== 'darwin') Menu.setApplicationMenu(null);
 
 let window: BrowserWindow | null = null;
+// decided once at start (storage-key.ts); the renderer shows it in Settings
+let encryption: StorageEncryption = { state: 'unavailable' };
 // the extension's link the app was started with, until the renderer takes it
 let pendingLink = parseMeetingLink(process.argv);
 
@@ -122,6 +129,7 @@ function createWindow() {
       additionalArguments: [
         `${USER_ARG}${accountName()}`,
         `${LANGUAGES_ARG}${JSON.stringify(app.getPreferredSystemLanguages())}`,
+        `${ENCRYPTION_ARG}${JSON.stringify(encryption)}`,
       ],
     },
   });
@@ -266,11 +274,13 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
       throw new Error('Download the speech model in Settings to transcribe on this device.');
     }
     const { seconds } = await recordings.finish(recordingId);
+    const input = await recordings.transcriptionInput(recordingId);
     transcribing = recordingId;
     try {
       return await transcription.transcribe(
         {
-          pcmPath: recordings.path(recordingId),
+          pcmPath: input.path,
+          fileKey: input.fileKey,
           modelPath: model.path,
           vadModelPath: vad.path,
           onProgress: (progress: TranscribeProgress) => {
@@ -335,14 +345,44 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
+/** Whether a folder holds a file ending in `suffix`. */
+const holds = (directory: string, suffix: string) => {
+  try {
+    return readdirSync(directory).some((name) => name.endsWith(suffix));
+  } catch {
+    return false;
+  }
+};
+
 if (primary)
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     if (!DEV_URL) serveRenderer(join(__dirname, '../renderer'));
-    const recordings = createRecordingStore(join(app.getPath('userData'), 'recordings'));
-    serveRecordings(recordings);
-    const workspace = createWorkspaceFile(join(app.getPath('userData'), 'workspace'), (error) =>
-      console.error('[workspace] could not be saved', error),
+    const userData = app.getPath('userData');
+    const workspaceDir = join(userData, 'workspace');
+    const recordingsDir = join(userData, 'recordings');
+    // encryption at rest: AES-256-GCM, the key wrapped by DPAPI / the Keychain / the keyring
+    const storageKey = await loadStorageKey({
+      file: join(userData, 'storage-key.json'),
+      wrapper: safeStorage,
+      platform: process.platform,
+      hasEncryptedData: () => holds(workspaceDir, '.json.enc') || holds(recordingsDir, '.f32.enc'),
+    });
+    encryption = storageKey.encryption;
+    const keys = storageKey.keys;
+    const mode = encryption.state === 'locked' ? 'locked' : 'plain';
+    const recordings = createRecordingStore(
+      recordingsDir,
+      keys ? { mode: 'encrypted', audioKey: keys.audio } : { mode },
     );
+    serveRecordings(recordings);
+    const workspace = createWorkspaceFile(
+      workspaceDir,
+      keys ? { mode: 'encrypted', key: keys.document } : { mode },
+      (error) => console.error('[workspace]', error),
+    );
+    // the workspace is small and read before the first screen: encrypted before the window opens
+    const migrated = await workspace.migrate();
+    if (migrated.length) console.info(`[workspace] encrypted ${migrated.join(', ')}`);
     // the last change of the session is on disk before the app exits
     app.on('will-quit', (event) => {
       if (workspace.idle()) return;
@@ -352,6 +392,12 @@ if (primary)
     registerIpc(recordings, workspace);
     allowSystemAudio();
     createWindow();
+    // recordings can be large: encrypted in the background, each playable throughout
+    void recordings
+      .migrate((id, error) => console.error(`[recordings] ${id} stays unencrypted for now`, error))
+      .then((ids) => {
+        if (ids.length) console.info(`[recordings] encrypted ${ids.length} recording(s)`);
+      });
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });

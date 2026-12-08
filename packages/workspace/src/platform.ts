@@ -28,8 +28,19 @@ export type RecordingFiles = {
   clear(): Promise<void>;
 };
 
+/**
+ * Whether what the app keeps on this device is encrypted at rest (desktop: AES-256-GCM, the key
+ * protected by the OS). `locked`: encrypted data exists but its key could not be unlocked.
+ */
+export type StorageEncryption =
+  | { state: 'encrypted'; keyStore: 'dpapi' | 'keychain' | 'keyring' }
+  | { state: 'unavailable' }
+  | { state: 'locked' };
+
 export type WorkspacePlatform = {
   kind: 'web' | 'desktop';
+  /** Omitted (web): nothing is encrypted, and Settings says so. */
+  encryption?: StorageEncryption;
   /** Hands a generated file to the user (download on web, save dialog on desktop). */
   saveFile(name: string, content: string, type: string): Promise<'saved' | 'cancelled'>;
   /**

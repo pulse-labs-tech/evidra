@@ -1,24 +1,52 @@
-// Recordings on disk: raw 16 kHz mono float32 (`<id>.f32`) appended chunk by
-// chunk while the meeting runs, so a long meeting never sits in one IPC message
-// or in renderer memory, and the transcription worker reads the file itself.
-// For playback the same file is served as a 16-bit PCM WAV, converted per
-// requested byte range, so seeking never reads the whole recording.
+// Recordings on disk: raw 16 kHz mono float32 appended chunk by chunk while the
+// meeting runs, so a long meeting never sits in one IPC message or in renderer
+// memory, and the transcription process reads the file itself. For playback the
+// same file is served as a 16-bit PCM WAV, converted per requested byte range,
+// so seeking never reads the whole recording.
+//
+// Encrypted (the usual case, see storage-key.ts) a recording is `<id>.f32.enc`,
+// sealed in chunks as it is written (at-rest.ts), and every read decrypts only
+// the chunks it needs, in memory: no plain copy is ever written. Plain, it is
+// `<id>.f32`. `migrate` encrypts the plain recordings of earlier versions, one at
+// a time in the background: the encrypted copy is written, decrypted and
+// compared byte for byte, and only then is the plain file removed.
 
 import { randomUUID } from 'node:crypto';
-import { createWriteStream, type WriteStream } from 'node:fs';
-import { mkdir, open as openFile, readdir, rm, stat } from 'node:fs/promises';
+import { createWriteStream, existsSync, type WriteStream } from 'node:fs';
+import { mkdir, open as openFile, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { finished } from 'node:stream/promises';
 import { CAPTURE_SAMPLE_RATE } from '../shared/api';
+import {
+  type AudioSource,
+  audioFileKey,
+  createAudioSealer,
+  openPlainAudio,
+  openSealedAudio,
+  readAudioSalt,
+  withAudio,
+} from './at-rest';
 
 /** Four hours of audio (~920 MB); a runaway recording stops growing there. */
 const MAX_SAMPLES = CAPTURE_SAMPLE_RATE * 60 * 60 * 4;
 const WAV_HEADER_BYTES = 44;
 /** Peaks below this RMS stay low instead of being scaled up to full height. */
 const QUIET_RMS = 0.02;
+/** Bytes read at a time when a whole recording is scanned. */
+const SCAN_BYTES = 1 << 20;
+
+export type RecordingEncryption =
+  | { mode: 'plain' }
+  | { mode: 'encrypted'; audioKey: Buffer }
+  | { mode: 'locked' };
 
 /** A recording being written; `error` is set when the disk refused a write (e.g. full). */
-type Open = { stream: WriteStream; samples: number; error?: Error };
+type Open = {
+  stream: WriteStream;
+  samples: number;
+  sealer: ReturnType<typeof createAudioSealer> | null;
+  error?: Error;
+};
 
 /** Canonical 44-byte header: PCM, mono, 16-bit, 16 kHz. */
 function wavHeader(samples: number) {
@@ -39,35 +67,116 @@ function wavHeader(samples: number) {
   return header;
 }
 
-export function createRecordingStore(directory: string) {
+export function createRecordingStore(directory: string, encryption: RecordingEncryption) {
   const open = new Map<string, Open>();
   const lengths = new Map<string, number>();
   const peaks = new Map<string, number[]>();
-  const path = (id: string) => join(directory, `${id}.f32`);
+  /** plaintext bytes of finished recordings (an encrypted one is opened to learn it) */
+  const sizes = new Map<string, number>();
+  /** the recording `migrate` is encrypting; deleting it waits for that to finish */
+  let migrating: { id: string; done: Promise<unknown> } | null = null;
+  const plainPath = (id: string) => join(directory, `${id}.f32`);
+  const sealedPath = (id: string) => join(directory, `${id}.f32.enc`);
+
+  /** The recording's audio, decrypted as it is read. */
+  const source = (id: string): Promise<AudioSource> => {
+    const sealed = () =>
+      encryption.mode === 'encrypted'
+        ? openSealedAudio(sealedPath(id), { audioKey: encryption.audioKey })
+        : Promise.reject(new Error('The storage key is locked'));
+    if (encryption.mode !== 'plain' && existsSync(sealedPath(id))) return sealed();
+    // `migrate` may have just swapped the plain file for its encrypted copy
+    return openPlainAudio(plainPath(id)).catch((error: unknown) => {
+      if (encryption.mode !== 'plain' && existsSync(sealedPath(id))) return sealed();
+      throw error;
+    });
+  };
 
   /** Samples in a finished recording on disk; null while it is open or when it is gone. */
   const samplesOnDisk = async (id: string) => {
     if (open.has(id)) return null;
-    try {
-      return Math.floor((await stat(path(id))).size / 4);
-    } catch {
-      return null;
+    let bytes = sizes.get(id);
+    if (bytes === undefined) {
+      try {
+        bytes = await withAudio(source(id), async (audio) => audio.bytes);
+      } catch {
+        return null;
+      }
+      sizes.set(id, bytes);
     }
+    return Math.floor(bytes / 4);
   };
 
   const remove = async (id: string) => {
+    if (migrating?.id === id) await migrating.done;
     const recording = open.get(id);
     open.delete(id);
     lengths.delete(id);
+    sizes.delete(id);
     for (const key of peaks.keys()) if (key.startsWith(id)) peaks.delete(key);
     recording?.stream.destroy();
-    await rm(path(id), { force: true });
+    await Promise.all(
+      [plainPath(id), sealedPath(id), `${sealedPath(id)}.tmp`].map((path) =>
+        rm(path, { force: true }),
+      ),
+    );
+  };
+
+  /** Encrypts one plain recording: sealed copy → decrypted and compared → plain removed. */
+  const encryptOne = async (id: string, audioKey: Buffer) => {
+    const plain = plainPath(id);
+    const sealed = sealedPath(id);
+    if (existsSync(sealed)) {
+      // an earlier run encrypted it but could not remove the plain file
+      const readable = await withAudio(
+        openSealedAudio(sealed, { audioKey }),
+        async () => true,
+      ).catch(() => false);
+      if (readable) return rm(plain, { force: true });
+      await rm(sealed, { force: true });
+    }
+    const temporary = `${sealed}.tmp`;
+    const sealer = createAudioSealer(audioKey);
+    const out = await openFile(temporary, 'w');
+    try {
+      await withAudio(openPlainAudio(plain), async (audio) => {
+        for (let position = 0; position < audio.bytes; position += SCAN_BYTES) {
+          await out.write(sealer.push(await audio.read(position, SCAN_BYTES)));
+        }
+      });
+      await out.write(sealer.end());
+      await out.sync();
+    } finally {
+      await out.close();
+    }
+    await withAudio(openPlainAudio(plain), (original) =>
+      withAudio(openSealedAudio(temporary, { audioKey }), async (copy) => {
+        if (copy.bytes !== original.bytes) throw new Error(`The encrypted copy of ${id} differs`);
+        for (let position = 0; position < original.bytes; position += SCAN_BYTES) {
+          const [a, b] = await Promise.all([
+            original.read(position, SCAN_BYTES),
+            copy.read(position, SCAN_BYTES),
+          ]);
+          if (!a.equals(b)) throw new Error(`The encrypted copy of ${id} differs`);
+        }
+      }),
+    );
+    await rename(temporary, sealed);
+    await rm(plain, { force: true });
   };
 
   return {
-    path,
     samplesOnDisk,
     wavBytes: (samples: number) => WAV_HEADER_BYTES + samples * 2,
+
+    /** What the transcription process reads: the file, and its key when it is encrypted. */
+    async transcriptionInput(id: string): Promise<{ path: string; fileKey?: Buffer }> {
+      if (encryption.mode === 'encrypted' && existsSync(sealedPath(id))) {
+        const salt = await readAudioSalt(sealedPath(id));
+        return { path: sealedPath(id), fileKey: audioFileKey(encryption.audioKey, salt) };
+      }
+      return { path: plainPath(id) };
+    },
 
     /** Bytes `start`–`end` (inclusive) of the recording as a WAV file. */
     async readWav(id: string, samples: number, start: number, end: number) {
@@ -82,12 +191,9 @@ export function createRecordingStore(directory: string) {
         const to = end - WAV_HEADER_BYTES;
         const first = from >> 1;
         const floats = Buffer.alloc(((to >> 1) - first + 1) * 4);
-        const file = await openFile(path(id), 'r');
-        try {
-          await file.read(floats, 0, floats.length, first * 4);
-        } finally {
-          await file.close();
-        }
+        await withAudio(source(id), async (audio) => {
+          (await audio.read(first * 4, floats.length)).copy(floats);
+        });
         const pcm = Buffer.alloc(floats.length / 2);
         for (let i = 0; i < pcm.length / 2; i++) {
           const value = Math.round(floats.readFloatLE(i * 4) * 32767);
@@ -109,14 +215,11 @@ export function createRecordingStore(directory: string) {
       const rms: number[] = [];
       let sum = 0;
       let count = 0;
-      const chunk = Buffer.alloc(1 << 20);
-      const file = await openFile(path(id), 'r');
-      try {
-        for (let position = 0; position < samples * 4;) {
-          const { bytesRead } = await file.read(chunk, 0, chunk.length, position);
-          if (!bytesRead) break;
-          position += bytesRead;
-          for (let i = 0; i + 4 <= bytesRead; i += 4) {
+      await withAudio(source(id), async (audio) => {
+        for (let position = 0; position < samples * 4; position += SCAN_BYTES) {
+          const chunk = await audio.read(position, SCAN_BYTES);
+          if (!chunk.length) break;
+          for (let i = 0; i + 4 <= chunk.length; i += 4) {
             const value = chunk.readFloatLE(i);
             sum += value * value;
             if (++count === perBar) {
@@ -126,9 +229,7 @@ export function createRecordingStore(directory: string) {
             }
           }
         }
-      } finally {
-        await file.close();
-      }
+      });
       if (count) rms.push(Math.sqrt(sum / count));
       while (rms.length < bars) rms.push(0);
       const loudest = Math.max(QUIET_RMS, ...rms);
@@ -140,17 +241,28 @@ export function createRecordingStore(directory: string) {
     /** Deletes every finished recording (open ones keep recording). */
     async clear() {
       const files = await readdir(directory).catch(() => [] as string[]);
-      await Promise.all(
+      const ids = new Set(
         files
-          .filter((name) => name.endsWith('.f32') && !open.has(name.slice(0, -4)))
-          .map((name) => remove(name.slice(0, -4))),
+          .map((name) => /^(.+?)\.f32(\.enc(\.tmp)?)?$/.exec(name)?.[1])
+          .filter((id) => id !== undefined),
       );
+      await Promise.all([...ids].filter((id) => !open.has(id)).map(remove));
     },
 
     async start() {
+      if (encryption.mode === 'locked') {
+        throw new Error(
+          'Recording is off: Evidra could not unlock its storage key in the system keychain. Unlock it and restart Evidra.',
+        );
+      }
       await mkdir(directory, { recursive: true });
       const id = randomUUID();
-      const recording: Open = { stream: createWriteStream(path(id)), samples: 0 };
+      const encrypted = encryption.mode === 'encrypted';
+      const recording: Open = {
+        stream: createWriteStream(encrypted ? sealedPath(id) : plainPath(id)),
+        samples: 0,
+        sealer: encrypted ? createAudioSealer(encryption.audioKey) : null,
+      };
       // without a listener a write error would be an uncaught exception in main;
       // the recording stops growing and finish() reports it
       recording.stream.on('error', (error) => {
@@ -166,7 +278,9 @@ export function createRecordingStore(directory: string) {
       if (!recording || recording.error || recording.samples + samples.length > MAX_SAMPLES) {
         return false;
       }
-      recording.stream.write(Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength));
+      const bytes = Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength);
+      const sealed = recording.sealer ? recording.sealer.push(bytes) : bytes;
+      if (sealed.length) recording.stream.write(sealed);
       recording.samples += samples.length;
       return true;
     },
@@ -175,7 +289,8 @@ export function createRecordingStore(directory: string) {
       const recording = open.get(id);
       if (recording) {
         open.delete(id);
-        recording.stream.end();
+        if (recording.sealer) recording.stream.end(recording.sealer.end());
+        else recording.stream.end();
         await finished(recording.stream).catch(() => {});
         if (recording.error) {
           throw new Error(
@@ -192,6 +307,34 @@ export function createRecordingStore(directory: string) {
     has: (id: string) => lengths.has(id),
 
     discard: remove,
+
+    /**
+     * Encrypts the plain recordings an earlier version left, one at a time. A recording that
+     * fails stays plain (and playable) and is tried again on the next launch. Returns the ids
+     * it encrypted.
+     */
+    async migrate(onError: (id: string, error: unknown) => void = () => {}) {
+      if (encryption.mode !== 'encrypted') return [];
+      const files = await readdir(directory).catch(() => [] as string[]);
+      const done: string[] = [];
+      for (const name of files) {
+        if (!name.endsWith('.f32')) continue;
+        const id = name.slice(0, -'.f32'.length);
+        if (open.has(id) || !existsSync(plainPath(id))) continue;
+        const job = encryptOne(id, encryption.audioKey);
+        migrating = { id, done: job.catch(() => {}) };
+        try {
+          await job;
+          done.push(id);
+        } catch (error) {
+          await rm(`${sealedPath(id)}.tmp`, { force: true }).catch(() => {});
+          onError(id, error);
+        } finally {
+          migrating = null;
+        }
+      }
+      return done;
+    },
   };
 }
 

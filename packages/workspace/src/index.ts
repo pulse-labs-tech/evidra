@@ -13,6 +13,7 @@ export { downloadFile } from './platform';
 export type {
   SpeechModel,
   SpeechModelStatus,
+  StorageEncryption,
   WorkspacePlatform,
   WorkspaceServices,
 } from './platform';

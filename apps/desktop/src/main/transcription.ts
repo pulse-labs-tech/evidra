@@ -21,6 +21,7 @@ const stoppedError = (code: number) =>
 
 type Job = {
   pcmPath: string;
+  fileKey?: Buffer;
   modelPath: string;
   vadModelPath: string;
   onProgress: (progress: TranscribeProgress) => void;
@@ -129,6 +130,7 @@ export function createTranscriptionService({
         vadModelPath: job.vadModelPath,
         threads,
         pcmPath: job.pcmPath,
+        ...(job.fileKey && { fileKey: job.fileKey.toString('base64') }),
         options: transcribeOptions(),
       };
       worker.postMessage(request);

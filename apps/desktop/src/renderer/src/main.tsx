@@ -1,4 +1,4 @@
-import { createLocalRepository, createTranscriptSearch, type KeyValueStorage } from '@evidra/core';
+import { createLocalRepository, createTranscriptSearch, STORAGE_KEY } from '@evidra/core';
 import { bootLocale } from '@evidra/i18n';
 import { createWorkspaceRouter, defaultProfile, WorkspaceApp } from '@evidra/workspace';
 import { StrictMode } from 'react';
@@ -10,13 +10,19 @@ import './index.css';
 // before the first render; the OS's languages come from main (Chromium's own can miss them)
 bootLocale(window.evidra.systemLanguages);
 
-// The workspace lives in a file in the app's data folder (localStorage is capped at a few
-// megabytes). Versions up to 0.4 kept it in localStorage: that copy is read until the
-// first change writes the file, and is left in place as it was.
-const storage: KeyValueStorage = {
-  getItem: (key) => window.evidra.storage.getItem(key) ?? localStorage.getItem(key),
-  setItem: (key, value) => window.evidra.storage.setItem(key, value),
-};
+// The workspace lives in a file in the app's data folder, encrypted (localStorage is capped
+// at a few megabytes, and Chromium keeps it unencrypted). Versions up to 0.4 kept it in
+// localStorage: that copy is handed to the file now and removed on a later launch, once the
+// file has it, so it is never the only copy.
+const legacy = localStorage.getItem(STORAGE_KEY);
+if (legacy !== null) {
+  if (window.evidra.storage.getItem(STORAGE_KEY) === null) {
+    window.evidra.storage.setItem(STORAGE_KEY, legacy);
+  } else {
+    localStorage.removeItem(STORAGE_KEY);
+  }
+}
+const storage = window.evidra.storage;
 
 // Real data only: the workspace starts empty (sample data left by an earlier version is
 // removed), meetings come from recordings and uploads transcribed here.
@@ -33,6 +39,7 @@ const router = createWorkspaceRouter({
     ask: createTranscriptSearch(repository),
     platform: {
       kind: 'desktop',
+      encryption: window.evidra.encryption,
       saveFile: (name, content) => window.evidra.saveFile(name, content),
       speechModel: window.evidra.speechModel,
       recorder,

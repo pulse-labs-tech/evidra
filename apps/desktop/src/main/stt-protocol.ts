@@ -10,7 +10,10 @@ export type ToWorker =
       modelPath: string;
       vadModelPath: string;
       threads: number;
+      /** the recording: 16 kHz float32, encrypted (at-rest.ts) when `fileKey` is given */
       pcmPath: string;
+      /** base64; the key of this one file, never the data key */
+      fileKey?: string;
       options: TranscribeOptions;
     }
   | { type: 'abort' };
