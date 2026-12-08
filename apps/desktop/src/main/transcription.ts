@@ -1,10 +1,10 @@
 // Runs transcription jobs in a utility process (stt-worker.ts), one at a time.
-// The process keeps PhoWhisper loaded between jobs and is ended after
-// IDLE_MS without work, which also frees the ~850 MB the model holds.
+// The process keeps Whisper large-v3 loaded between jobs and is ended after
+// IDLE_MS without work, which also frees the ~3 GB the model holds.
 
 import { utilityProcess, type UtilityProcess } from 'electron';
 import { availableParallelism } from 'node:os';
-import { decodeThreads, transcribeOptions } from '@evidra/stt';
+import { decodeThreads, dropFabricated, suppressedSeconds, transcribeOptions } from '@evidra/stt';
 import type { TranscribeProgress, TranscriptResult } from '../shared/api';
 import type { FromWorker, ToWorker } from './stt-protocol';
 import { TranscribeError } from './transcribe-error';
@@ -22,7 +22,6 @@ type Job = {
   pcmPath: string;
   fileKey?: Buffer;
   modelPath: string;
-  vadModelPath: string;
   onProgress: (progress: TranscribeProgress) => void;
 };
 
@@ -60,7 +59,7 @@ export function createTranscriptionService({
     new Promise<TranscriptResult>((resolve, reject) => {
       clearTimeout(idle);
       const worker = (child ??= spawn());
-      const spans: TranscriptResult['spans'] = [];
+      const heard: TranscriptResult['spans'] = [];
       let loadMs = 0;
       job.onProgress({ phase: 'loading', position: 0, duration: durationSeconds });
 
@@ -90,38 +89,40 @@ export function createTranscriptionService({
             if (message.whisperVersion) whisperVersion = message.whisperVersion;
             break;
           case 'segment':
-            spans.push({
+            heard.push({
               start: message.segment.start,
               end: message.segment.end,
               text: message.segment.text,
             });
+            break;
+          case 'progress':
+            // whisper reports the share of the audio it has passed
             job.onProgress({
               phase: 'transcribing',
-              position: message.segment.end,
+              position: (durationSeconds * message.percent) / 100,
               duration: durationSeconds,
             });
             break;
           case 'done': {
             settle();
             const { stats } = message;
+            const { kept: spans, suppressed: dropped } = dropFabricated(heard);
+            const suppressed = Math.round(suppressedSeconds(dropped));
             const timing = {
               audioSeconds: stats.audioSeconds,
               loadSeconds: loadMs / 1000,
-              vadSeconds: stats.vadMs / 1000,
               decodeSeconds: stats.decodeMs / 1000,
               realTimeFactor:
-                stats.audioSeconds > 0
-                  ? (stats.vadMs + stats.decodeMs) / 1000 / stats.audioSeconds
-                  : 0,
+                stats.audioSeconds > 0 ? stats.decodeMs / 1000 / stats.audioSeconds : 0,
               threads,
               whisperVersion,
             };
             console.info(
               `[stt] ${timing.audioSeconds.toFixed(1)} s audio · load ${timing.loadSeconds.toFixed(1)} s · ` +
-                `VAD ${timing.vadSeconds.toFixed(1)} s · decode ${timing.decodeSeconds.toFixed(1)} s · ` +
-                `${stats.segments} segments · RTF ${timing.realTimeFactor.toFixed(2)} · ${threads} threads`,
+                `decode ${timing.decodeSeconds.toFixed(1)} s · ` +
+                `${stats.segments} segments (${suppressed} s dropped) · RTF ${timing.realTimeFactor.toFixed(2)} · ${threads} threads`,
             );
-            resolve({ spans, timing });
+            resolve({ spans, timing, suppressedSeconds: suppressed });
             break;
           }
           case 'error':
@@ -141,7 +142,6 @@ export function createTranscriptionService({
         type: 'transcribe',
         addonPath,
         modelPath: job.modelPath,
-        vadModelPath: job.vadModelPath,
         threads,
         pcmPath: job.pcmPath,
         ...(job.fileKey && { fileKey: job.fileKey.toString('base64') }),

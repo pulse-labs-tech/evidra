@@ -1,6 +1,6 @@
-// Pinned speech models. Rules (see .claude/skills/desktop-stt-phowhisper):
-// URLs are pinned to a commit SHA, never a branch; every byte is verified by
-// SHA-256 before the file is used. Desktop ships medium only.
+// Pinned speech model. Rules (see .claude/skills/desktop-stt-large-v3):
+// the URL is pinned to a commit SHA, never a branch; every byte is verified by
+// SHA-256 before the file is used. Desktop ships one model.
 
 export type ModelSpec = {
   id: string;
@@ -10,49 +10,42 @@ export type ModelSpec = {
   bytes: number;
 };
 
-const PHOWHISPER_COMMIT = 'f8428dcf139efb71ca8c38015ec3451f11953892';
+const WHISPER_MODELS_COMMIT = '5359861c739e955e79d9a303bcbc70fb988958b1';
 
-export const PHOWHISPER_MEDIUM: ModelSpec = {
-  id: 'phowhisper-medium-q5_0',
-  file: 'ggml-phowhisper-medium-q5_0.bin',
-  url: `https://huggingface.co/ben7697/phowhisper-ggml/resolve/${PHOWHISPER_COMMIT}/ggml-phowhisper-medium-q5_0.bin`,
-  sha256: 'e2cd4ceda28646fc74e48f171fad8ebd75e0ab06817d70349bc42ae2335bfc27',
-  bytes: 539_212_484,
-};
-
-/** Silero VAD for segment timestamps (PhoWhisper has no timestamp tokens). */
-export const SILERO_VAD: ModelSpec = {
-  id: 'silero-v6.2.0',
-  file: 'ggml-silero-v6.2.0.bin',
-  url: 'https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/ggml-silero-v6.2.0.bin',
-  // matches Hugging Face's X-Linked-ETag for this commit (checked 03/12/2026)
-  sha256: '2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987',
-  bytes: 885_098,
+/** OpenAI Whisper large-v3, ggml q5_0 (whisper.cpp's own conversion). */
+export const WHISPER_LARGE_V3: ModelSpec = {
+  id: 'whisper-large-v3-q5_0',
+  file: 'ggml-large-v3-q5_0.bin',
+  url: `https://huggingface.co/ggerganov/whisper.cpp/resolve/${WHISPER_MODELS_COMMIT}/ggml-large-v3-q5_0.bin`,
+  sha256: 'd75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1',
+  bytes: 1_081_140_203,
 };
 
 /** Everything the desktop app downloads before it can transcribe. */
-export const SPEECH_MODELS = [PHOWHISPER_MEDIUM, SILERO_VAD] as const;
+export const SPEECH_MODELS = [WHISPER_LARGE_V3] as const;
+
+/** Files of the previous engine (PhoWhisper + Silero VAD); removed once the new model is ready. */
+export const LEGACY_MODEL_FILES = [
+  'ggml-phowhisper-medium-q5_0.bin',
+  'ggml-silero-v6.2.0.bin',
+] as const;
 
 /**
- * whisper.cpp decode settings for PhoWhisper. Each one fails silently when
- * wrong (no crash, just a worse transcript) — measured on FLEURS vi_vn:
- * timestamps on costs small 20 WER points; turning fallback off loops.
+ * whisper.cpp decode settings, the whisper-cli flags `-l vi -bs 5 -ml 80 -sow
+ * -mc 0 -sns -nth 0.8` with no VAD. Each one changes the transcript without any
+ * error, so change one at a time and measure.
  */
-export const PHOWHISPER_DECODE = {
+export const WHISPER_DECODE = {
   language: 'vi',
-  noTimestamps: true,
-  /** keep whisper.cpp's default; 0 disables fallback and causes repetition loops */
-  temperatureInc: 0.2,
+  /** the recording is 16 kHz mono float32 */
   sampleRate: 16_000,
   channels: 1,
-  /**
-   * Tuned VAD (-vp 200 -vsd 300); the default 30 ms pad clips word onsets.
-   * Segments closer than mergeGapMs are decoded together (Evidra, 03/12/2026:
-   * one whisper call per short fragment ran at RTF 2.19 instead of ~0.9 and
-   * split sentences), up to maxSpeechDurationS so a group fits whisper's 30 s
-   * window with its pads. Each group's start/end come from VAD.
-   */
-  vad: { speechPadMs: 200, minSilenceDurationMs: 300, maxSpeechDurationS: 28, mergeGapMs: 1000 },
+  /** beam search width (whisper-cli default) */
+  beamSize: 5,
+  /** segment length in characters; segments split on a word, never inside one */
+  maxSegmentChars: 80,
+  /** a window whose no-speech probability is above this is skipped */
+  noSpeechThreshold: 0.8,
 } as const;
 
 /**

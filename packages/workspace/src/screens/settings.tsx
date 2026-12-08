@@ -71,7 +71,7 @@ function SettingsScreen() {
               />
             </label>
             {services.platform.speechModel ? (
-              // on device, PhoWhisper is the only model: there is nothing to choose
+              // on device, Evidra Voice is the only model: there is nothing to choose
               <div className="text-sm">
                 <p className="font-medium">{t.transcriptLanguage.label}</p>
                 <p className="mt-2 leading-6 text-secondary">

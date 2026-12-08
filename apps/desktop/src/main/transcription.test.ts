@@ -31,10 +31,9 @@ const { TranscribeError } = await import('./transcribe-error');
 const job = (name = 'a') => ({
   pcmPath: `${name}.f32`,
   modelPath: 'model.bin',
-  vadModelPath: 'vad.bin',
   onProgress: () => {},
 });
-const stats = { segments: 1, audioSeconds: 10, vadMs: 100, decodeMs: 900 };
+const stats = { segments: 1, audioSeconds: 10, decodeMs: 900 };
 /** The error a promise ends with (null if it resolves); started at once so nothing is left unhandled. */
 const caught = (promise: Promise<unknown>) =>
   promise.then(
@@ -70,12 +69,36 @@ describe('transcription service', () => {
     worker!.emit('message', { type: 'loaded', loadMs: 500, whisperVersion: '1.9.1' });
     worker!.emit('message', {
       type: 'segment',
-      segment: { index: 0, total: 1, start: 0, end: 5, text: 'xin chào' },
+      segment: { index: 0, start: 0, end: 5, text: 'xin chào' },
     });
     worker!.emit('message', { type: 'done', stats });
-    const { spans, timing } = await result;
+    const { spans, timing, suppressedSeconds } = await result;
     expect(spans).toEqual([{ start: 0, end: 5, text: 'xin chào' }]);
     expect(timing).toMatchObject({ audioSeconds: 10, loadSeconds: 0.5, whisperVersion: '1.9.1' });
+    expect(timing.realTimeFactor).toBeCloseTo(0.09, 5);
+    expect(suppressedSeconds).toBe(0);
+  });
+
+  it('drops a sentence the model invented over a whole window and says how long it was', async () => {
+    const onProgress = vi.fn<(progress: unknown) => void>();
+    const result = start().transcribe({ ...job(), onProgress }, 100);
+    await tick();
+    const [worker] = workers;
+    worker!.emit('message', { type: 'loaded', loadMs: 0, whisperVersion: '' });
+    worker!.emit('message', { type: 'progress', percent: 40 });
+    worker!.emit('message', {
+      type: 'segment',
+      segment: { index: 0, start: 0, end: 30, text: 'Hãy subscribe cho kênh Ghiền Mì Gõ' },
+    });
+    worker!.emit('message', {
+      type: 'segment',
+      segment: { index: 1, start: 30, end: 34, text: 'Vậy cái lúc mà xét đóng bát.' },
+    });
+    worker!.emit('message', { type: 'done', stats });
+    const { spans, suppressedSeconds } = await result;
+    expect(spans).toEqual([{ start: 30, end: 34, text: 'Vậy cái lúc mà xét đóng bát.' }]);
+    expect(suppressedSeconds).toBe(30);
+    expect(onProgress).toHaveBeenCalledWith({ phase: 'transcribing', position: 40, duration: 100 });
   });
 
   it('cancelling a job that is waiting never starts it and leaves the running one alone', async () => {

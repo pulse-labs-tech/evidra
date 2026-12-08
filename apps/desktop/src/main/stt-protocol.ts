@@ -8,7 +8,6 @@ export type ToWorker =
       type: 'transcribe';
       addonPath: string;
       modelPath: string;
-      vadModelPath: string;
       threads: number;
       /** the recording: 16 kHz float32, encrypted (at-rest.ts) when `fileKey` is given */
       pcmPath: string;
@@ -20,6 +19,7 @@ export type ToWorker =
 
 export type FromWorker =
   | { type: 'loaded'; loadMs: number; whisperVersion: string }
+  | { type: 'progress'; percent: number }
   | { type: 'segment'; segment: NativeSegment }
   | { type: 'done'; stats: TranscribeStats }
   | { type: 'error'; message: string };

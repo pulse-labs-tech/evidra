@@ -15,7 +15,7 @@ import {
   shell,
 } from 'electron';
 import { readdirSync, readFileSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -23,9 +23,9 @@ import {
   classifyDownloadError,
   cpuInfoHasAvx2,
   createModelStore,
-  PHOWHISPER_MEDIUM,
-  SILERO_VAD,
+  LEGACY_MODEL_FILES,
   SPEECH_MODELS,
+  WHISPER_LARGE_V3,
 } from '@evidra/stt';
 import { z } from 'zod';
 import {
@@ -185,7 +185,8 @@ function linuxHasAvx2() {
 }
 
 function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
-  const models = createModelStore(join(app.getPath('userData'), 'models'), chromiumFetch);
+  const modelsDir = join(app.getPath('userData'), 'models');
+  const models = createModelStore(modelsDir, chromiumFetch);
   const transcription = createTranscriptionService({
     workerPath: join(__dirname, 'stt-worker.js'),
     addonPath,
@@ -193,11 +194,23 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
   });
   app.on('will-quit', () => transcription.dispose());
 
-  // PhoWhisper and the VAD model download and report as one "speech model"
+  // the speech models download and report as one "speech model"
   const totalBytes = SPEECH_MODELS.reduce((n, m) => n + m.bytes, 0);
+  let legacyRemoved = false;
   const publicStatus = async (): Promise<ModelStatus> => {
     const states = await Promise.all(SPEECH_MODELS.map((m) => models.status(m)));
-    if (states.every((s) => s.state === 'ready')) return { state: 'ready' };
+    if (states.every((s) => s.state === 'ready')) {
+      // the previous engine's files (~540 MB) are of no use once the new model is here
+      if (!legacyRemoved) {
+        legacyRemoved = true;
+        for (const file of LEGACY_MODEL_FILES) {
+          rm(join(modelsDir, file), { force: true }).catch((error: unknown) =>
+            console.warn('[stt] could not remove', file, error),
+          );
+        }
+      }
+      return { state: 'ready' };
+    }
     const bytes = states.reduce(
       (n, s, i) =>
         n + (s.state === 'ready' ? SPEECH_MODELS[i]!.bytes : s.state === 'partial' ? s.bytes : 0),
@@ -305,12 +318,8 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
     jobs.set(recordingId, controller);
     try {
       if (!recordings.has(recordingId)) throw new TranscribeError('recording-missing');
-      const [model, vad] = await Promise.all([
-        models.status(PHOWHISPER_MEDIUM),
-        models.status(SILERO_VAD),
-      ]);
-      if (model.state !== 'ready' || vad.state !== 'ready')
-        throw new TranscribeError('model-missing');
+      const model = await models.status(WHISPER_LARGE_V3);
+      if (model.state !== 'ready') throw new TranscribeError('model-missing');
       const { seconds } = await recordings.finish(recordingId);
       const input = await recordings.transcriptionInput(recordingId);
       if (controller.signal.aborted) throw new TranscribeError('cancelled');
@@ -319,7 +328,6 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
           pcmPath: input.path,
           fileKey: input.fileKey,
           modelPath: model.path,
-          vadModelPath: vad.path,
           onProgress: (progress: TranscribeProgress) => {
             if (!event.sender.isDestroyed()) {
               event.sender.send(IPC.transcribeProgress, recordingId, progress);

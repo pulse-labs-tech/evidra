@@ -106,7 +106,7 @@ function TranscriptFacts({
 }) {
   const t = useMessages(meetingMessages).overview;
   const locale = useLocale();
-  // VAD marks where speech starts and ends: their sum is the time someone spoke
+  // segment times mark where speech starts and ends: their sum is the time someone spoke
   const speech = segments.reduce(
     (total, s) => total + Math.max(0, (s.endSeconds ?? s.startSeconds) - s.startSeconds),
     0,

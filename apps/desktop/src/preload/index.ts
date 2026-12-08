@@ -63,9 +63,8 @@ const api: DesktopApi = {
   },
   saveFile: (name, content) => ipcRenderer.invoke(IPC.saveFile, { name, content }),
   speechModel: {
-    // PhoWhisper medium on whisper.cpp with our own pipeline; Settings credits both
+    // Whisper large-v3 on whisper.cpp with our own pipeline; Settings credits both
     name: 'Evidra Voice',
-    // PhoWhisper plus the Silero VAD model it needs for timestamps
     bytes: SPEECH_MODELS.reduce((n, m) => n + m.bytes, 0),
     status: () => ipcRenderer.invoke(IPC.modelStatus) as Promise<ModelStatus>,
     async download(onProgress) {

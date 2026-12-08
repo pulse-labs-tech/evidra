@@ -78,7 +78,7 @@ describe.each(Object.entries(BUNDLES))('%s messages', (_name, bundle) => {
 
   it('is not left in English in Vietnamese', () => {
     const vi = new Map(leaves(bundle.vi));
-    // short words the two languages share ("Markdown", "PhoWhisper") are not untranslated text
+    // short words the two languages share ("Markdown", "Whisper") are not untranslated text
     const same = en
       .filter(
         ([path, value]) =>

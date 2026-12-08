@@ -1,4 +1,4 @@
-// Turns on-device transcription output (VAD-timed text spans) into transcript
+// Turns on-device transcription output (timed text spans) into transcript
 // segments. Segments are keyed and cited by their whole start second, so spans
 // that start in the same second are joined into one.
 

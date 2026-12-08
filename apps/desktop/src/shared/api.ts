@@ -80,15 +80,19 @@ export type TranscriptTiming = {
   audioSeconds: number;
   /** model load, 0 when the worker already had it loaded */
   loadSeconds: number;
-  vadSeconds: number;
   decodeSeconds: number;
-  /** (vad + decode) / audio; the skill's measured medium figure is 0.89 */
+  /** decode / audio; large-v3 on a 6-core i5 measured 1.67 */
   realTimeFactor: number;
   threads: number;
   whisperVersion: string;
 };
 
-export type TranscriptResult = { spans: TranscriptSpan[]; timing: TranscriptTiming };
+export type TranscriptResult = {
+  spans: TranscriptSpan[];
+  timing: TranscriptTiming;
+  /** seconds covered by invented text the guard dropped (guard.ts); 0 almost always */
+  suppressedSeconds: number;
+};
 
 /** Why a transcription did not finish; the renderer words each one (a code, not text: see transcribe-error.ts). */
 export type TranscribeFailureCode =
@@ -139,7 +143,7 @@ export type DesktopApi = {
     finish(recordingId: string): Promise<{ seconds: number }>;
     discard(recordingId: string): Promise<void>;
   };
-  /** On-device transcription (PhoWhisper medium, whisper.cpp v1.9.1) in a utility process. */
+  /** On-device transcription (Whisper large-v3, whisper.cpp v1.9.1) in a utility process. */
   transcription: {
     run(
       recordingId: string,

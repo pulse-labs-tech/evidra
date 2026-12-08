@@ -81,19 +81,19 @@ packages/
 
 ## Speech-to-text (desktop)
 
-Read `.claude/skills/desktop-stt-phowhisper/SKILL.md` before touching transcription. On desktop,
+Read `.claude/skills/desktop-stt-large-v3/SKILL.md` before touching transcription. On desktop,
 Record now and Join meeting capture the microphone (plus system audio through loopback on
 Windows) as 16 kHz mono float32 in an AudioWorklet and stream it to main
 (`<userData>/recordings/<id>.f32`). Upload file decodes any audio or video Chromium can play
 (MP3, M4A, WAV, MP4, WebM; up to 1 GB and 4 hours) to the same 16 kHz mono file. On End or
-upload, a utility process runs PhoWhisper medium with Silero VAD through the addon; segments keep
-their VAD timestamps. The meeting id is the recording id. Playback streams the file as WAV through
+upload, a utility process prepares the audio (shelf + loudness) and runs Whisper large-v3 through the
+addon; segments keep whisper's own timestamps and invented text is dropped. The meeting id is the recording id. Playback streams the file as WAV through
 the `evidra-media://` scheme (byte ranges, so seeking works) and the waveform is computed from
 it. Meeting links are not captured: Join opens the link and records this computer.
 
-In the app the engine is called **Evidra Voice**: PhoWhisper medium (VinAI's weights, unchanged,
-quantised to q5_0) on whisper.cpp v1.9.1, with Evidra's own audio pipeline, voice-activity
-segmentation and decoding settings. Settings credits both; copy never claims a model trained by
+In the app the engine is called **Evidra Voice**: Whisper large-v3 (OpenAI's weights, unchanged,
+quantised to q5_0) on whisper.cpp v1.9.1, with Evidra's own audio preparation and decoding
+settings. Settings credits both; copy never claims a model trained by
 Evidra.
 
 ```sh
@@ -222,6 +222,5 @@ yet, and the UI says so where it matters. The mobile app
 ## Attribution
 
 UI motion is ported from [ns-ui](https://design.helpmarq.com); each component's header names
-its source. PhoWhisper by VinAI Research (BSD-3-Clause): Le, Nguyen & Nguyen, _PhoWhisper:
-Automatic Speech Recognition for Vietnamese_, ICLR 2024 Tiny Papers. whisper.cpp by Georgi
-Gerganov and contributors (MIT); Silero VAD by Silero Team (MIT).
+its source. Whisper by OpenAI (MIT): Radford et al., _Robust Speech Recognition via Large-Scale Weak
+Supervision_. whisper.cpp by Georgi Gerganov and contributors (MIT).

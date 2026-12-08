@@ -82,15 +82,16 @@ rules.
   transcribed on device; AI (summaries, action items, answers), OAuth and meeting-link capture
   are not connected, so desktop hides those controls or says so. Never add sample data on desktop. The web app's one tagged sample meeting
   (`offerSampleMeeting`, offered once) is the only sample there is.
-  The on-device engine is called **Evidra Voice** in copy (PhoWhisper medium on whisper.cpp,
-  with our own pipeline and settings): Settings credits PhoWhisper (VinAI) and whisper.cpp, and
-  nothing says Evidra trained the model. Code, ids and file names keep the technical names.
+  The on-device engine is called **Evidra Voice** in copy (Whisper large-v3 q5_0 on whisper.cpp,
+  with our own audio preparation and settings): Settings credits Whisper (OpenAI) and whisper.cpp, and
+  nothing says Evidra trained the model. It runs after the meeting, not live: on CPU it takes
+  longer than the recording, and copy says so. Code, ids and file names keep the technical names.
   System audio (what the speakers play) is captured on Windows only; macOS and Linux record the
   microphone, and their builds are CI-made and not yet run on real hardware: say so, never imply
   more.
 - WXT auto-imports are excluded from `packages/` (see `apps/extension/wxt.config.ts`); import
   explicitly.
-- Speech-to-text work: follow `.claude/skills/desktop-stt-phowhisper/SKILL.md` exactly.
+- Speech-to-text work: follow `.claude/skills/desktop-stt-large-v3/SKILL.md` exactly.
 - Any UI change: follow `.claude/skills/ui-quality/SKILL.md` — every interactive element has
   hover, keyboard focus, active, disabled and selected states from the kit (`buttonClass`,
   `field`, `cardLink`, `listRow`), and anything on a timer or under the pointer re-renders only

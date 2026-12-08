@@ -25,7 +25,7 @@ describe('segmentAt', () => {
 });
 
 describe('transcriptSegments', () => {
-  it('keeps VAD times, floors the citation second, drops empty text', () => {
+  it('keeps span times, floors the citation second, drops empty text', () => {
     const segments = transcriptSegments('m1', [
       { start: 18.58, end: 26.79, text: ' điện thoại vệ tinh ' },
       { start: 0.66, end: 14.31, text: 'một số loài động vật' },

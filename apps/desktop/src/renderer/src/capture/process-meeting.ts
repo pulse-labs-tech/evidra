@@ -1,6 +1,6 @@
 // Desktop processMeeting: the recorded take, or the uploaded file decoded into
-// one, is transcribed on this device (PhoWhisper medium in main's utility
-// process) and saved as a new meeting with VAD-timed segments; the meeting
+// one, is transcribed on this device (Whisper large-v3 in main's utility
+// process) and saved as a new meeting with whisper-timed segments; the meeting
 // keeps the recording's id.
 
 import {
@@ -81,7 +81,7 @@ export function createProcessMeeting({
       });
       if (cancelled) return;
       if (outcome.state === 'failed') throw new Error(failureText(outcome));
-      const { spans, timing } = outcome;
+      const { spans, timing, suppressedSeconds } = outcome;
       if (!spans.some((s) => s.text.trim())) {
         throw new Error(upload ? t.file.noSpeech : t.microphone.noSpeech);
       }
@@ -105,6 +105,9 @@ export function createProcessMeeting({
           timing.realTimeFactor.toFixed(2),
         ),
       );
+      if (suppressedSeconds > 0) {
+        await repository.logActivity(meeting.id, t.suppressed(formatTime(suppressedSeconds)));
+      }
       recorder.consume();
       input.onDone({
         meetingId: meeting.id,

@@ -1,10 +1,10 @@
-// Utility process that owns the whisper.cpp addon. Model load (~1 s) and
-// decoding (≈ the length of the meeting on CPU) happen here, off Electron's
+// Utility process that owns the whisper.cpp addon. Model load (a few seconds) and
+// decoding (about 1.7× the length of the meeting on a 6-core CPU) happen here, off Electron's
 // main thread. The model is loaded once and reused for every job; main ends
 // this process after a quiet period, and exit frees the native memory.
 
 import { createRequire } from 'node:module';
-import type { NativeTranscriber, WhisperAddon } from '@evidra/stt';
+import { prepareAudio, type NativeTranscriber, type WhisperAddon } from '@evidra/stt';
 import { openPlainAudio, openSealedAudio, readAllAudio } from './at-rest';
 import type { FromWorker, ToWorker } from './stt-protocol';
 
@@ -35,16 +35,12 @@ async function readPcm(path: string, fileKey: string | undefined) {
 }
 
 async function transcribe(job: Extract<ToWorker, { type: 'transcribe' }>) {
-  const key = `${job.modelPath}|${job.vadModelPath}|${job.threads}`;
+  const key = `${job.modelPath}|${job.threads}`;
   if (!transcriber || loadedWith !== key) {
     transcriber?.free();
     const started = performance.now();
     const addon = createRequire(__filename)(job.addonPath) as WhisperAddon;
-    transcriber = new addon.Transcriber({
-      model: job.modelPath,
-      vadModel: job.vadModelPath,
-      threads: job.threads,
-    });
+    transcriber = new addon.Transcriber({ model: job.modelPath, threads: job.threads });
     loadedWith = key;
     send({
       type: 'loaded',
@@ -56,8 +52,14 @@ async function transcribe(job: Extract<ToWorker, { type: 'transcribe' }>) {
   }
   const samples = await readPcm(job.pcmPath, job.fileKey);
   if (abortRequested) throw new Error(CANCELLED);
-  const stats = await transcriber.transcribe(samples, job.options, (segment) =>
-    send({ type: 'segment', segment }),
+  // shelf + loudness, in place: the decoder hears what the benchmark was tuned on
+  prepareAudio(samples);
+  if (abortRequested) throw new Error(CANCELLED);
+  const stats = await transcriber.transcribe(
+    samples,
+    job.options,
+    (segment) => send({ type: 'segment', segment }),
+    (percent) => send({ type: 'progress', percent }),
   );
   send({ type: 'done', stats });
 }
