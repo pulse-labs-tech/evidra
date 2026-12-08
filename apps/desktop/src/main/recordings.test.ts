@@ -56,6 +56,10 @@ describe('recordings, encrypted', () => {
       );
     }
     expect(await store.peaks(id, 64)).toEqual(await plainStore.peaks(plainId, 64));
+    // the WAV data is the recording as 16-bit PCM, sample for sample
+    const wav = await store.readWav(id, samples!, 0, total - 1);
+    const pcm = Array.from({ length: SAMPLES.length }, (_, i) => wav.readInt16LE(44 + i * 2));
+    expect(pcm).toEqual(Array.from(SAMPLES, (f) => Math.round(f * 32767) || 0));
   });
 
   it('gives the transcription process the file and the key of that file only', async () => {
