@@ -61,3 +61,25 @@ describe('workerExitError', () => {
     expect(error.detail.endsWith('…')).toBe(true);
   });
 });
+
+describe('workerExitError, with where the job had got to', () => {
+  const context = 'while transcribing, 40% done; memory: 1.1 GB available of 3.8 GB, swap 0.0 GB';
+
+  it('puts it after the signal, for a crash and for the out-of-memory cases', () => {
+    expect(workerExitError(133, 'linux', '', context).detail).toBe(
+      `SIGTRAP, exit code 133; ${context}`,
+    );
+    expect(workerExitError(139, 'linux', 'boom', context).detail).toBe(
+      `SIGSEGV, exit code 139: boom; ${context}`,
+    );
+    expect(workerExitError(0x80000003, 'win32', '', 'while loading the model').detail).toBe(
+      'breakpoint (0x80000003); while loading the model',
+    );
+  });
+
+  it('leaves a processor that cannot run the addon with just that', () => {
+    expect(workerExitError(132, 'linux', '', context).detail).toBe(
+      'illegal instruction (exit code 132)',
+    );
+  });
+});

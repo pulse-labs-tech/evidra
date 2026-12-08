@@ -51,6 +51,7 @@ const start = (
   options: {
     missingCpuFlags?: () => string[];
     availableMemory?: () => number | undefined;
+    describeSystem?: () => string;
     platform?: NodeJS.Platform;
   } = {},
 ) => {
@@ -173,7 +174,10 @@ describe('transcription service', () => {
     const second = caught(crash);
     await tick();
     workers[1]!.emit('exit', 0xc0000005);
-    expect(await second).toMatchObject({ code: 'crashed', detail: 'exit code 0xc0000005' });
+    expect(await second).toMatchObject({
+      code: 'crashed',
+      detail: 'exit code 0xc0000005; while loading the model',
+    });
   });
 
   it('reads a Linux crash by its signal and adds what the worker last wrote', async () => {
@@ -184,7 +188,31 @@ describe('transcription service', () => {
     workers[0]!.emit('exit', 134);
     expect(await error).toMatchObject({
       code: 'crashed',
-      detail: 'SIGABRT, exit code 134: GGML_ASSERT failed',
+      detail: 'SIGABRT, exit code 134: GGML_ASSERT failed; while loading the model',
+    });
+  });
+
+  it('says where the job had got to and what the machine had when the process dies', async () => {
+    const svc = start({
+      platform: 'linux',
+      describeSystem: () => '1.1 GB available of 3.8 GB, swap 0.0 GB',
+    });
+    const early = caught(svc.transcribe(job('a'), 10));
+    await tick();
+    workers[0]!.emit('exit', 133);
+    expect(await early).toMatchObject({
+      code: 'out-of-memory',
+      detail:
+        'SIGTRAP, exit code 133; while loading the model; memory: 1.1 GB available of 3.8 GB, swap 0.0 GB',
+    });
+
+    const late = caught(svc.transcribe(job('b'), 100));
+    await tick();
+    workers[1]!.emit('message', { type: 'loaded', loadMs: 0, whisperVersion: '' });
+    workers[1]!.emit('message', { type: 'progress', percent: 40 });
+    workers[1]!.emit('exit', 133);
+    expect(await late).toMatchObject({
+      detail: expect.stringContaining('while transcribing, 40% done'),
     });
   });
 

@@ -105,6 +105,13 @@ Windows needs Visual Studio 2019 or 2022 Build Tools with the C++ workload; CMak
 or the copy Visual Studio bundles. `native/smoke.mjs` (in `packages/stt`) checks a build outside
 Electron.
 
+When transcription stops on a computer you cannot look at (a crash on Linux has no message of its own),
+`evidra --engine-check` runs the app's own path over 20 s of audio (the worker process, the addon and
+the downloaded model) and prints what the machine has and what happened, including where a crash
+happened (loading the model, or how far the decode had got) and how much memory was free. The same
+text is saved as `engine-check.txt` in the app's data folder. The Linux release job runs it against the
+installed .deb with the real model.
+
 ## Desktop installers (Windows, macOS, Linux)
 
 ```sh

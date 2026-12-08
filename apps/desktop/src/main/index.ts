@@ -14,17 +14,15 @@ import {
   session,
   shell,
 } from 'electron';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { rm, writeFile } from 'node:fs/promises';
-import { userInfo } from 'node:os';
+import { cpus as osCpus, release, userInfo } from 'node:os';
 import { join } from 'node:path';
 import {
   ADDON_FILE,
-  availableMemoryBytes,
   classifyDownloadError,
   createModelStore,
   LEGACY_MODEL_FILES,
-  missingCpuFlags,
   SPEECH_MODELS,
   WHISPER_LARGE_V3,
 } from '@evidra/stt';
@@ -47,6 +45,8 @@ import { parseMeetingLink } from './meeting-link';
 import { createRecordingStore, type RecordingStore } from './recordings';
 import { loadStorageKey } from './storage-key';
 import { resetLockedStorage } from './storage-reset';
+import { runEngineCheck } from './engine-check';
+import { linuxAvailableMemory, linuxMemorySummary, linuxMissingCpuFlags } from './linux-system';
 import { createTranscriptionService } from './transcription';
 import { TranscribeError, toTranscribeFailure } from './transcribe-error';
 import { createWorkspaceFile, STORAGE_KEY_PATTERN, type WorkspaceFile } from './workspace-file';
@@ -57,7 +57,11 @@ const appUrl = DEV_URL ?? `${APP_ORIGIN}/`;
 registerAppScheme();
 
 // a second launch hands its arguments to the first (second-instance) and starts nothing itself
-const primary = app.requestSingleInstanceLock();
+// (`--engine-check` runs beside an open app: it opens no window and keeps no data)
+const engineCheck = process.argv.find(
+  (a) => a === '--engine-check' || a.startsWith('--engine-check='),
+);
+const primary = engineCheck ? true : app.requestSingleInstanceLock();
 if (!primary) app.quit();
 // evidra:// links (from the browser extension) open this app
 if (!app.isDefaultProtocolClient('evidra')) app.setAsDefaultProtocolClient('evidra');
@@ -176,29 +180,6 @@ function allowSystemAudio() {
 const chromiumFetch: typeof fetch = (input, init) =>
   net.fetch(typeof input === 'string' ? input : input instanceof URL ? input.href : input, init);
 
-/**
- * Linux only: the instruction sets the addon is built for that this CPU does not list (none when
- * it has them all, or when the kernel does not say).
- */
-function linuxMissingCpuFlags(): string[] {
-  if (process.platform !== 'linux') return [];
-  try {
-    return missingCpuFlags(readFileSync('/proc/cpuinfo', 'utf8')) ?? [];
-  } catch {
-    return [];
-  }
-}
-
-/** Linux only: memory a new allocation can still get; undefined elsewhere or when the kernel does not say. */
-function linuxAvailableMemory(): number | undefined {
-  if (process.platform !== 'linux') return undefined;
-  try {
-    return availableMemoryBytes(readFileSync('/proc/meminfo', 'utf8'));
-  } catch {
-    return undefined;
-  }
-}
-
 function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
   const modelsDir = join(app.getPath('userData'), 'models');
   const models = createModelStore(modelsDir, chromiumFetch);
@@ -207,6 +188,7 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
     addonPath,
     missingCpuFlags: linuxMissingCpuFlags,
     availableMemory: linuxAvailableMemory,
+    describeSystem: linuxMemorySummary,
   });
   app.on('will-quit', () => transcription.dispose());
 
@@ -433,7 +415,44 @@ const holds = (directory: string, suffix: string) => {
   }
 };
 
-if (primary)
+if (engineCheck) {
+  void app.whenReady().then(async () => {
+    const userData = app.getPath('userData');
+    const modelPath = engineCheck.includes('=')
+      ? engineCheck.slice(engineCheck.indexOf('=') + 1)
+      : join(userData, 'models', WHISPER_LARGE_V3.file);
+    const lines: string[] = [];
+    const service = createTranscriptionService({
+      workerPath: join(__dirname, 'stt-worker.js'),
+      addonPath,
+      missingCpuFlags: linuxMissingCpuFlags,
+      availableMemory: linuxAvailableMemory,
+      describeSystem: linuxMemorySummary,
+    });
+    const code = await runEngineCheck({
+      service,
+      modelPath,
+      log: (line) => {
+        lines.push(line);
+        process.stdout.write(`${line}\n`);
+      },
+      describe: () => {
+        const cpus = osCpus();
+        const missing = linuxMissingCpuFlags();
+        return [
+          `Evidra ${app.getVersion()} · Electron ${process.versions.electron} · ${process.platform} ${process.arch} ${release()}`,
+          `CPU: ${cpus[0]?.model ?? 'unknown'} × ${cpus.length}`,
+          ...(linuxMemorySummary() ? [`memory: ${linuxMemorySummary()}`] : []),
+          ...(missing.length ? [`CPU lacks: ${missing.join(', ')}`] : []),
+        ];
+      },
+    });
+    service.dispose();
+    // for a system with no terminal to read the output from
+    await writeFile(join(userData, 'engine-check.txt'), `${lines.join('\n')}\n`).catch(() => {});
+    app.exit(code);
+  });
+} else if (primary)
   void app.whenReady().then(async () => {
     if (!DEV_URL) serveRenderer(join(__dirname, '../renderer'));
     const userData = app.getPath('userData');

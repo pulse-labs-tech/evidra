@@ -33,6 +33,7 @@ export function createTranscriptionService({
   addonPath,
   missingCpuFlags = () => [],
   availableMemory = () => undefined,
+  describeSystem = () => '',
   platform = process.platform,
 }: {
   workerPath: string;
@@ -41,6 +42,8 @@ export function createTranscriptionService({
   availableMemory?: () => number | undefined;
   /** the instruction sets the processor lacks for the addon (none: it can run it), checked before a worker is started */
   missingCpuFlags?: () => string[];
+  /** what the system has free, in a line: it goes into the error of a process that died */
+  describeSystem?: () => string;
   platform?: NodeJS.Platform;
 }) {
   let child: UtilityProcess | null = null;
@@ -75,6 +78,8 @@ export function createTranscriptionService({
       const worker = (child ??= spawn());
       const heard: TranscriptResult['spans'] = [];
       let loadMs = 0;
+      // where the job had got to: a worker that dies says nothing, and this is what tells the model load from the decode
+      let stage = 'loading the model';
       job.onProgress({ phase: 'loading', position: 0, duration: durationSeconds });
 
       // cancelling a job that is running stops the decode; one still waiting never starts (transcribe)
@@ -94,11 +99,20 @@ export function createTranscriptionService({
       };
       const onExit = (code: number) => {
         settle();
-        reject(workerExitError(code, platform, stderrOf.get(worker)));
+        const system = describeSystem();
+        reject(
+          workerExitError(
+            code,
+            platform,
+            stderrOf.get(worker),
+            `while ${stage}${system ? `; memory: ${system}` : ''}`,
+          ),
+        );
       };
       const onMessage = (message: FromWorker) => {
         switch (message.type) {
           case 'loaded':
+            stage = 'reading the recording';
             loadMs = message.loadMs;
             if (message.whisperVersion) whisperVersion = message.whisperVersion;
             break;
@@ -110,6 +124,7 @@ export function createTranscriptionService({
             });
             break;
           case 'progress':
+            stage = `transcribing, ${message.percent}% done`;
             // whisper reports the share of the audio it has passed
             job.onProgress({
               phase: 'transcribing',

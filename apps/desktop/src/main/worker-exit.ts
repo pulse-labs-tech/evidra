@@ -38,19 +38,26 @@ function lastLine(stderr: string) {
   return line.length > 160 ? `${line.slice(0, 157)}…` : line;
 }
 
+/**
+ * `context` is what the caller knows about the moment (where the job had got to, what the system
+ * had free); it goes on the end of the technical detail of a crash, which is all a report from a
+ * machine we cannot look at will have.
+ */
 export function workerExitError(
   code: number,
   platform: NodeJS.Platform,
   stderr = '',
+  context = '',
 ): TranscribeError {
+  const trail = (detail: string) => (context ? `${detail}; ${context}` : detail);
   if (platform === 'win32') {
     const hex = `0x${(code >>> 0).toString(16)}`;
     if (code >>> 0 === WINDOWS_ILLEGAL_INSTRUCTION) {
       return new TranscribeError('cpu-unsupported', `illegal instruction (${hex})`);
     }
     return code >>> 0 === WINDOWS_BREAKPOINT
-      ? new TranscribeError('out-of-memory', `breakpoint (${hex})`)
-      : new TranscribeError('crashed', `exit code ${hex}`);
+      ? new TranscribeError('out-of-memory', trail(`breakpoint (${hex})`))
+      : new TranscribeError('crashed', trail(`exit code ${hex}`));
   }
   const signal = signalOf(code);
   if (signal === 'SIGILL') {
@@ -60,9 +67,9 @@ export function workerExitError(
   // killer. SIGTRAP (133) is Chromium's own: its allocator stops the process on purpose when an
   // allocation fails, and the model and the recording together need about 2 GB (memory.ts).
   if (signal === 'SIGKILL' || signal === 'SIGTRAP') {
-    return new TranscribeError('out-of-memory', `${signal}, exit code ${code}`);
+    return new TranscribeError('out-of-memory', trail(`${signal}, exit code ${code}`));
   }
   const said = lastLine(stderr);
   const what = signal ? `${signal}, exit code ${code}` : `exit code ${code}`;
-  return new TranscribeError('crashed', said ? `${what}: ${said}` : what);
+  return new TranscribeError('crashed', trail(said ? `${what}: ${said}` : what));
 }
