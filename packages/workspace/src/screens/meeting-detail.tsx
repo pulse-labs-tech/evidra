@@ -229,8 +229,8 @@ function MeetingDetailScreen() {
       {wide ? (
         // review layout: the transcript stays beside whichever other tab is open
         <div className="mt-6 grid items-start gap-5 xl:grid-cols-2">
-          <Panel className="p-5 sm:p-6">
-            <div className="mb-5 flex flex-wrap items-center gap-3">
+          <Panel className="p-5 sm:p-7">
+            <div className="mb-6 flex flex-wrap items-center gap-3">
               <Heading className="flex-1">{msg.tabs.transcript}</Heading>
               <Badge icon="file">{msg.originalSource}</Badge>
             </div>

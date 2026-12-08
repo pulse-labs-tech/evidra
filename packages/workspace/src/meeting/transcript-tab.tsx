@@ -205,7 +205,7 @@ export function TranscriptTab({
           <Badge icon="file">{meeting.originalSource}</Badge>
         </div>
       )}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-5 flex flex-wrap items-center gap-3">
         <div className="relative min-w-full flex-1 sm:min-w-56">
           <Icon
             name="search"
@@ -339,7 +339,8 @@ export function TranscriptTab({
         data-searching={needle ? '' : undefined}
         data-playing={!needle && playing && activeShown ? '' : undefined}
         className={cn(
-          'relative -mx-3 sm:-mx-1',
+          // rows carry their own inset (px-4), so the words line up with the title above
+          'relative -mx-4 [scrollbar-gutter:stable]',
           '[&[data-playing]>article:not([aria-current])]:text-secondary [&[data-searching]>article:not([data-hit])]:text-secondary',
           listClassName,
         )}
@@ -377,7 +378,7 @@ export function TranscriptTab({
           </div>
         )}
       </section>
-      <p className="mt-5 border-t border-line pt-4 text-xs text-secondary">
+      <p className="mt-6 border-t border-line pt-5 text-xs text-secondary">
         {t.footer(segments.length)}
       </p>
     </>

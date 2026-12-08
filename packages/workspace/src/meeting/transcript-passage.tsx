@@ -77,10 +77,11 @@ export const Passage = memo(function Passage({
       aria-current={active ? 'true' : undefined}
       data-hit={query ? '' : undefined}
       className={cn(
-        'group/passage relative scroll-my-28 rounded-lg py-3 pl-3 pr-3 outline-none [contain-intrinsic-size:auto_6rem] [content-visibility:auto] sm:grid sm:grid-cols-[4.5rem_minmax(0,1fr)] sm:gap-x-3 sm:pl-1 sm:pointer-coarse:pr-24',
+        // the right gutter keeps the hover actions clear of the words
+        'group/passage relative scroll-my-28 rounded-lg px-4 py-3.5 outline-none [contain-intrinsic-size:auto_6.5rem] [content-visibility:auto] sm:grid sm:grid-cols-[4.5rem_minmax(0,1fr)] sm:gap-x-4 sm:pr-24',
         'transition-[background-color,color] duration-300 ease-out hover:bg-subtle/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus motion-reduce:transition-none',
         // the playhead's passage: a violet rail at the edge and a faint tint
-        'before:absolute before:inset-y-3 before:left-0 before:w-0.5 before:rounded-full before:bg-accent before:opacity-0 before:transition-opacity before:duration-300 motion-reduce:before:transition-none',
+        'before:absolute before:inset-y-3.5 before:left-0 before:w-0.5 before:rounded-full before:bg-accent before:opacity-0 before:transition-opacity before:duration-300 motion-reduce:before:transition-none',
         active && 'bg-accent-subtle/60 before:opacity-100 hover:bg-accent-subtle/60',
         current && !active && 'bg-subtle hover:bg-subtle',
       )}
@@ -138,7 +139,7 @@ export const Passage = memo(function Passage({
         )}
       </div>
       {/* under the pointer, or reached with the keyboard; always there on touch */}
-      <div className="absolute right-2 top-2 flex items-center gap-0.5 rounded-md border border-line bg-surface p-0.5 opacity-0 shadow-menu transition-opacity duration-150 group-has-[:focus-visible]/passage:opacity-100 group-hover/passage:opacity-100 motion-reduce:transition-none pointer-coarse:top-1.5 pointer-coarse:border-transparent pointer-coarse:bg-transparent pointer-coarse:opacity-100 pointer-coarse:shadow-none">
+      <div className="absolute right-3 top-3 flex items-center gap-0.5 rounded-md border border-line bg-surface p-0.5 opacity-0 shadow-menu transition-opacity duration-150 group-has-[:focus-visible]/passage:opacity-100 group-hover/passage:opacity-100 motion-reduce:transition-none pointer-coarse:top-2 pointer-coarse:border-transparent pointer-coarse:bg-transparent pointer-coarse:opacity-100 pointer-coarse:shadow-none">
         <Button
           icon="copy"
           aria-label={t.copyPassage}
