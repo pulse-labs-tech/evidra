@@ -1,0 +1,53 @@
+name: Desktop release attach
+
+# Makes the draft release of a tag from the installers an earlier "Desktop release" run already
+# built, without building again. For when one build never got a runner (a macOS runner can wait
+# in the queue until GitHub cancels it) and the others should not wait for it. The release notes
+# say which installer is missing. "Run workflow" with the run's id and the tag.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Id of the Desktop release run (the number in its URL)'
+        required: true
+      tag:
+        description: 'Tag of that run, e.g. desktop-v0.9.6'
+        required: true
+      missing:
+        description: 'What is not in it, for the notes, e.g. the macOS Apple silicon installer'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  attach:
+    if: startsWith(inputs.tag, 'desktop-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Attach to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          MISSING: ${{ inputs.missing }}
+        run: |
+          version="${TAG#desktop-v}"
+          ls -l dist
+          notes="Installers for Windows, macOS and Linux (.deb). None is code-signed. macOS and Linux builds are made by CI and have not been run on real hardware yet: macOS says the app cannot be opened on first launch: open System Settings > Privacy & Security and choose Open Anyway (older macOS: right-click > Open). On Linux double-click the .deb to install it."
+          if [ -n "$MISSING" ]; then notes="Not in this release: $MISSING (CI could not build it in time; the previous version's installer stays available). $notes"; fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --draft --verify-tag --title "Evidra $version" --generate-notes --notes "$notes"
+          fi
