@@ -71,7 +71,7 @@ jobs:
           echo "--- 80 lines before the first SIGTRAP (line $line)"
           if [ -n "$line" ]; then sed -n "$((line > 80 ? line - 80 : 1)),$((line + 8))p" "$f" | cut -c1-230; fi
           echo "--- failed memory syscalls"
-          grep -E "(mmap|brk|mremap|madvise|mprotect|munmap)(.*= -1 " "$f" | head -20 | cut -c1-230 || true
+          grep -E "(mmap|brk|mremap|madvise|mprotect|munmap)\(.*= -1 " "$f" | head -20 | cut -c1-230 || true
 
       - name: D - the large model in the installed app with Chromium logging
         if: always()
