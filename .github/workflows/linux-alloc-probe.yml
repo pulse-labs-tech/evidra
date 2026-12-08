@@ -1,0 +1,69 @@
+name: Linux alloc probe
+
+# Run workflow: asks Electron on Linux for one big block of memory (malloc and posix_memalign, as the
+# speech engine does for its 1 GB of weights) at several sizes, each in its own process, and prints
+# which sizes survive. Plain Node is the control. No build of the app.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Probe
+        run: |
+          mkdir -p "$RUNNER_TEMP/probe"
+          cd "$RUNNER_TEMP/probe"
+          headers="$(dirname "$(find "$GITHUB_WORKSPACE/node_modules" -name node_api.h -path '*node-api-headers*' | head -1)")"
+          echo "headers: $headers"
+          cat > probe.c <<'EOC'
+          #include <node_api.h>
+          #include <stdlib.h>
+          #include <string.h>
+          static napi_value Alloc(napi_env env, napi_callback_info info) {
+            size_t argc = 2; napi_value argv[2]; double n = 0, a = 0; void *p = NULL; int r = 0; napi_value v;
+            napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+            napi_get_value_double(env, argv[0], &n); napi_get_value_double(env, argv[1], &a);
+            if (a > 0) r = posix_memalign(&p, (size_t)a, (size_t)n); else { p = malloc((size_t)n); r = p ? 0 : 12; }
+            if (r || !p) { napi_create_int32(env, -1, &v); return v; }
+            memset(p, 1, (size_t)n); free(p);
+            napi_create_int32(env, 0, &v); return v;
+          }
+          static napi_value Init(napi_env env, napi_value exports) {
+            napi_value f; napi_create_function(env, "alloc", NAPI_AUTO_LENGTH, Alloc, NULL, &f);
+            napi_set_named_property(env, exports, "alloc", f); return exports;
+          }
+          NAPI_MODULE(NODE_GYP_MODULE_NAME, Init)
+          EOC
+          sed -i 's/^          //' probe.c
+          gcc -shared -fPIC -I"$headers" -o probe.node probe.c
+          cat > run.js <<'EOJ'
+          const [n, a] = process.argv.slice(2).map(Number);
+          const m = { exports: {} };
+          process.dlopen(m, process.cwd() + '/probe.node');
+          console.log('result', m.exports.alloc(n, a));
+          EOJ
+          sed -i 's/^          //' run.js
+          electron="$(ls "$GITHUB_WORKSPACE"/apps/desktop/node_modules/electron/dist/electron)"
+          ldd --version | head -1
+          for runtime in node electron; do
+            for align in 0 64 4096; do
+              for mb in 256 512 900 1000 1100 1600 2300 4200; do
+                bytes=$((mb * 1024 * 1024))
+                if [ $runtime = node ]; then cmd=(node run.js $bytes $align); else cmd=(env ELECTRON_RUN_AS_NODE=1 "$electron" run.js $bytes $align); fi
+                set +e; out=$("${cmd[@]}" 2>&1 | tail -1); code=${PIPESTATUS[0]}; set -e
+                echo "$runtime align=$align ${mb}MiB -> exit $code ${out:0:80}"
+              done
+            done
+          done
