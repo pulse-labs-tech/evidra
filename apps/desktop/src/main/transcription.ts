@@ -1,6 +1,6 @@
 // Runs transcription jobs in a utility process (stt-worker.ts), one at a time.
 // The process keeps Whisper large-v3 loaded between jobs and is ended after
-// IDLE_MS without work, which also frees the ~3 GB the model holds.
+// IDLE_MS without work, which also frees the ~2 GB the model holds.
 
 import { utilityProcess, type UtilityProcess } from 'electron';
 import { availableParallelism } from 'node:os';

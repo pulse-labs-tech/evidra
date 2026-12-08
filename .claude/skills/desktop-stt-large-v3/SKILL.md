@@ -17,7 +17,7 @@ Mỗi dòng dưới đây là một cờ của `whisper-cli`; addon (`native/src
 | Cờ CLI | Tham số whisper.cpp | Giá trị | Ghi chú |
 |---|---|---|---|
 | `-l vi` | `language`, `detect_language = false` | `"vi"` | không auto-detect |
-| `-bs 5` | `WHISPER_SAMPLING_BEAM_SEARCH`, `beam_size = 5`, `best_of = 5` | 5 | mặc định của CLI; greedy là cấu hình khác |
+| `-bs 1 -bo 1` | `WHISPER_SAMPLING_GREEDY`, `best_of = 1` | **1 (greedy)** | **lệch tài liệu (`-bs 5`) có chủ đích**: xem "Hiệu năng"; đổi lại bằng `WHISPER_DECODE.beamSize` |
 | `-ml 80` | `max_len = 80`, bật `token_timestamps` | 80 ký tự | `-ml` kéo theo token timestamp, đó là nguồn mốc thời gian |
 | `-sow` | `split_on_word = true` | true | tách theo từ, không giữa từ |
 | `-mc 0` | `n_max_text_ctx = 0` | 0 | không đưa chữ đoạn trước làm prompt: một cửa sổ hỏng không lan sang cửa sổ sau |
@@ -56,7 +56,7 @@ prototype của Evidra ra 24,4 / 32,2 / 1415.
 ## whisper.cpp
 
 - **Pin v1.9.1** (commit `f049fff9…`, `native/build.mjs` kiểm). Addon N-API (cmake-js), chạy trong utility process.
-- **Thử bằng CLI trước khi viết code**: `whisper-cli -m ggml-large-v3-q5_0.bin -f mau.wav -l vi -ml 80 -sow -mc 0 -sns -nth 0.8`. CLI ra chữ đúng là model + build ổn; lỗi sau đó nằm trong code của mình.
+- **Thử bằng CLI trước khi viết code**: `whisper-cli -m ggml-large-v3-q5_0.bin -f mau.wav -l vi -bs 1 -bo 1 -ml 80 -sow -mc 0 -sns -nth 0.8`. CLI ra chữ đúng là model + build ổn; lỗi sau đó nằm trong code của mình.
 - `native/smoke.mjs <model> <wav…>` chạy đúng đường đi của app (lọc → addon → guard) ngoài Electron.
 
 ## Mốc thời gian
@@ -75,13 +75,26 @@ vào `OUTRO_PHRASES` kèm test khi gặp câu bịa mới; đừng nới ngưỡ
 
 ## Hiệu năng và bộ nhớ (số của Evidra, 08/12/2026)
 
-Intel i5-class, 6 luồng, chỉ CPU, beam 5, bản ghi 20:06:
-- **RTF 1,67** (33,5 phút cho 20 phút âm thanh); PhoWhisper medium cũ là 1,05. Trên máy chỉ có CPU,
-  transcript là **xử lý sau buổi họp**, không phải live; copy phải nói thẳng điều này.
-- Kết quả `whisper-cli` theo tài liệu: 352 đoạn / 3520 từ (tài liệu: 402 / 3718); giả thuyết là ~50
+Intel i5-class, 6 luồng, chỉ CPU, bản ghi 20:06, qua `smoke.mjs` (lọc → addon → guard):
+
+| | Beam 5 (tài liệu) | **Greedy (đang dùng)** |
+|---|---|---|
+| Đoạn / từ giữ lại | 332 / 3192 | **388 / 3483** |
+| Cửa sổ bịa bị loại | 10 (300 s) | **3 (90 s)** |
+| RTF | 1,69 | **1,00** |
+| RAM đỉnh | 2333 MB | **1836 MB** |
+
+- Chọn greedy ngày 08/12/2026 sau khi thử từng biến trên đoạn 717–870 s (greedy 212 từ/0 s bịa so với
+  beam 124/90 s; `-nth` 0,6/1,0, `-mc` mặc định, bỏ `-sns`, tắt flash attention, `logprob_thold` −0,5
+  và tắt fallback không giúp hoặc tệ hơn: `-mc` mặc định mất gần hết đoạn, bỏ `-sns` sinh vòng lặp).
+  Chưa có WER nên đây là số từ và số cửa sổ bịa, không phải độ chính xác. Greedy cũng có thể sinh câu
+  bịa không phải outro (guard không bắt); nghe lại trước khi nói nó "đúng hơn".
+- Trên máy chỉ có CPU, transcript là **xử lý sau buổi họp**, không phải live; copy phải nói thẳng điều
+  này. PhoWhisper medium cũ có RTF 1,05.
+- Kết quả `whisper-cli` (beam 5) theo tài liệu: 352 đoạn / 3520 từ (tài liệu: 402 / 3718); giả thuyết là ~50
   đoạn / ~200 từ chênh nằm ở 4 cửa sổ bịa (118 s lời bị mất), chưa kiểm.
 - large-v3 giữ đúng thuật ngữ Anh (OTT, IPTV, ID, IP, BOD); PhoWhisper phiên âm thành "ô tê tê".
-- Bộ nhớ ~3 GB theo tài liệu; số RSS của addon: xem dòng cuối `smoke.mjs`.
+- Bộ nhớ: tài liệu nói ~3 GB; RSS đo được 1,8 GB (greedy) đến 2,3 GB (beam).
 - Hướng tăng tốc chưa đo: GPU (Metal/CUDA), BLAS, model nhỏ hơn cho máy yếu.
 
 ## Đo lường

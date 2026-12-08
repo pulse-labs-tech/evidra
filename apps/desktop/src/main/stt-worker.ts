@@ -1,5 +1,5 @@
 // Utility process that owns the whisper.cpp addon. Model load (a few seconds) and
-// decoding (about 1.7× the length of the meeting on a 6-core CPU) happen here, off Electron's
+// decoding (about the length of the meeting on a 6-core CPU) happen here, off Electron's
 // main thread. The model is loaded once and reused for every job; main ends
 // this process after a quiet period, and exit frees the native memory.
 

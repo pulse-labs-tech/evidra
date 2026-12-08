@@ -4,10 +4,11 @@
 //   - the whole recording goes to one whisper_full call: whisper keeps its own
 //     30 s windows and carries the timeline, so there is no VAD and no
 //     hand-made chunking (a VAD cut sentences and dropped quiet speech)
-//   - beam search (5), token timestamps with a segment length of 80 characters
+//   - greedy decoding (beam 1, best_of 1; beam 5 lost more windows to invented text),
+//     token timestamps with a segment length of 80 characters
 //     split on word, no previous-text context (n_max_text_ctx = 0, so one bad
 //     window cannot poison the next), non-speech tokens suppressed, and a 0.8
-//     no-speech threshold. These are whisper-cli's `-bs 5 -ml 80 -sow -mc 0
+//     no-speech threshold. These are whisper-cli's `-bs 1 -bo 1 -ml 80 -sow -mc 0
 //     -sns -nth 0.8`
 //   - language "vi", temperature_inc left at its 0.2 default (fallback on)
 //   - whisper_free on close
@@ -37,7 +38,7 @@ void QuietLog(ggml_log_level level, const char* text, void*) {
 struct Options {
   std::string language = "vi";
   int threads = 4;
-  int beamSize = 5;
+  int beamSize = 1;
   int maxSegmentChars = 80;
   float noSpeechThreshold = 0.8f;
   // experiments: -1 keeps whisper.cpp's own default

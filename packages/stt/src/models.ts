@@ -31,7 +31,7 @@ export const LEGACY_MODEL_FILES = [
 ] as const;
 
 /**
- * whisper.cpp decode settings, the whisper-cli flags `-l vi -bs 5 -ml 80 -sow
+ * whisper.cpp decode settings, the whisper-cli flags `-l vi -bs 1 -bo 1 -ml 80 -sow
  * -mc 0 -sns -nth 0.8` with no VAD. Each one changes the transcript without any
  * error, so change one at a time and measure.
  */
@@ -40,8 +40,12 @@ export const WHISPER_DECODE = {
   /** the recording is 16 kHz mono float32 */
   sampleRate: 16_000,
   channels: 1,
-  /** beam search width (whisper-cli default) */
-  beamSize: 5,
+  /**
+   * 1 = greedy, best_of 1. The handoff says beam 5, but on the 20:06 reference recording
+   * (08/12/2026) beam 5 lost 10 windows to invented text (3192 words, RTF 1.69) and greedy 3
+   * (3483 words, RTF 1.00, less RAM).
+   */
+  beamSize: 1,
   /** segment length in characters; segments split on a word, never inside one */
   maxSegmentChars: 80,
   /** a window whose no-speech probability is above this is skipped */
