@@ -25,6 +25,18 @@ export const desktopMessages = defineMessages(
       noSpeech: 'No speech was detected. Check the microphone and record again.',
     },
     nothingRecorded: 'Nothing was recorded.',
+    /** why a transcription did not finish (main sends a code; the detail is technical and untranslated) */
+    transcribeFailed: {
+      modelMissing: 'Download the speech model in Settings to transcribe on this device.',
+      recordingMissing: 'This recording is no longer available.',
+      cancelled: 'Transcription was cancelled.',
+      noAvx2:
+        'This processor does not support AVX2, which on-device transcription needs (Intel Core 4th generation, AMD Ryzen or newer). In a virtual machine, turn on AVX2 or host-CPU passthrough.',
+      crashed: (detail: string) =>
+        `The transcription process stopped unexpectedly (${detail}). Try again.`,
+      failed: (detail: string) =>
+        detail ? `Transcription failed: ${detail}` : 'Transcription failed. Try again.',
+    },
     /** the activity line of a finished transcript */
     transcribed: (upload: boolean, audio: string, took: string, factor: string) =>
       `${upload ? 'Uploaded file transcribed' : 'Transcribed'} on this device: ${audio} of audio in ${took} (Evidra Voice, ${factor}× real time)`,
@@ -50,6 +62,19 @@ export const desktopMessages = defineMessages(
         noSpeech: 'Không phát hiện lời nói nào. Hãy kiểm tra micro rồi ghi âm lại.',
       },
       nothingRecorded: 'Không có gì được ghi lại.',
+      transcribeFailed: {
+        modelMissing:
+          'Hãy tải mô hình nhận dạng giọng nói trong Cài đặt để chép lời trên thiết bị này.',
+        recordingMissing: 'Bản ghi này không còn nữa.',
+        cancelled: 'Đã hủy chép lời.',
+        noAvx2:
+          'Bộ xử lý này không hỗ trợ AVX2, thứ mà việc chép lời trên thiết bị cần (Intel Core thế hệ 4, AMD Ryzen hoặc mới hơn). Trong máy ảo, hãy bật AVX2 hoặc chuyển thẳng CPU của máy chủ.',
+        crashed: (detail) => `Tiến trình chép lời dừng đột ngột (${detail}). Hãy thử lại.`,
+        failed: (detail) =>
+          detail
+            ? `Chép lời không thành công: ${detail}`
+            : 'Chép lời không thành công. Hãy thử lại.',
+      },
       transcribed: (upload, audio, took, factor) =>
         `${upload ? 'Đã chép lời tệp tải lên' : 'Đã chép lời'} trên thiết bị này: ${audio} âm thanh trong ${took} (Evidra Voice, ${factor}× thời gian thực)`,
     },

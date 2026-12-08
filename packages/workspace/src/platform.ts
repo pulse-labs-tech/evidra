@@ -9,12 +9,26 @@ export type SpeechModelStatus =
   | { state: 'partial'; bytes: number; total: number }
   | { state: 'ready' };
 
+/** Why a model download failed; the app words each one (see useErrorText). */
+export type SpeechModelFailureReason =
+  | 'offline'
+  | 'certificate'
+  | 'server'
+  | 'disk'
+  | 'integrity'
+  | 'unknown';
+
+/** What a download ends with: the new status, or a failure (a value, so its reason survives IPC). */
+export type SpeechModelDownload =
+  | SpeechModelStatus
+  | { state: 'failed'; reason: SpeechModelFailureReason; detail: string };
+
 /** On-device transcription model (desktop only). */
 export type SpeechModel = {
   name: string;
   bytes: number;
   status(): Promise<SpeechModelStatus>;
-  download(onProgress: (received: number, total: number) => void): Promise<SpeechModelStatus>;
+  download(onProgress: (received: number, total: number) => void): Promise<SpeechModelDownload>;
 };
 
 /** Audio of meetings transcribed on this device; a meeting's id is its recording's id. */

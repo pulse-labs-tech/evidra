@@ -9,16 +9,19 @@ import {
   ipcMain,
   Menu,
   nativeTheme,
+  net,
   safeStorage,
   session,
   shell,
 } from 'electron';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import {
   ADDON_FILE,
+  classifyDownloadError,
+  cpuInfoHasAvx2,
   createModelStore,
   PHOWHISPER_MEDIUM,
   SILERO_VAD,
@@ -30,8 +33,10 @@ import {
   IPC,
   MAX_CHUNK_SAMPLES,
   MAX_PEAK_BARS,
+  type ModelDownloadResult,
   type ModelStatus,
   type StorageEncryption,
+  type TranscribeOutcome,
   type TranscribeProgress,
   LANGUAGES_ARG,
   USER_ARG,
@@ -41,6 +46,7 @@ import { parseMeetingLink } from './meeting-link';
 import { createRecordingStore, type RecordingStore } from './recordings';
 import { loadStorageKey } from './storage-key';
 import { createTranscriptionService } from './transcription';
+import { TranscribeError, toTranscribeFailure } from './transcribe-error';
 import { createWorkspaceFile, STORAGE_KEY_PATTERN, type WorkspaceFile } from './workspace-file';
 
 const DEV_URL = process.env['ELECTRON_RENDERER_URL'];
@@ -162,11 +168,28 @@ function allowSystemAudio() {
   });
 }
 
+// Chromium's network stack, not Node's fetch: it follows the system proxy and the system
+// certificate store (Node's has its own CA list and ignores both), which is what a Linux desktop
+// behind a proxy or a private CA needs.
+const chromiumFetch: typeof fetch = (input, init) =>
+  net.fetch(typeof input === 'string' ? input : input instanceof URL ? input.href : input, init);
+
+/** Linux only: the addon needs AVX2. True when it is there or when the kernel does not say. */
+function linuxHasAvx2() {
+  if (process.platform !== 'linux') return true;
+  try {
+    return cpuInfoHasAvx2(readFileSync('/proc/cpuinfo', 'utf8')) !== false;
+  } catch {
+    return true;
+  }
+}
+
 function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
-  const models = createModelStore(join(app.getPath('userData'), 'models'));
+  const models = createModelStore(join(app.getPath('userData'), 'models'), chromiumFetch);
   const transcription = createTranscriptionService({
     workerPath: join(__dirname, 'stt-worker.js'),
     addonPath,
+    supportsCpu: linuxHasAvx2,
   });
   app.on('will-quit', () => transcription.dispose());
 
@@ -216,7 +239,7 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
     return publicStatus();
   });
 
-  let downloading: Promise<ModelStatus> | null = null;
+  let downloading: Promise<ModelDownloadResult> | null = null;
   ipcMain.handle(IPC.modelDownload, (event) => {
     if (!trusted(event)) throw new Error('Untrusted sender');
     const downloadAll = async () => {
@@ -233,7 +256,12 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
       }
     };
     downloading ??= downloadAll()
-      .then(publicStatus)
+      .then(publicStatus, (error: unknown): ModelDownloadResult => {
+        // the reason is in the error's causes; Electron would only carry its message
+        const { kind, detail } = classifyDownloadError(error);
+        console.error('[stt] model download failed:', kind, detail);
+        return { state: 'failed', reason: kind, detail };
+      })
       .finally(() => {
         downloading = null;
       });
@@ -261,23 +289,32 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
     return recordings.discard(RecordingId.parse(payload));
   });
 
-  let transcribing: string | null = null;
-  ipcMain.handle(IPC.transcribe, async (event, payload: unknown) => {
+  // one controller per transcription, by recording: cancelling one never touches another job
+  const jobs = new Map<string, AbortController>();
+  ipcMain.handle(IPC.transcribe, async (event, payload: unknown): Promise<TranscribeOutcome> => {
     if (!trusted(event)) throw new Error('Untrusted sender');
     const recordingId = RecordingId.parse(payload);
-    if (!recordings.has(recordingId)) throw new Error('This recording is no longer available.');
-    const [model, vad] = await Promise.all([
-      models.status(PHOWHISPER_MEDIUM),
-      models.status(SILERO_VAD),
-    ]);
-    if (model.state !== 'ready' || vad.state !== 'ready') {
-      throw new Error('Download the speech model in Settings to transcribe on this device.');
+    if (jobs.has(recordingId)) {
+      return {
+        state: 'failed',
+        code: 'failed',
+        detail: 'This recording is already being transcribed.',
+      };
     }
-    const { seconds } = await recordings.finish(recordingId);
-    const input = await recordings.transcriptionInput(recordingId);
-    transcribing = recordingId;
+    const controller = new AbortController();
+    jobs.set(recordingId, controller);
     try {
-      return await transcription.transcribe(
+      if (!recordings.has(recordingId)) throw new TranscribeError('recording-missing');
+      const [model, vad] = await Promise.all([
+        models.status(PHOWHISPER_MEDIUM),
+        models.status(SILERO_VAD),
+      ]);
+      if (model.state !== 'ready' || vad.state !== 'ready')
+        throw new TranscribeError('model-missing');
+      const { seconds } = await recordings.finish(recordingId);
+      const input = await recordings.transcriptionInput(recordingId);
+      if (controller.signal.aborted) throw new TranscribeError('cancelled');
+      const result = await transcription.transcribe(
         {
           pcmPath: input.path,
           fileKey: input.fileKey,
@@ -290,15 +327,21 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
           },
         },
         seconds,
+        controller.signal,
       );
+      return { state: 'done', ...result };
+    } catch (error) {
+      const failure = toTranscribeFailure(error);
+      if (failure.code !== 'cancelled') console.error('[stt] transcription failed:', failure);
+      return { state: 'failed', ...failure };
     } finally {
-      if (transcribing === recordingId) transcribing = null;
+      if (jobs.get(recordingId) === controller) jobs.delete(recordingId);
     }
   });
 
   ipcMain.handle(IPC.transcribeCancel, (event, payload: unknown) => {
     if (!trusted(event)) throw new Error('Untrusted sender');
-    if (transcribing === RecordingId.parse(payload)) transcription.abort();
+    jobs.get(RecordingId.parse(payload))?.abort();
   });
 
   ipcMain.handle(IPC.recordingPeaks, (event, payload: unknown) => {
@@ -310,7 +353,7 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
   ipcMain.handle(IPC.recordingDelete, (event, payload: unknown) => {
     if (!trusted(event)) throw new Error('Untrusted sender');
     const recordingId = RecordingId.parse(payload);
-    if (transcribing === recordingId) transcription.abort();
+    jobs.get(recordingId)?.abort();
     return recordings.discard(recordingId);
   });
 
@@ -323,7 +366,7 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
 
   ipcMain.handle(IPC.recordingsClear, (event) => {
     if (!trusted(event)) throw new Error('Untrusted sender');
-    if (transcribing) transcription.abort();
+    for (const job of jobs.values()) job.abort();
     return recordings.clear();
   });
 }

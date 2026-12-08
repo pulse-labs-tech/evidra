@@ -12,6 +12,8 @@ export { defaultProfile, untitledMeeting } from './defaults';
 export { downloadFile } from './platform';
 export type {
   SpeechModel,
+  SpeechModelDownload,
+  SpeechModelFailureReason,
   SpeechModelStatus,
   StorageEncryption,
   WorkspacePlatform,

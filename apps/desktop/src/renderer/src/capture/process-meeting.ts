@@ -11,7 +11,7 @@ import {
 } from '@evidra/core';
 import { getMessages } from '@evidra/i18n';
 import { type ProcessMeeting, unavailableProcessing, untitledMeeting } from '@evidra/workspace';
-import type { DesktopApi, TranscribeProgress } from '../../../shared/api';
+import type { DesktopApi, TranscribeOutcome, TranscribeProgress } from '../../../shared/api';
 import { desktopMessages } from '../messages';
 import type { DesktopRecorder } from './recorder';
 
@@ -21,6 +21,25 @@ const userMessage = (error: unknown) =>
     /^Error invoking remote method '[^']+': (?:\w*Error: )?/,
     '',
   );
+
+/** A failed transcription in the language in use: main sends a code and a technical detail. */
+function failureText(failure: Extract<TranscribeOutcome, { state: 'failed' }>) {
+  const t = getMessages(desktopMessages).transcribeFailed;
+  switch (failure.code) {
+    case 'model-missing':
+      return t.modelMissing;
+    case 'recording-missing':
+      return t.recordingMissing;
+    case 'cancelled':
+      return t.cancelled;
+    case 'no-avx2':
+      return t.noAvx2;
+    case 'crashed':
+      return t.crashed(failure.detail);
+    case 'failed':
+      return t.failed(failure.detail);
+  }
+}
 
 /** Loading is the first few percent; the rest follows the audio transcribed. */
 const percent = ({ phase, position, duration }: TranscribeProgress) =>
@@ -57,10 +76,12 @@ export function createProcessMeeting({
       if (!take) throw new Error(t.nothingRecorded);
       if (cancelled) return;
       recordingId = take.recordingId;
-      const { spans, timing } = await api.run(take.recordingId, (progress) => {
+      const outcome = await api.run(take.recordingId, (progress) => {
         if (!cancelled) input.onProgress(percent(progress));
       });
       if (cancelled) return;
+      if (outcome.state === 'failed') throw new Error(failureText(outcome));
+      const { spans, timing } = outcome;
       if (!spans.some((s) => s.text.trim())) {
         throw new Error(upload ? t.file.noSpeech : t.microphone.noSpeech);
       }

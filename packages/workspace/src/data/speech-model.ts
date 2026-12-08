@@ -7,9 +7,20 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
-import type { SpeechModel } from '../platform';
+import type { SpeechModel, SpeechModelFailureReason } from '../platform';
 
 export type DownloadProgress = { received: number; total: number };
+
+/** A model download that ended in failure: `reason` picks the wording, `detail` is the technical trail. */
+export class SpeechModelError extends Error {
+  constructor(
+    readonly reason: SpeechModelFailureReason,
+    readonly detail: string,
+  ) {
+    super(detail);
+    this.name = 'SpeechModelError';
+  }
+}
 
 /** Install state of the model (shared by Settings, Setup, Home's reminder and the router). */
 export const speechModelQuery = (model: SpeechModel) => ({
@@ -55,8 +66,13 @@ export function useSpeechModel(model: SpeechModel) {
   const key = speechModelQuery(model).queryKey;
   const { data: status } = useQuery(speechModelQuery(model));
   const download = useMutation({
-    mutationFn: () =>
-      model.download((received, total) => setProgress(model.name, { received, total })),
+    mutationFn: async () => {
+      const result = await model.download((received, total) =>
+        setProgress(model.name, { received, total }),
+      );
+      if (result.state === 'failed') throw new SpeechModelError(result.reason, result.detail);
+      return result;
+    },
     onSuccess: (next) => client.setQueryData(key, next),
     // a failed download leaves a partial file: re-read it so "Resume" is accurate
     onError: () => client.invalidateQueries({ queryKey: key }),

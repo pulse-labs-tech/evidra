@@ -57,6 +57,16 @@ export type ModelStatus =
   | { state: 'partial'; bytes: number; total: number }
   | { state: 'ready' };
 
+/** Why a model download failed, for the person (the app words it): see @evidra/stt classifyDownloadError. */
+export type ModelDownloadFailure = {
+  state: 'failed';
+  reason: 'offline' | 'certificate' | 'server' | 'disk' | 'integrity' | 'unknown';
+  /** error codes and messages, for a support line; never translated */
+  detail: string;
+};
+/** A failure is a value, not a rejected promise: Electron would wrap its message as "Error invoking remote method". */
+export type ModelDownloadResult = ModelStatus | ModelDownloadFailure;
+
 export type TranscribeProgress = {
   phase: 'loading' | 'transcribing';
   /** seconds of audio transcribed so far */
@@ -79,6 +89,19 @@ export type TranscriptTiming = {
 };
 
 export type TranscriptResult = { spans: TranscriptSpan[]; timing: TranscriptTiming };
+
+/** Why a transcription did not finish; the renderer words each one (a code, not text: see transcribe-error.ts). */
+export type TranscribeFailureCode =
+  | 'model-missing' // the speech model is not downloaded
+  | 'recording-missing' // the recording was deleted
+  | 'cancelled'
+  | 'no-avx2' // the processor lacks AVX2 (often a virtual machine that hides it)
+  | 'crashed' // the transcription process stopped; detail has its exit code
+  | 'failed'; // anything else; detail has the message
+
+export type TranscribeOutcome =
+  | ({ state: 'done' } & TranscriptResult)
+  | { state: 'failed'; code: TranscribeFailureCode; detail: string };
 
 /** An evidra://meeting/new link from the browser extension: the meeting open in the browser. */
 export type MeetingLink = { title?: string; url?: string };
@@ -104,7 +127,7 @@ export type DesktopApi = {
     name: string;
     bytes: number;
     status(): Promise<ModelStatus>;
-    download(onProgress: (received: number, total: number) => void): Promise<ModelStatus>;
+    download(onProgress: (received: number, total: number) => void): Promise<ModelDownloadResult>;
   };
   /** Recording: the renderer captures and converts, main writes it to disk. */
   capture: {
@@ -121,7 +144,7 @@ export type DesktopApi = {
     run(
       recordingId: string,
       onProgress: (progress: TranscribeProgress) => void,
-    ): Promise<TranscriptResult>;
+    ): Promise<TranscribeOutcome>;
     cancel(recordingId: string): Promise<void>;
   };
   /** Meeting links the browser extension opens this app with. */

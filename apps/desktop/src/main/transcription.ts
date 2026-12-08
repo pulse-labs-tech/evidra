@@ -7,17 +7,16 @@ import { availableParallelism } from 'node:os';
 import { decodeThreads, transcribeOptions } from '@evidra/stt';
 import type { TranscribeProgress, TranscriptResult } from '../shared/api';
 import type { FromWorker, ToWorker } from './stt-protocol';
+import { TranscribeError } from './transcribe-error';
 
 const IDLE_MS = 10 * 60_000;
 /** Windows STATUS_ILLEGAL_INSTRUCTION: the addon is built for AVX2 CPUs. */
 const ILLEGAL_INSTRUCTION = 0xc000001d;
 
 const stoppedError = (code: number) =>
-  new Error(
-    code >>> 0 === ILLEGAL_INSTRUCTION
-      ? 'This processor does not support AVX2, which on-device transcription needs (Intel Core 4th generation, AMD Ryzen or newer).'
-      : `The transcription process stopped (exit code ${code})`,
-  );
+  code >>> 0 === ILLEGAL_INSTRUCTION
+    ? new TranscribeError('no-avx2')
+    : new TranscribeError('crashed', `exit code ${code}`);
 
 type Job = {
   pcmPath: string;
@@ -30,9 +29,12 @@ type Job = {
 export function createTranscriptionService({
   workerPath,
   addonPath,
+  supportsCpu = () => true,
 }: {
   workerPath: string;
   addonPath: string;
+  /** false when the processor cannot run the addon: checked before a worker is started */
+  supportsCpu?: () => boolean;
 }) {
   let child: UtilityProcess | null = null;
   let idle: NodeJS.Timeout | undefined;
@@ -46,13 +48,15 @@ export function createTranscriptionService({
       stdio: 'pipe',
     });
     process.stderr?.on('data', (chunk: Buffer) => console.warn(`[stt] ${chunk.toString().trim()}`));
+    // a pipe nobody reads fills up and stalls the process that writes to it
+    process.stdout?.on('data', () => {});
     process.once('exit', () => {
       if (child === process) child = null;
     });
     return process;
   };
 
-  const run = (job: Job, durationSeconds: number) =>
+  const run = (job: Job, durationSeconds: number, signal?: AbortSignal) =>
     new Promise<TranscriptResult>((resolve, reject) => {
       clearTimeout(idle);
       const worker = (child ??= spawn());
@@ -60,7 +64,12 @@ export function createTranscriptionService({
       let loadMs = 0;
       job.onProgress({ phase: 'loading', position: 0, duration: durationSeconds });
 
+      // cancelling a job that is running stops the decode; one still waiting never starts (transcribe)
+      const onAbort = () => worker.postMessage({ type: 'abort' } satisfies ToWorker);
+      signal?.addEventListener('abort', onAbort, { once: true });
+
       const settle = () => {
+        signal?.removeEventListener('abort', onAbort);
         worker.off('message', onMessage);
         worker.off('exit', onExit);
         idle = setTimeout(() => {
@@ -117,7 +126,12 @@ export function createTranscriptionService({
           }
           case 'error':
             settle();
-            reject(new Error(message.message));
+            // the worker's text is the addon's own; whether it was a cancel is known here, not guessed from it
+            reject(
+              signal?.aborted
+                ? new TranscribeError('cancelled')
+                : new TranscribeError('failed', message.message),
+            );
             break;
         }
       };
@@ -137,14 +151,18 @@ export function createTranscriptionService({
     });
 
   return {
-    /** Queued: one decode at a time, it already uses every core. */
-    transcribe(job: Job, durationSeconds: number) {
-      const next = queue.then(() => run(job, durationSeconds));
+    /**
+     * Queued: one decode at a time, it already uses every core. Aborting `signal` cancels this job
+     * only: a decode already running is stopped, a job still in the queue is dropped.
+     */
+    transcribe(job: Job, durationSeconds: number, signal?: AbortSignal) {
+      if (!supportsCpu()) return Promise.reject(new TranscribeError('no-avx2'));
+      const next = queue.then(() => {
+        if (signal?.aborted) throw new TranscribeError('cancelled');
+        return run(job, durationSeconds, signal);
+      });
       queue = next.catch(() => {});
       return next;
-    },
-    abort() {
-      child?.postMessage({ type: 'abort' } satisfies ToWorker);
     },
     dispose() {
       clearTimeout(idle);

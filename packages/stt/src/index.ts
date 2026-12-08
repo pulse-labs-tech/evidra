@@ -3,6 +3,8 @@
 // model download, WAV helpers, and the types of the whisper.cpp v1.9.1 N-API
 // addon in native/ (built with `pnpm --filter @evidra/stt build:native`).
 
+export * from './cpu';
+export * from './download-error';
 export * from './model-store';
 export * from './models';
 export * from './native';

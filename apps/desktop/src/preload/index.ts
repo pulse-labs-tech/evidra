@@ -8,11 +8,12 @@ import {
   ENCRYPTION_ARG,
   IPC,
   type MeetingLink,
+  type ModelDownloadResult,
   type ModelStatus,
   recordingUrl,
   type StorageEncryption,
+  type TranscribeOutcome,
   type TranscribeProgress,
-  type TranscriptResult,
   LANGUAGES_ARG,
   USER_ARG,
 } from '../shared/api';
@@ -72,7 +73,7 @@ const api: DesktopApi = {
         onProgress(received, total);
       ipcRenderer.on(IPC.modelProgress, listener);
       try {
-        return (await ipcRenderer.invoke(IPC.modelDownload)) as ModelStatus;
+        return (await ipcRenderer.invoke(IPC.modelDownload)) as ModelDownloadResult;
       } finally {
         ipcRenderer.removeListener(IPC.modelProgress, listener);
       }
@@ -93,7 +94,7 @@ const api: DesktopApi = {
       };
       ipcRenderer.on(IPC.transcribeProgress, listener);
       try {
-        return (await ipcRenderer.invoke(IPC.transcribe, recordingId)) as TranscriptResult;
+        return (await ipcRenderer.invoke(IPC.transcribe, recordingId)) as TranscribeOutcome;
       } finally {
         ipcRenderer.removeListener(IPC.transcribeProgress, listener);
       }
