@@ -205,7 +205,11 @@ function MeetingDetailScreen() {
                 </>
               )}
               <Badge icon={sourceGlyph(m.tag)}>{common.tag(m.tag)}</Badge>
-              <Badge icon="shield">{msg.storedOnDevice}</Badge>
+              <Badge icon="shield">
+                {services.platform.encryption?.state === 'encrypted'
+                  ? msg.encryptedOnDevice
+                  : msg.storedOnDevice}
+              </Badge>
             </div>
           </div>
         </div>

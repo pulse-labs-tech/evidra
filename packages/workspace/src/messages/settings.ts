@@ -40,6 +40,24 @@ export const settingsMessages = defineMessages(
       title: 'Privacy & storage',
       body: 'Meetings, recordings, transcripts and notes are stored on this device only. Nothing is synced or uploaded.',
       delete: 'Delete all meetings',
+      encryption: {
+        encrypted: 'Encrypted on this device',
+        notEncrypted: 'Not encrypted',
+        locked: 'Encrypted, locked',
+        encryptedBody: (keyStore: string) =>
+          `Recordings, transcripts and notes are encrypted with AES-256. The key is protected by ${keyStore}, tied to your account on this computer.`,
+        keyStores: {
+          dpapi: 'Windows (DPAPI)',
+          keychain: 'the macOS Keychain',
+          keyring: 'your system keyring',
+        },
+        unavailableBody:
+          'This system has no keyring Evidra can protect a key with, so recordings and transcripts are stored as plain files. Set up a system keyring (on Linux: GNOME Keyring or KWallet) and restart Evidra to encrypt them.',
+        lockedBody:
+          "The system keychain did not unlock Evidra's key, so encrypted meetings can't be read and changes aren't saved. Unlock the keychain, then restart Evidra.",
+        webBody:
+          "This browser demo keeps its data in the browser's local storage, unencrypted. The desktop app encrypts recordings and transcripts on the device.",
+      },
     },
     model: {
       title: 'Speech recognition',
@@ -131,6 +149,24 @@ export const settingsMessages = defineMessages(
         title: 'Quyền riêng tư & lưu trữ',
         body: 'Cuộc họp, bản ghi âm, bản chép lời và ghi chú chỉ được lưu trên thiết bị này. Không có gì được đồng bộ hay tải lên.',
         delete: 'Xóa tất cả cuộc họp',
+        encryption: {
+          encrypted: 'Mã hóa trên thiết bị này',
+          notEncrypted: 'Chưa mã hóa',
+          locked: 'Đã mã hóa, đang khóa',
+          encryptedBody: (keyStore) =>
+            `Bản ghi âm, bản chép lời và ghi chú được mã hóa bằng AES-256. Khóa được bảo vệ bởi ${keyStore}, gắn với tài khoản của bạn trên máy này.`,
+          keyStores: {
+            dpapi: 'Windows (DPAPI)',
+            keychain: 'Keychain của macOS',
+            keyring: 'keyring của hệ thống',
+          },
+          unavailableBody:
+            'Hệ thống này không có keyring để Evidra bảo vệ khóa, nên bản ghi âm và bản chép lời được lưu dưới dạng tệp thường. Hãy cài đặt keyring của hệ thống (trên Linux: GNOME Keyring hoặc KWallet) rồi khởi động lại Evidra để mã hóa chúng.',
+          lockedBody:
+            'Keychain của hệ thống không mở khóa của Evidra, nên không đọc được các cuộc họp đã mã hóa và thay đổi sẽ không được lưu. Hãy mở khóa keychain rồi khởi động lại Evidra.',
+          webBody:
+            'Bản demo trên trình duyệt này giữ dữ liệu trong bộ nhớ cục bộ của trình duyệt, không mã hóa. Ứng dụng desktop mã hóa bản ghi âm và bản chép lời ngay trên thiết bị.',
+        },
       },
       model: {
         title: 'Nhận dạng giọng nói',

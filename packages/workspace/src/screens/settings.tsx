@@ -6,11 +6,12 @@ import {
   TranscriptLanguageSchema,
 } from '@evidra/core';
 import { setLocalePreference, useLocalePreference, useMessages } from '@evidra/i18n';
-import { Button, field, Heading, Input, Panel, Segmented, Select } from '@evidra/ui';
+import { Badge, Button, field, Heading, Input, Panel, Segmented, Select } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { SpeechModelPanel } from '../components/speech-model-panel';
+import type { StorageEncryption } from '../platform';
 import { queries, useSaveProfile } from '../data/queries';
 import { settingsMessages } from '../messages/settings';
 import { rootRoute } from '../routes/root';
@@ -137,6 +138,7 @@ function SettingsScreen() {
           <Panel className="p-6">
             <Heading>{t.privacy.title}</Heading>
             <p className="my-3 text-sm leading-6 text-secondary">{t.privacy.body}</p>
+            <EncryptionStatus encryption={services.platform.encryption} />
             <Button variant="secondary" onClick={() => openDialog({ id: 'reset-local-data' })}>
               {t.privacy.delete}
             </Button>
@@ -144,6 +146,35 @@ function SettingsScreen() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Whether what is stored here is encrypted, said as it is (web: not at all). */
+function EncryptionStatus({ encryption }: { encryption: StorageEncryption | undefined }) {
+  const t = useMessages(settingsMessages).privacy.encryption;
+  const status =
+    encryption?.state === 'encrypted'
+      ? ({
+          tone: 'success',
+          icon: 'shield',
+          label: t.encrypted,
+          body: t.encryptedBody(t.keyStores[encryption.keyStore]),
+        } as const)
+      : encryption?.state === 'locked'
+        ? ({ tone: 'warning', icon: 'warning', label: t.locked, body: t.lockedBody } as const)
+        : ({
+            tone: 'warning',
+            icon: 'warning',
+            label: t.notEncrypted,
+            body: encryption ? t.unavailableBody : t.webBody,
+          } as const);
+  return (
+    <div className="mb-5 border-t border-line pt-5">
+      <Badge tone={status.tone} icon={status.icon}>
+        {status.label}
+      </Badge>
+      <p className="mt-2 text-sm leading-6 text-secondary">{status.body}</p>
+    </div>
   );
 }
 
