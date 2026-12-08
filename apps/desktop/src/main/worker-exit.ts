@@ -8,9 +8,13 @@ import { TranscribeError } from './transcribe-error';
 /** Windows STATUS_ILLEGAL_INSTRUCTION: the addon uses instructions this CPU does not have. */
 const WINDOWS_ILLEGAL_INSTRUCTION = 0xc000001d;
 
+/** Windows STATUS_BREAKPOINT: Chromium's way to stop on purpose, as on POSIX (SIGTRAP below). */
+const WINDOWS_BREAKPOINT = 0x80000003;
+
 /** The signals that end a process abnormally on Linux and macOS, by number. */
 const SIGNALS: Readonly<Record<number, string>> = {
   4: 'SIGILL',
+  5: 'SIGTRAP',
   6: 'SIGABRT',
   7: 'SIGBUS',
   8: 'SIGFPE',
@@ -41,8 +45,11 @@ export function workerExitError(
 ): TranscribeError {
   if (platform === 'win32') {
     const hex = `0x${(code >>> 0).toString(16)}`;
-    return code >>> 0 === WINDOWS_ILLEGAL_INSTRUCTION
-      ? new TranscribeError('cpu-unsupported', `illegal instruction (${hex})`)
+    if (code >>> 0 === WINDOWS_ILLEGAL_INSTRUCTION) {
+      return new TranscribeError('cpu-unsupported', `illegal instruction (${hex})`);
+    }
+    return code >>> 0 === WINDOWS_BREAKPOINT
+      ? new TranscribeError('out-of-memory', `breakpoint (${hex})`)
       : new TranscribeError('crashed', `exit code ${hex}`);
   }
   const signal = signalOf(code);
@@ -50,9 +57,10 @@ export function workerExitError(
     return new TranscribeError('cpu-unsupported', `illegal instruction (exit code ${code})`);
   }
   // Nothing in Evidra kills the process while a job runs, so SIGKILL is the system's out-of-memory
-  // killer: the model and the recording together need about 2 GB
-  if (signal === 'SIGKILL') {
-    return new TranscribeError('out-of-memory', `exit code ${code}`);
+  // killer. SIGTRAP (133) is Chromium's own: its allocator stops the process on purpose when an
+  // allocation fails, and the model and the recording together need about 2 GB (memory.ts).
+  if (signal === 'SIGKILL' || signal === 'SIGTRAP') {
+    return new TranscribeError('out-of-memory', `${signal}, exit code ${code}`);
   }
   const said = lastLine(stderr);
   const what = signal ? `${signal}, exit code ${code}` : `exit code ${code}`;

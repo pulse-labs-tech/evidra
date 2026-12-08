@@ -27,9 +27,14 @@ describe('workerExitError', () => {
     expect(workerExitError(4, 'linux')).toMatchObject({ code: 'cpu-unsupported' });
   });
 
-  it('calls a SIGKILL the system ended it for memory', () => {
+  it("calls a SIGKILL or Chromium's deliberate SIGTRAP (133) a memory failure", () => {
     expect(workerExitError(137, 'linux')).toMatchObject({ code: 'out-of-memory' });
     expect(workerExitError(9, 'darwin')).toMatchObject({ code: 'out-of-memory' });
+    expect(workerExitError(133, 'linux')).toMatchObject({
+      code: 'out-of-memory',
+      detail: 'SIGTRAP, exit code 133',
+    });
+    expect(workerExitError(0x80000003 | 0, 'win32')).toMatchObject({ code: 'out-of-memory' });
   });
 
   it('keeps the signal, the exit code and the last line of stderr for any other crash', () => {

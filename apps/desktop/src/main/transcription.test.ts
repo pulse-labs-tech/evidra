@@ -47,7 +47,13 @@ const aborts = (worker: InstanceType<typeof FakeWorker>) =>
   worker.sent.filter((m) => m.type === 'abort');
 
 let service: ReturnType<typeof createTranscriptionService>;
-const start = (options: { missingCpuFlags?: () => string[]; platform?: NodeJS.Platform } = {}) => {
+const start = (
+  options: {
+    missingCpuFlags?: () => string[];
+    availableMemory?: () => number | undefined;
+    platform?: NodeJS.Platform;
+  } = {},
+) => {
   service = createTranscriptionService({
     workerPath: 'worker.js',
     addonPath: 'addon.node',
@@ -180,6 +186,26 @@ describe('transcription service', () => {
       code: 'crashed',
       detail: 'SIGABRT, exit code 134: GGML_ASSERT failed',
     });
+  });
+
+  it('refuses before starting a worker when there is not the memory for the model', async () => {
+    const result = start({ availableMemory: () => 1.2 * 1024 ** 3 }).transcribe(job(), 60);
+    const error = await caught(result);
+    expect(error).toMatchObject({ code: 'out-of-memory', detail: '1.2 GB free, 1.6 GB needed' });
+    expect(workers).toHaveLength(0);
+  });
+
+  it('runs when the memory is enough, or when the system does not say', async () => {
+    const enough = start({ availableMemory: () => 4 * 1024 ** 3 }).transcribe(job(), 60);
+    await tick();
+    workers[0]!.emit('message', { type: 'done', stats });
+    await expect(enough).resolves.toMatchObject({ spans: [] });
+    service.dispose();
+    workers.length = 0;
+    const unknown = start({ availableMemory: () => undefined }).transcribe(job(), 60);
+    await tick();
+    workers[0]!.emit('message', { type: 'done', stats });
+    await expect(unknown).resolves.toMatchObject({ spans: [] });
   });
 
   it('refuses before starting a worker when the CPU cannot run the addon', async () => {

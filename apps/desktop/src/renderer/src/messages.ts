@@ -32,8 +32,8 @@ export const desktopMessages = defineMessages(
       cancelled: 'Transcription was cancelled.',
       cpuUnsupported: (detail: string) =>
         `This processor lacks instructions that on-device transcription needs${detail ? ` (${detail})` : ''}: AVX2, FMA, F16C and BMI2 (Intel Core 4th generation, AMD Ryzen or newer). In a virtual machine, turn on host-CPU passthrough.`,
-      outOfMemory:
-        'The system stopped the transcription process, most likely because the computer ran out of memory. Transcription needs about 2 GB free: close other apps and try again.',
+      outOfMemory: (detail: string) =>
+        `Transcription could not get the memory it needs${detail ? ` (${detail})` : ''}. It needs about 2 GB free, more for a long recording: close other apps, or give this computer or virtual machine more memory, then try again.`,
       crashed: (detail: string) =>
         `The transcription process stopped unexpectedly (${detail}). Try again.`,
       failed: (detail: string) =>
@@ -74,8 +74,8 @@ export const desktopMessages = defineMessages(
         cancelled: 'Đã hủy chép lời.',
         cpuUnsupported: (detail) =>
           `Bộ xử lý này thiếu các lệnh mà việc chép lời trên thiết bị cần${detail ? ` (${detail})` : ''}: AVX2, FMA, F16C và BMI2 (Intel Core thế hệ 4, AMD Ryzen hoặc mới hơn). Trong máy ảo, hãy chuyển thẳng CPU của máy chủ (host-CPU passthrough).`,
-        outOfMemory:
-          'Hệ thống đã dừng tiến trình chép lời, nhiều khả năng do máy hết bộ nhớ. Chép lời cần khoảng 2 GB trống: hãy đóng bớt ứng dụng khác rồi thử lại.',
+        outOfMemory: (detail) =>
+          `Chép lời không lấy được bộ nhớ cần thiết${detail ? ` (${detail})` : ''}. Cần khoảng 2 GB trống, bản ghi dài cần nhiều hơn: hãy đóng bớt ứng dụng khác, hoặc cấp thêm bộ nhớ cho máy (máy ảo), rồi thử lại.`,
         crashed: (detail) => `Tiến trình chép lời dừng đột ngột (${detail}). Hãy thử lại.`,
         failed: (detail) =>
           detail

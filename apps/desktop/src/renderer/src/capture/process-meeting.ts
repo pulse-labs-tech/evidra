@@ -35,7 +35,7 @@ function failureText(failure: Extract<TranscribeOutcome, { state: 'failed' }>) {
     case 'cpu-unsupported':
       return t.cpuUnsupported(failure.detail);
     case 'out-of-memory':
-      return t.outOfMemory;
+      return t.outOfMemory(failure.detail);
     case 'crashed':
       return t.crashed(failure.detail);
     case 'failed':

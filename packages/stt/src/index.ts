@@ -5,6 +5,7 @@
 
 export * from './audio-filter';
 export * from './cpu';
+export * from './memory';
 export * from './download-error';
 export * from './guard';
 export * from './model-store';

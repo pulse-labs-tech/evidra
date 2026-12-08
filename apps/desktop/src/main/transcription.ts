@@ -4,7 +4,14 @@
 
 import { utilityProcess, type UtilityProcess } from 'electron';
 import { availableParallelism } from 'node:os';
-import { decodeThreads, dropFabricated, suppressedSeconds, transcribeOptions } from '@evidra/stt';
+import {
+  decodeThreads,
+  dropFabricated,
+  gigabytes,
+  memoryNeeded,
+  suppressedSeconds,
+  transcribeOptions,
+} from '@evidra/stt';
 import type { TranscribeProgress, TranscriptResult } from '../shared/api';
 import type { FromWorker, ToWorker } from './stt-protocol';
 import { TranscribeError } from './transcribe-error';
@@ -25,10 +32,13 @@ export function createTranscriptionService({
   workerPath,
   addonPath,
   missingCpuFlags = () => [],
+  availableMemory = () => undefined,
   platform = process.platform,
 }: {
   workerPath: string;
   addonPath: string;
+  /** bytes a new allocation can still get; undefined when the system does not say (never blocks) */
+  availableMemory?: () => number | undefined;
   /** the instruction sets the processor lacks for the addon (none: it can run it), checked before a worker is started */
   missingCpuFlags?: () => string[];
   platform?: NodeJS.Platform;
@@ -160,6 +170,18 @@ export function createTranscriptionService({
      * only: a decode already running is stopped, a job still in the queue is dropped.
      */
     transcribe(job: Job, durationSeconds: number, signal?: AbortSignal) {
+      // a worker that cannot get its memory is stopped by Chromium with no message (worker-exit.ts):
+      // say so before the model is read, unless a worker already holds it
+      const free = availableMemory();
+      const needed = memoryNeeded(durationSeconds);
+      if (!child && free !== undefined && free < needed) {
+        return Promise.reject(
+          new TranscribeError(
+            'out-of-memory',
+            `${gigabytes(free)} free, ${gigabytes(needed)} needed`,
+          ),
+        );
+      }
       const missing = missingCpuFlags();
       if (missing.length) {
         return Promise.reject(

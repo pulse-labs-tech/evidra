@@ -20,6 +20,7 @@ import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import {
   ADDON_FILE,
+  availableMemoryBytes,
   classifyDownloadError,
   createModelStore,
   LEGACY_MODEL_FILES,
@@ -188,6 +189,16 @@ function linuxMissingCpuFlags(): string[] {
   }
 }
 
+/** Linux only: memory a new allocation can still get; undefined elsewhere or when the kernel does not say. */
+function linuxAvailableMemory(): number | undefined {
+  if (process.platform !== 'linux') return undefined;
+  try {
+    return availableMemoryBytes(readFileSync('/proc/meminfo', 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
 function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
   const modelsDir = join(app.getPath('userData'), 'models');
   const models = createModelStore(modelsDir, chromiumFetch);
@@ -195,6 +206,7 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
     workerPath: join(__dirname, 'stt-worker.js'),
     addonPath,
     missingCpuFlags: linuxMissingCpuFlags,
+    availableMemory: linuxAvailableMemory,
   });
   app.on('will-quit', () => transcription.dispose());
 
