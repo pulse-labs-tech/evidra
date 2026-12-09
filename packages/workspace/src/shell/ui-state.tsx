@@ -14,6 +14,7 @@ export type Dialog =
   | { id: 'end-meeting' }
   | { id: 'processing' }
   | { id: 'delete-meeting'; meetingId: string; title: string }
+  | { id: 'meeting-cover'; meetingId: string }
   | { id: 'notifications' }
   | { id: 'reset-local-data' };
 

@@ -19,6 +19,7 @@ export function MeetingCard({ meeting: m }: { meeting: Meeting }) {
       <span className="relative block aspect-[4/3] overflow-hidden rounded-2xl border border-line bg-subtle">
         <MeetingCover
           seed={m.id}
+          cover={m.cover}
           className="transition-transform duration-500 ease-out-expo group-hover:scale-105 motion-reduce:transition-none"
         />
         <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-ink">

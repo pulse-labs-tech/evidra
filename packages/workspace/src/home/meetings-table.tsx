@@ -143,7 +143,7 @@ const MeetingRow = memo(function MeetingRow({
             aria-hidden="true"
             className="relative block h-9 w-9 shrink-0 overflow-hidden rounded-md border border-line"
           >
-            <MeetingCover seed={meeting.id} />
+            <MeetingCover seed={meeting.id} cover={meeting.cover} />
           </span>
           <span className="min-w-0 truncate font-medium text-ink">{meeting.title}</span>
         </Link>

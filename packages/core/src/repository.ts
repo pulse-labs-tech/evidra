@@ -11,6 +11,8 @@ import {
   type Automation,
   type IntegrationId,
   type Meeting,
+  MeetingCoverSchema,
+  type MeetingCoverStyle,
   type Profile,
   type Segment,
   type Summary,
@@ -26,6 +28,8 @@ export interface WorkspaceRepository {
   /** Stores a captured meeting and its transcript (replaces one with the same id). */
   addMeeting(meeting: Meeting, segments: Segment[]): Promise<Meeting>;
   renameMeeting(id: string, title: string): Promise<Meeting>;
+  /** Sets the cover the person chose; `null` goes back to the automatic one. */
+  setMeetingCover(id: string, cover: MeetingCoverStyle | null): Promise<Meeting>;
   /** Removes a meeting with its transcript, summary, action items, notes and activity. */
   deleteMeeting(id: string): Promise<void>;
   /** meetings per day, whole weeks ending with the current one */
@@ -172,6 +176,15 @@ export function createLocalRepository({
         const meeting = d.meetings.find((m) => m.id === meetingId);
         if (!meeting) throw new NotFoundError('Meeting', meetingId);
         meeting.title = title.trim() || meeting.title;
+        return clone(meeting);
+      }),
+    setMeetingCover: async (meetingId, cover) =>
+      update((d) => {
+        const meeting = d.meetings.find((m) => m.id === meetingId);
+        if (!meeting) throw new NotFoundError('Meeting', meetingId);
+        const chosen = cover ? MeetingCoverSchema.parse(cover) : undefined;
+        if (chosen && Object.keys(chosen).length) meeting.cover = chosen;
+        else delete meeting.cover;
         return clone(meeting);
       }),
     deleteMeeting: async (meetingId) =>

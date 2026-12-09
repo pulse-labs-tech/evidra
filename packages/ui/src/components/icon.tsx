@@ -138,6 +138,7 @@ const GLYPHS = {
   trash: Trash,
   more: More,
   grid: Element4,
+  shuffle: drawn('M16 4h4v4M4 20 20 4M20 16v4h-4M14.5 14.5 20 20M4 4l5 5'),
   list: TextalignLeft,
   mail: Sms,
   jira: brand({

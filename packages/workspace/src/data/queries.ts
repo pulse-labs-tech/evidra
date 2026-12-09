@@ -2,7 +2,14 @@
 // loaders prefetch with the same options the screens read with, so a
 // navigation never shows a loading flash for data the loader already has.
 
-import type { ActionItem, ActionItemPatch, Automation, IntegrationId, Profile } from '@evidra/core';
+import type {
+  ActionItem,
+  ActionItemPatch,
+  Automation,
+  IntegrationId,
+  MeetingCoverStyle,
+  Profile,
+} from '@evidra/core';
 import { getMessages } from '@evidra/i18n';
 import { queryOptions, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { meetingMessages } from '../messages/meeting';
@@ -154,6 +161,19 @@ export function useRenameMeeting(meetingId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (title: string) => repository.renameMeeting(meetingId, title),
+    onSuccess: (meeting) => {
+      client.setQueryData(keys.meeting(meetingId), meeting);
+      void client.invalidateQueries({ queryKey: keys.meetings(), exact: true });
+    },
+  });
+}
+
+/** Saves the cover the person chose (`null`: the automatic one); every list shows it at once. */
+export function useSetMeetingCover(meetingId: string) {
+  const { repository } = useServices();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (cover: MeetingCoverStyle | null) => repository.setMeetingCover(meetingId, cover),
     onSuccess: (meeting) => {
       client.setQueryData(keys.meeting(meetingId), meeting);
       void client.invalidateQueries({ queryKey: keys.meetings(), exact: true });

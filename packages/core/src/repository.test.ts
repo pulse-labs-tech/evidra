@@ -135,6 +135,26 @@ describe('createLocalRepository', () => {
     expect(needsAttention(await repo.listActionItems())).toBe(1);
   });
 
+  it('keeps the cover a person chose, and goes back to automatic', async () => {
+    const { repo, storage } = setup(withMeeting());
+    expect((await repo.getMeeting('rec-1'))?.cover).toBeUndefined();
+    await repo.setMeetingCover('rec-1', { composition: 2, palette: 4, variation: 7 });
+    const reopened = setup(storage).repo;
+    expect((await reopened.getMeeting('rec-1'))?.cover).toEqual({
+      composition: 2,
+      palette: 4,
+      variation: 7,
+    });
+    // an empty choice is no choice; so is null
+    await reopened.setMeetingCover('rec-1', {});
+    expect((await reopened.getMeeting('rec-1'))?.cover).toBeUndefined();
+    await reopened.setMeetingCover('rec-1', { palette: 1 });
+    await reopened.setMeetingCover('rec-1', null);
+    expect((await reopened.getMeeting('rec-1'))?.cover).toBeUndefined();
+    await expect(reopened.setMeetingCover('rec-1', { palette: 99 })).rejects.toThrow(/palette/);
+    await expect(reopened.setMeetingCover('nope', null)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
   it('renames and deletes a meeting with everything attached to it', async () => {
     const { repo, storage } = setup(withMeeting());
     await repo.renameMeeting('rec-1', '  Họp chiến lược  ');

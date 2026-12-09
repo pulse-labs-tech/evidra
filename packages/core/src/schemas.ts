@@ -4,6 +4,18 @@
 
 import { z } from 'zod';
 
+/**
+ * How a meeting's generated cover is drawn once the person has chosen: a composition and a palette
+ * (indexes into the ones the UI has) and a `variation` that re-rolls the shapes. A part left out
+ * stays automatic, drawn from the meeting's id; a meeting with no `cover` is entirely automatic.
+ */
+export const MeetingCoverSchema = z.object({
+  composition: z.number().int().min(0).max(15).optional(),
+  palette: z.number().int().min(0).max(15).optional(),
+  variation: z.number().int().min(0).max(1_000_000).optional(),
+});
+export type MeetingCoverStyle = z.infer<typeof MeetingCoverSchema>;
+
 export const MeetingSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
@@ -14,6 +26,8 @@ export const MeetingSchema = z.object({
   shared: z.boolean(),
   /** the language it was transcribed in (a code of SPEECH_LANGUAGES), set on device; sample data has none */
   language: z.string().min(2).optional(),
+  /** the cover as the person chose it; none: drawn automatically */
+  cover: MeetingCoverSchema.optional(),
 });
 export type Meeting = z.infer<typeof MeetingSchema>;
 

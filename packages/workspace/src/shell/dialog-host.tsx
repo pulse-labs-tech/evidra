@@ -5,6 +5,7 @@ import { Modal } from '@evidra/ui';
 import { useState } from 'react';
 import { DeleteMeetingDialog } from '../dialogs/delete-meeting';
 import { EndMeetingDialog } from '../dialogs/end-meeting';
+import { MeetingCoverDialog } from '../dialogs/meeting-cover';
 import { ProcessingDialog } from '../dialogs/processing';
 import { NewMeetingDialog } from '../dialogs/new-meeting';
 import { NotificationsDialog } from '../dialogs/notifications';
@@ -41,6 +42,9 @@ export function DialogHost() {
       {shown.id === 'processing' && <ProcessingDialog />}
       {shown.id === 'delete-meeting' && (
         <DeleteMeetingDialog meetingId={shown.meetingId} title={shown.title} />
+      )}
+      {shown.id === 'meeting-cover' && (
+        <MeetingCoverDialog key={shown.meetingId} meetingId={shown.meetingId} />
       )}
       {shown.id === 'notifications' && <NotificationsDialog />}
       {shown.id === 'reset-local-data' && <ResetLocalDataDialog />}

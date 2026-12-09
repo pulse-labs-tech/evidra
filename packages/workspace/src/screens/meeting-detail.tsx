@@ -188,9 +188,24 @@ function MeetingDetailScreen() {
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-1 items-start gap-5">
-          <span className="hidden h-24 w-32 shrink-0 overflow-hidden rounded-xl border border-line sm:block">
-            <MeetingCover seed={meetingId} />
-          </span>
+          <button
+            type="button"
+            aria-label={msg.changeCover}
+            onClick={() => openDialog({ id: 'meeting-cover', meetingId })}
+            className="group relative hidden h-24 w-32 shrink-0 overflow-hidden rounded-xl border border-line outline-none transition-[border-color] duration-150 hover:border-line-strong focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas motion-reduce:transition-none sm:block"
+          >
+            <MeetingCover
+              seed={meetingId}
+              cover={m.cover}
+              className="transition-transform duration-500 ease-out-expo group-hover:scale-105 motion-reduce:transition-none"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors duration-150 group-hover:bg-subtle"
+            >
+              <Icon name="edit" className="h-3.5 w-3.5" />
+            </span>
+          </button>
           <div className="min-w-0 flex-1">
             {/* keyed: a rename form opened on one meeting never carries over to another */}
             <MeetingTitle key={meetingId} meetingId={meetingId} title={m.title} />

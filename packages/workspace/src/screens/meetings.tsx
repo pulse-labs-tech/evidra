@@ -122,7 +122,7 @@ function MeetingsScreen() {
               className={cn(cardLink, 'group flex min-h-24 items-center gap-4 p-4 text-sm')}
             >
               <span className="block h-14 w-[4.5rem] shrink-0 overflow-hidden rounded-xl border border-line">
-                <MeetingCover seed={m.id} />
+                <MeetingCover seed={m.id} cover={m.cover} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold text-ink">{m.title}</span>

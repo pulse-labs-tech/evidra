@@ -25,6 +25,7 @@ export const meetingMessages = defineMessages(
     exported: 'Meeting exported as Markdown',
     deleteMeeting: 'Delete meeting',
     rename: 'Rename meeting',
+    changeCover: 'Change cover',
     titleLabel: 'Meeting title',
     actions: {
       title: 'Action items',
@@ -154,6 +155,7 @@ export const meetingMessages = defineMessages(
       exported: 'Đã xuất cuộc họp dưới dạng Markdown',
       deleteMeeting: 'Xóa cuộc họp',
       rename: 'Đổi tên cuộc họp',
+      changeCover: 'Đổi ảnh bìa',
       titleLabel: 'Tiêu đề cuộc họp',
       actions: {
         title: 'Việc cần làm',

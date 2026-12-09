@@ -4,7 +4,7 @@
 // pictures, the interface around them stays neutral), made without any photo:
 // nothing to license, nothing to download, nothing that pretends to show what
 // was said. Four compositions (arches, orbs, waveform bars, quarter tiles) in
-// six palettes; the palettes are artwork, not UI chrome, so they are the one
+// six palettes (a person can choose either, or shuffle); the palettes are artwork, not UI chrome, so they are the one
 // place hues other than the accent appear. They come from Pinterest's own
 // scale (plum #7a2286, apricot #db5b06/#ffb380, green) plus the brand violet.
 // Static SVG, no animation of its own: a card scales it on hover. Fills the
@@ -16,7 +16,8 @@ import { cn } from '../lib/cn';
 
 type Palette = { bg: string; a: string; b: string; c: string };
 
-const PALETTES: Palette[] = [
+/** The colours the art is drawn in (artwork, not chrome); a person can pick one by its index. */
+export const COVER_PALETTES: readonly Palette[] = [
   { bg: '#e6dcf8', a: '#4c2a85', b: '#8d6fe0', c: '#f3b6a0' }, // violet
   { bg: '#f7dcee', a: '#7a2286', b: '#d271df', c: '#ffd0a6' }, // plum
   { bg: '#ffe3cf', a: '#db5b06', b: '#ffb380', c: '#4c2a85' }, // apricot
@@ -147,15 +148,35 @@ function tiles(r: Rand, p: Palette): ReactNode[] {
 }
 
 const COMPOSE = [arches, orbs, bars, tiles];
+/** How many compositions there are (arches, orbs, bars, tiles), for a picker. */
+export const COVER_COMPOSITIONS = COMPOSE.length;
 
-export function MeetingCover({ seed, className = '' }: { seed: string; className?: string }) {
+/**
+ * What a person chose for a cover; whatever is left out is drawn automatically from the seed.
+ * `variation` re-rolls the shapes (and whatever is not chosen).
+ */
+export type CoverStyle = { composition?: number; palette?: number; variation?: number };
+
+export function MeetingCover({
+  seed,
+  cover,
+  className = '',
+}: {
+  seed: string;
+  cover?: CoverStyle;
+  className?: string;
+}) {
+  const { composition, palette: chosenPalette, variation } = cover ?? {};
   const art = useMemo(() => {
-    const h = hash(seed);
+    const h = hash(variation ? `${seed}:${variation}` : seed);
     const r = mulberry32(h);
-    const palette = PALETTES[h % PALETTES.length]!;
-    const compose = COMPOSE[Math.floor(r() * COMPOSE.length)]!;
+    // the automatic cover reads the generator exactly as before, so a meeting nobody has
+    // touched keeps the cover it always had
+    const palette = COVER_PALETTES[(chosenPalette ?? h) % COVER_PALETTES.length]!;
+    const rolled = Math.floor(r() * COMPOSE.length);
+    const compose = COMPOSE[(composition ?? rolled) % COMPOSE.length]!;
     return { bg: palette.bg, shapes: compose(r, palette) };
-  }, [seed]);
+  }, [seed, composition, chosenPalette, variation]);
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
