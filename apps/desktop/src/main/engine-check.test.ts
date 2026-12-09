@@ -21,6 +21,7 @@ const result: TranscriptResult = {
   language: 'vi',
   suppressedSeconds: 0,
   recoveredSeconds: 0,
+  otherLanguages: [],
 };
 
 const run = async (

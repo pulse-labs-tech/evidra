@@ -1,8 +1,8 @@
 {
   "name": "@evidra/desktop",
-  "version": "0.9.9",
+  "version": "0.9.10",
   "private": true,
-  "description": "Evidra desktop: the meeting workspace with on-device Vietnamese transcription.",
+  "description": "Evidra desktop: the meeting workspace with on-device multilingual transcription.",
   "homepage": "https://evidra-beta.vercel.app",
   "author": "Pulse Labs",
   "main": "out/main/index.js",

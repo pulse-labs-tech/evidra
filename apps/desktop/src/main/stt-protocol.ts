@@ -4,6 +4,7 @@
 import type {
   Attempt,
   Heard,
+  Listen,
   NativeSegment,
   Stretch,
   TranscribeOptions,
@@ -23,12 +24,16 @@ export type ToWorker =
       options: TranscribeOptions;
       /** how to hear a lost stretch again (@evidra/stt redecode); none: the first pass stands */
       attempts: Attempt[];
+      /** listen to the recording for the languages spoken first (@evidra/stt multilingual); absent: decode it in `options.language` */
+      listen?: Listen;
     }
   | { type: 'abort' };
 
 export type FromWorker =
   | { type: 'loaded'; loadMs: number; whisperVersion: string }
   | { type: 'progress'; percent: number }
+  /** how far the listening for the languages spoken has got, 0–100 */
+  | { type: 'listening'; percent: number }
   | { type: 'segment'; segment: NativeSegment }
   /** the stretches the first pass lost, heard again: what came back for each (empty: nothing healthy) */
   | { type: 'redone'; redone: { stretch: Stretch; segments: Heard[] }[] }

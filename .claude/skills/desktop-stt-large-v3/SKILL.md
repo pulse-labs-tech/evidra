@@ -107,3 +107,27 @@ Intel i5-class, 6 luồng, chỉ CPU, bản ghi 20:06, qua `smoke.mjs` (lọc �
 ## Không lấy từ tài liệu bàn giao
 
 Phần Android Keystore (mục 5), JNI, Hilt, `ActivityManager`, `CMakeLists.txt` cấu hình cho NDK: không áp dụng cho repo này.
+
+## Nhiều ngôn ngữ (ngôn ngữ chính "None" = `auto`)
+
+`language: auto` của whisper chỉ nhận diện **một lần**, từ cửa sổ 30 s đầu, rồi giữ cho cả bản ghi;
+ép `vi` thì tiếng Anh bị "dịch" thành tiếng Việt trôi chảy, độ tin cậy có khi 0,95 (đoạn Việt thật chỉ
+0,5–0,85), nên **không** tìm được đoạn sai bằng độ tin cậy. Cách đang dùng (`src/multilingual.ts`):
+
+1. Nghe trước: `detectLanguages` (addon) chạy nhận diện ngôn ngữ của chính model (encoder + 1 bước
+   decoder, không ra chữ) cho một cửa sổ 10 s mỗi 30 s (`LISTEN`). Chi phí một probe là **một lượt
+   encoder bất kể dài bao nhiêu**, nên probe dùng `audioCtx` 500 (một phần ba encoder) để rẻ.
+   `whisper_full` chỉ đặt cỡ encoder *sau* bước nhận diện của nó, nên addon "mồi" bằng một lần
+   `whisper_full` 1 s im lặng ở cỡ đó. Tất cả chạy trên **một `whisper_state` riêng** (`probe_`), giải
+   phóng khi transcribe bắt đầu: probe trên state mặc định làm lượt chép sau nó khác đi (mix.wav:
+   cửa sổ đầu mất 16–30 s). Với state riêng, lượt chép sau 5 probe giống hệt từng chữ bản không probe
+   (09/12/2026). Đổi lại, lúc nghe tốn thêm bộ nhớ của một state (chưa đo).
+2. Ngôn ngữ chiếm nhiều giây nhất (probe p ≥ 0,4) là ngôn ngữ của lượt chép chính.
+3. Chuỗi probe liên tiếp ở ngôn ngữ khác (p ≥ 0,6: nhầm một lần thì viết đè chữ đúng) thành đoạn, cắt theo
+   biên các dòng của lượt chép chính, giải mã lại bằng ngôn ngữ đó (`FOREIGN_ATTEMPTS`, lần khỏe đầu tiên
+   thắng) và thế vào.
+
+Giới hạn (copy phải nói): chỉ nghe được đoạn đổi ngôn ngữ cỡ độ dài một probe trở lên; một hai câu xen
+giữa vẫn theo ngôn ngữ chính. Đo: mix.wav (Việt + 11 s JFK): ctx 500 → đoạn Anh `en` 0,96, đoạn Việt `vi`
+0,59–0,76. **Chưa đo RTF/RSS của chi phí probe trên bản ghi 20 phút** (lý thuyết +10–15 %); đo lại khi máy
+rảnh và app Evidra của người dùng không đang chép lời song song (làm mọi số đo vô nghĩa).

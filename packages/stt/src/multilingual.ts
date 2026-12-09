@@ -1,211 +1,182 @@
-// A meeting in two languages: the language is heard per stretch of the recording, not once.
+// A meeting in more than one language: which language is spoken where.
 //
-// whisper decodes a whole call in one language. Asked for Vietnamese, it writes English speech as
-// Vietnamese words ("Và vậy, các người Mỹ, hỏi không…"); asked to detect the language, it decides
-// once from the first 30 s and keeps it. So the recording is cut into pieces of at most 30 s at the
-// quietest moment near the end of each (a pause, not the middle of a word), and each piece is
-// decoded with `auto`: whisper detects the language on the encoder pass it needs anyway, so a
-// piece costs what it cost inside one long pass. A piece heard in a language the meeting did not
-// name, or one the decoder was not sure of, is decoded again in the main language, and the surer
-// of the two stays. The stretches the guard drops are decoded again as before (redecode.ts), in the
-// language of the piece they fall in.
+// whisper decodes a whole recording in one language. Asked for Vietnamese, it writes English
+// speech as Vietnamese words (a fluent translation, with the confidence of a correct line); asked
+// to detect the language, it decides once, from the first 30 s, and keeps it. So the recording is
+// listened to first: the model's own answer to "which language is this?" (one pass of the encoder
+// per probe, no text) for a piece of the recording every so often. The language most of it is in
+// is the one the recording is decoded in; a run of probes in another language is a stretch to be
+// decoded again in that language (redecode.ts), and replaces what the first pass wrote there.
+//
+// What this hears: a switch that lasts about a probe's length or more. A sentence of another
+// language inside a stretch of the main one is left to the main language, which keeps the terms
+// said inside a sentence ("IDTV", "OTT") as they were said.
 
-// with its extension: native/bench.mjs runs this file under plain Node
-import {
-  applyRedecoded,
-  confidenceOf,
-  lostStretches,
-  redecode,
-  type Attempt,
-  type Heard,
-  type Stretch,
-} from './redecode.ts';
+import type { LanguageHeard } from './native';
 
-export type Chunk = { start: number; end: number };
-export type SpokenIn = Chunk & { language: string };
-
-/** whisper's window: a piece is never longer */
-const MAX_CHUNK_SECONDS = 30;
-/** the cut is looked for from here on: a piece shorter than this wastes a window */
-const MIN_CHUNK_SECONDS = 15;
-const FRAME_SECONDS = 0.02;
-/** the quietest stretch this long is where a piece ends */
-const PAUSE_SECONDS = 0.3;
-/** a piece heard in the other language needs at least this much certainty to stay in it */
-const OTHER_LANGUAGE_MIN_CONFIDENCE = 0.6;
-
-/**
- * The recording cut into pieces of 15–30 s, each ending at the quietest 0.3 s in its last 15 s.
- * A recording that is silent all through is cut every 30 s. Covers the whole recording.
- */
-export function splitAtPauses(samples: Float32Array, sampleRate: number): Chunk[] {
-  const seconds = samples.length / sampleRate;
-  if (seconds <= MAX_CHUNK_SECONDS) return [{ start: 0, end: seconds }];
-
-  const frame = Math.max(1, Math.round(FRAME_SECONDS * sampleRate));
-  const frames = Math.floor(samples.length / frame);
-  // running sums of the energy of each frame: the energy of any stretch is two lookups
-  const sums = new Float64Array(frames + 1);
-  for (let f = 0; f < frames; f++) {
-    let sum = 0;
-    for (let i = f * frame; i < (f + 1) * frame; i++) sum += samples[i]! * samples[i]!;
-    sums[f + 1] = sums[f]! + sum;
-  }
-  const frameSeconds = frame / sampleRate;
-  const pause = Math.max(1, Math.round(PAUSE_SECONDS / frameSeconds));
-
-  const chunks: Chunk[] = [];
-  let from = 0; // frame
-  while ((frames - from) * frameSeconds > MAX_CHUNK_SECONDS) {
-    const first = from + Math.round(MIN_CHUNK_SECONDS / frameSeconds);
-    const last = from + Math.floor(MAX_CHUNK_SECONDS / frameSeconds) - pause;
-    let cut = last;
-    let quietest = Infinity;
-    for (let f = first; f <= last; f++) {
-      const energy = sums[f + pause]! - sums[f]!;
-      // later wins a tie: a silent recording is cut as late as allowed
-      if (energy <= quietest) {
-        quietest = energy;
-        cut = f + Math.floor(pause / 2);
-      }
-    }
-    chunks.push({ start: from * frameSeconds, end: cut * frameSeconds });
-    from = cut;
-  }
-  chunks.push({ start: from * frameSeconds, end: seconds });
-  return chunks;
-}
-
-type Stats = { language: string; audioSeconds: number; decodeMs: number; segments?: number };
-type Engine<Options> = {
-  transcribe(
-    samples: Float32Array,
-    options: Options,
-    onSegment: (segment: Heard) => void,
-    onProgress: (percent: number) => void,
-  ): Promise<Stats>;
+export type Listen = {
+  /** seconds of the recording each probe hears (whisper takes at most 30) */
+  length: number;
+  /** a probe starts every this many seconds */
+  stride: number;
+  /** encoder frames per probe, 50 for each second it hears; 0 or absent: whisper's 1500 (30 s) */
+  audioCtx?: number;
 };
 
+/** A stretch of the recording spoken in a language other than the main one. */
+export type SpokenRun = { start: number; end: number; language: string };
+
+/** The frames speech is looked for in. */
+const FRAME_SECONDS = 0.5;
+/** A frame this loud is sound: prepared audio has a median second at 0.16 (−16 dBFS). */
+const SOUND_RMS = 0.03;
+/** A piece with less of it than this is not worth a probe: noise gets a language too. */
+const MIN_SOUND_SHARE = 0.35;
+/** A piece shorter than this is too little to name a language from. */
+const MIN_PROBE_SECONDS = 4;
+/** An answer under this is whisper unsure which language it hears: it counts for nothing. */
+const MIN_PROBABILITY = 0.4;
 /**
- * The recording decoded piece by piece, each in the language it is spoken in (one of `main`,
- * `sub`; anything else is heard again in `main`), then the lost stretches decoded again.
- * `onSegment` gets a piece's segments when the piece is settled; `stats.language` is the language
- * most of the recording is in and `spokenIn` says which language each stretch was heard in.
+ * To decode a stretch again in another language whisper has to be surer than that: a wrong call
+ * writes good lines over with another language's reading of the same sounds, and a missed switch
+ * only leaves the main language's reading (measured on a Vietnamese clip with an English passage:
+ * the passage 0.96 for English, the Vietnamese 0.59–0.76 for Vietnamese).
  */
-export async function transcribeMultilingual<Options extends { language: string }>({
+const MIN_FOREIGN_PROBABILITY = 0.6;
+/** How many probes go to the addon at once: progress and cancelling happen between batches. */
+const BATCH = 6;
+
+/**
+ * The pinned probe: 10 s heard every 30 s, with the encoder at a third of its size (500 frames of
+ * 1500), so a probe costs a third of a window's encoder pass.
+ */
+export const LISTEN: Listen = { length: 10, stride: 30, audioCtx: 500 };
+
+/** The share of [from, to) seconds that is sound. */
+export function soundShare(
+  samples: Float32Array,
+  sampleRate: number,
+  from: number,
+  to: number,
+): number {
+  const frame = Math.max(1, Math.round(FRAME_SECONDS * sampleRate));
+  const first = Math.max(0, Math.floor(from * sampleRate));
+  const last = Math.min(samples.length, Math.ceil(to * sampleRate));
+  let frames = 0;
+  let loud = 0;
+  for (let at = first; at + frame <= last; at += frame) {
+    let sum = 0;
+    for (let i = at; i < at + frame; i++) sum += samples[i]! * samples[i]!;
+    frames++;
+    if (Math.sqrt(sum / frame) >= SOUND_RMS) loud++;
+  }
+  return frames ? loud / frames : 0;
+}
+
+/** Where to listen: a window every `stride` seconds, the ones with sound in them. */
+export function probeRanges(
+  samples: Float32Array,
+  sampleRate: number,
+  { length, stride }: Pick<Listen, 'length' | 'stride'>,
+): [number, number][] {
+  const seconds = samples.length / sampleRate;
+  const ranges: [number, number][] = [];
+  for (let from = 0; from + MIN_PROBE_SECONDS <= seconds; from += stride) {
+    const to = Math.min(seconds, from + length);
+    if (soundShare(samples, sampleRate, from, to) >= MIN_SOUND_SHARE) ranges.push([from, to]);
+  }
+  return ranges;
+}
+
+/**
+ * What the probes say: the language most of the recording is in (undefined when no probe was
+ * sure), and the runs of probes in any other language. Probes are in time order; a run is
+ * consecutive probes in one language, so a probe that was unsure or in the main language ends it.
+ */
+export function languageMap(probes: readonly LanguageHeard[]): {
+  main: string | undefined;
+  runs: SpokenRun[];
+} {
+  const sure = probes.filter((p) => p.probability >= MIN_PROBABILITY);
+  const seconds = new Map<string, number>();
+  for (const p of sure) seconds.set(p.language, (seconds.get(p.language) ?? 0) + p.end - p.start);
+  const main = [...seconds].toSorted((a, b) => b[1] - a[1])[0]?.[0];
+
+  const runs: SpokenRun[] = [];
+  let run: SpokenRun | undefined;
+  for (const p of probes) {
+    if (main && p.language !== main && p.probability >= MIN_FOREIGN_PROBABILITY) {
+      if (run && run.language === p.language) run.end = p.end;
+      else {
+        if (run) runs.push(run);
+        run = { start: p.start, end: p.end, language: p.language };
+      }
+    } else if (run) {
+      runs.push(run);
+      run = undefined;
+    }
+  }
+  if (run) runs.push(run);
+  return { main, runs };
+}
+
+/**
+ * The runs as stretches of what the first pass wrote: from the start of the first line in a run to
+ * the end of the last, so a stretch begins and ends at a pause and not in the middle of a word.
+ * Where the first pass wrote nothing the stretch is the run itself.
+ */
+export function foreignStretches(
+  runs: readonly SpokenRun[],
+  segments: readonly { start: number; end: number }[],
+): SpokenRun[] {
+  const stretches: SpokenRun[] = [];
+  for (const run of runs) {
+    const inside = segments.filter((s) => {
+      const middle = (s.start + s.end) / 2;
+      return middle >= run.start && middle <= run.end;
+    });
+    // a first pass that wrote nothing here (a window it lost) leaves the run as it was heard
+    stretches.push(
+      inside.length
+        ? { start: inside[0]!.start, end: inside.at(-1)!.end, language: run.language }
+        : { ...run },
+    );
+  }
+  return stretches;
+}
+
+/** The part of an engine that listens. */
+export type Listener = {
+  detectLanguages(
+    samples: Float32Array,
+    ranges: [number, number][],
+    options?: { audioCtx?: number },
+  ): Promise<LanguageHeard[]>;
+};
+
+/** Listens to the recording at the probes `listen` asks for; `onProgress` gets 0–100. */
+export async function listenTo({
   engine,
   samples,
   sampleRate,
-  options,
-  main,
-  sub,
-  attempts,
-  onSegment = () => {},
+  listen,
   onProgress = () => {},
-  onRedone = () => {},
   signal,
 }: {
-  engine: Engine<Options>;
+  engine: Listener;
   samples: Float32Array;
   sampleRate: number;
-  options: Options;
-  main: string;
-  /** the meeting's other language; none or '' when it has only one */
-  sub: string;
-  attempts: readonly Attempt[];
-  onSegment?: (segment: Heard) => void;
+  listen: Listen;
   onProgress?: (percent: number) => void;
-  onRedone?: (redone: { stretch: Stretch; segments: Heard[] }[]) => void;
   signal?: { aborted: boolean };
-}) {
-  const named = new Set([main, ...(sub && sub !== 'none' ? [sub] : [])]);
-  const chunks = splitAtPauses(samples, sampleRate);
-  const total = samples.length / sampleRate || 1;
-  const piece = (chunk: Chunk) =>
-    samples.subarray(Math.floor(chunk.start * sampleRate), Math.ceil(chunk.end * sampleRate));
-
-  const decode = async (
-    clip: Float32Array,
-    language: string,
-    onPercent: (percent: number) => void = () => {},
-  ) => {
-    const heard: Heard[] = [];
-    const stats = await engine.transcribe(
-      clip,
-      { ...options, language },
-      (segment) => heard.push(segment),
-      onPercent,
-    );
-    return { heard, language: stats.language || language, decodeMs: stats.decodeMs };
-  };
-
-  const heard: Heard[] = [];
-  const spokenIn: SpokenIn[] = [];
-  let decodeMs = 0;
-  let done = 0; // seconds settled
-  for (const chunk of chunks) {
+}): Promise<LanguageHeard[]> {
+  const ranges = probeRanges(samples, sampleRate, listen);
+  const heard: LanguageHeard[] = [];
+  for (let at = 0; at < ranges.length; at += BATCH) {
     if (signal?.aborted) break;
-    const length = chunk.end - chunk.start;
-    let pick = await decode(piece(chunk), 'auto', (percent) =>
-      onProgress(Math.min(100, ((done + (length * percent) / 100) / total) * 100)),
-    );
-    decodeMs += pick.decodeMs;
-    if (pick.language !== main) {
-      const sure = confidenceOf(pick.heard);
-      if (!named.has(pick.language) || sure < OTHER_LANGUAGE_MIN_CONFIDENCE) {
-        const again = await decode(piece(chunk), main);
-        decodeMs += again.decodeMs;
-        if (!pick.heard.length || confidenceOf(again.heard) >= sure) pick = again;
-      }
-    }
-    for (const segment of pick.heard) {
-      const shifted = {
-        ...segment,
-        start: segment.start + chunk.start,
-        end: segment.end + chunk.start,
-      };
-      heard.push(shifted);
-      onSegment(shifted);
-    }
-    if (pick.heard.length) {
-      const last = spokenIn.at(-1);
-      if (last && last.language === pick.language && last.end === chunk.start) last.end = chunk.end;
-      else spokenIn.push({ ...chunk, language: pick.language });
-    }
-    done += length;
-    onProgress(Math.min(100, (done / total) * 100));
+    const batch = ranges.slice(at, at + BATCH);
+    heard.push(...(await engine.detectLanguages(samples, batch, { audioCtx: listen.audioCtx })));
+    onProgress(Math.min(100, Math.round(((at + batch.length) / ranges.length) * 100)));
   }
-
-  const languageAt = (seconds: number) =>
-    spokenIn.find((s) => seconds >= s.start && seconds <= s.end)?.language ?? main;
-  const stretches = attempts.length && !signal?.aborted ? lostStretches(heard) : [];
-  const redone = stretches.length
-    ? await redecode({
-        samples,
-        sampleRate,
-        stretches,
-        attempts,
-        signal,
-        decode: async (clip, language, stretch) =>
-          (await decode(clip, language ?? languageAt(stretch.start))).heard,
-      })
-    : [];
-  if (redone.length && !signal?.aborted) onRedone(redone);
-
-  const seconds = new Map<string, number>();
-  for (const s of spokenIn)
-    seconds.set(s.language, (seconds.get(s.language) ?? 0) + s.end - s.start);
-  const language = [...seconds].toSorted((a, b) => b[1] - a[1])[0]?.[0] ?? main;
-  const segments = applyRedecoded(heard, redone).map((s, index) => ({ ...s, index }));
-  return {
-    stats: {
-      segments: segments.length,
-      audioSeconds: total,
-      decodeMs,
-      language,
-    },
-    segments,
-    redone,
-    spokenIn,
-  };
+  return heard;
 }

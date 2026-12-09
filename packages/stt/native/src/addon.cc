@@ -23,6 +23,7 @@
 #include <chrono>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "whisper.h"
@@ -72,6 +73,42 @@ std::string Trim(const std::string& s) {
 
 class Transcriber;
 
+// One range of the recording, and the language whisper hears in it.
+struct Heard {
+  double start = 0;
+  double end = 0;
+  std::string language;
+  double probability = 0; // of `language`, 0–1
+  std::string second;     // the runner-up
+  double secondProbability = 0;
+  double ms = 0; // what this one cost
+};
+
+// Which language each range of the recording is in: the encoder over the range (zero-padded to
+// whisper's 30 s) and one decoder step, no text. A range longer than 30 s is cut to its first 30 s.
+class DetectWorker : public Napi::AsyncWorker {
+ public:
+  DetectWorker(Napi::Env env, Transcriber* owner, Napi::Float32Array samples,
+               std::vector<std::pair<double, double>> ranges, int audioCtx);
+  ~DetectWorker() override;
+
+  Napi::Promise Promise() { return deferred_.Promise(); }
+
+  void Execute() override;
+  void OnOK() override;
+  void OnError(const Napi::Error& error) override;
+
+ private:
+  Transcriber* owner_;
+  Napi::Promise::Deferred deferred_;
+  Napi::ObjectReference samplesRef_;
+  const float* samples_;
+  size_t sampleCount_;
+  std::vector<std::pair<double, double>> ranges_;
+  int audioCtx_; // encoder frames per probe (50 a second); 0: whisper's full 30 s
+  std::vector<Heard> heard_;
+};
+
 class TranscribeWorker : public Napi::AsyncProgressQueueWorker<Event> {
  public:
   TranscribeWorker(Napi::Env env, Transcriber* owner, Napi::Float32Array samples,
@@ -105,6 +142,7 @@ class Transcriber : public Napi::ObjectWrap<Transcriber> {
     return DefineClass(env, "Transcriber",
                        {
                            InstanceMethod("transcribe", &Transcriber::Transcribe),
+                           InstanceMethod("detectLanguages", &Transcriber::DetectLanguages),
                            InstanceMethod("abort", &Transcriber::Abort),
                            InstanceMethod("free", &Transcriber::Free),
                        });
@@ -141,6 +179,22 @@ class Transcriber : public Napi::ObjectWrap<Transcriber> {
   int threads() const { return threads_; }
   std::atomic<bool>& aborted() { return aborted_; }
   void SetBusy(bool busy) { busy_ = busy; }
+  // The probes' own whisper_state. Listening never touches the state transcribe decodes with: a
+  // probe leaves its mel, its encoder size and whatever else whisper keeps between calls on the
+  // state it ran on, and a decode that follows on the same state came out different (its first
+  // window lost). Made on the first probe, freed when a transcribe starts (its memory goes back).
+  whisper_state* probeState() {
+    if (!probe_ && ctx_) probe_ = whisper_init_state(ctx_);
+    return probe_;
+  }
+  void FreeProbeState() {
+    if (probe_) whisper_free_state(probe_);
+    probe_ = nullptr;
+    probePrimed_ = 0;
+  }
+  // the encoder size the probe state was last set to (0: its own 1500)
+  int probePrimed() const { return probePrimed_; }
+  void SetProbePrimed(int audioCtx) { probePrimed_ = audioCtx; }
 
  private:
   // transcribe(samples: Float32Array, options, onSegment, onProgress) => Promise<Stats>
@@ -193,6 +247,47 @@ class Transcriber : public Napi::ObjectWrap<Transcriber> {
     return promise;
   }
 
+  // detectLanguages(samples: Float32Array, ranges: [start, end][], { audioCtx? }) =>
+  // Promise<Heard[]> (seconds into `samples`). Shares the busy flag with transcribe: one job at a time.
+  Napi::Value DetectLanguages(const Napi::CallbackInfo& info) {
+    Napi::Env env = info.Env();
+    if (!ctx_) {
+      Napi::Error::New(env, "Transcriber is closed").ThrowAsJavaScriptException();
+      return env.Undefined();
+    }
+    if (busy_) {
+      Napi::Error::New(env, "A transcription is already running").ThrowAsJavaScriptException();
+      return env.Undefined();
+    }
+    if (!info[0].IsTypedArray() ||
+        info[0].As<Napi::TypedArray>().TypedArrayType() != napi_float32_array ||
+        !info[1].IsArray()) {
+      Napi::TypeError::New(env, "detectLanguages(Float32Array, [start, end][])")
+          .ThrowAsJavaScriptException();
+      return env.Undefined();
+    }
+    std::vector<std::pair<double, double>> ranges;
+    const auto list = info[1].As<Napi::Array>();
+    for (uint32_t i = 0; i < list.Length(); ++i) {
+      const auto pair = list.Get(i);
+      if (!pair.IsArray()) continue;
+      const auto both = pair.As<Napi::Array>();
+      if (!both.Get(0u).IsNumber() || !both.Get(1u).IsNumber()) continue;
+      ranges.emplace_back(both.Get(0u).As<Napi::Number>().DoubleValue(),
+                          both.Get(1u).As<Napi::Number>().DoubleValue());
+    }
+    int audioCtx = 0;
+    if (info[2].IsObject() && info[2].As<Napi::Object>().Get("audioCtx").IsNumber())
+      audioCtx = info[2].As<Napi::Object>().Get("audioCtx").As<Napi::Number>().Int32Value();
+    aborted_ = false;
+    busy_ = true;
+    auto* worker =
+        new DetectWorker(env, this, info[0].As<Napi::Float32Array>(), std::move(ranges), audioCtx);
+    auto promise = worker->Promise();
+    worker->Queue();
+    return promise;
+  }
+
   Napi::Value Abort(const Napi::CallbackInfo& info) {
     aborted_ = true;
     return info.Env().Undefined();
@@ -209,6 +304,7 @@ class Transcriber : public Napi::ObjectWrap<Transcriber> {
   }
 
   void Release() {
+    FreeProbeState();
     if (ctx_) whisper_free(ctx_);
     ctx_ = nullptr;
   }
@@ -216,6 +312,8 @@ class Transcriber : public Napi::ObjectWrap<Transcriber> {
   whisper_context* ctx_ = nullptr;
   int threads_ = 4;
   bool busy_ = false;
+  whisper_state* probe_ = nullptr;
+  int probePrimed_ = 0;
   std::atomic<bool> aborted_{false};
 };
 
@@ -236,6 +334,116 @@ TranscribeWorker::TranscribeWorker(Napi::Env env, Transcriber* owner, Napi::Floa
 
 TranscribeWorker::~TranscribeWorker() { owner_->Unref(); }
 
+DetectWorker::DetectWorker(Napi::Env env, Transcriber* owner, Napi::Float32Array samples,
+                           std::vector<std::pair<double, double>> ranges, int audioCtx)
+    : Napi::AsyncWorker(env, "evidra:detect"),
+      owner_(owner),
+      deferred_(Napi::Promise::Deferred::New(env)),
+      samplesRef_(Napi::Persistent(samples.As<Napi::Object>())),
+      samples_(samples.Data()),
+      sampleCount_(samples.ElementLength()),
+      ranges_(std::move(ranges)),
+      audioCtx_(audioCtx) {
+  owner_->Ref();
+}
+
+DetectWorker::~DetectWorker() { owner_->Unref(); }
+
+void DetectWorker::Execute() {
+  using Clock = std::chrono::steady_clock;
+  auto& aborted = owner_->aborted();
+  std::vector<float> probs(whisper_lang_max_id() + 1, 0.0f);
+  whisper_state* state = owner_->probeState();
+  if (!state) {
+    SetError("Language detection failed");
+    return;
+  }
+  if (audioCtx_ != owner_->probePrimed()) {
+    // whisper only reads the encoder size from a whisper_full call, and keeps it on the state until
+    // the next one: decode a second of silence at that size on the probe state, so the probes below
+    // run the encoder over `audioCtx` frames and not 1500
+    auto wparams = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
+    wparams.language = "vi";
+    wparams.detect_language = false;
+    wparams.n_threads = owner_->threads();
+    wparams.audio_ctx = std::min(audioCtx_, whisper_n_audio_ctx(owner_->ctx()));
+    wparams.n_max_text_ctx = 0;
+    wparams.print_progress = false;
+    wparams.print_realtime = false;
+    wparams.print_timestamps = false;
+    wparams.print_special = false;
+    wparams.max_tokens = 1;
+    std::vector<float> silence(kSampleRate, 0.0f);
+    if (whisper_full_with_state(owner_->ctx(), state, wparams, silence.data(),
+                                static_cast<int>(silence.size())) != 0) {
+      SetError("Language detection failed");
+      return;
+    }
+    owner_->SetProbePrimed(audioCtx_);
+  }
+  for (const auto& [from, to] : ranges_) {
+    if (aborted) {
+      SetError("Transcription was cancelled");
+      return;
+    }
+    const auto first = static_cast<size_t>(std::max(0.0, from) * kSampleRate);
+    auto last = static_cast<size_t>(std::max(0.0, to) * kSampleRate);
+    last = std::min({last, sampleCount_, first + static_cast<size_t>(30 * kSampleRate)});
+    if (first >= last) continue;
+    const auto started = Clock::now();
+    if (whisper_pcm_to_mel_with_state(owner_->ctx(), state, samples_ + first,
+                                      static_cast<int>(last - first), owner_->threads()) != 0) {
+      SetError("Language detection failed");
+      return;
+    }
+    std::fill(probs.begin(), probs.end(), 0.0f);
+    const int best = whisper_lang_auto_detect_with_state(owner_->ctx(), state, 0,
+                                                         owner_->threads(), probs.data());
+    if (best < 0) {
+      SetError("Language detection failed");
+      return;
+    }
+    int second = -1;
+    for (int id = 0; id < static_cast<int>(probs.size()); ++id) {
+      if (id != best && (second < 0 || probs[id] > probs[second])) second = id;
+    }
+    Heard h;
+    h.start = from;
+    h.end = to;
+    h.language = whisper_lang_str(best);
+    h.probability = probs[best];
+    if (second >= 0) {
+      h.second = whisper_lang_str(second);
+      h.secondProbability = probs[second];
+    }
+    h.ms = std::chrono::duration<double, std::milli>(Clock::now() - started).count();
+    heard_.push_back(std::move(h));
+  }
+}
+
+void DetectWorker::OnOK() {
+  owner_->SetBusy(false);
+  Napi::Env env = Env();
+  auto list = Napi::Array::New(env, heard_.size());
+  for (size_t i = 0; i < heard_.size(); ++i) {
+    auto o = Napi::Object::New(env);
+    o.Set("start", heard_[i].start);
+    o.Set("end", heard_[i].end);
+    o.Set("language", heard_[i].language);
+    o.Set("probability", heard_[i].probability);
+    o.Set("second", heard_[i].second);
+    o.Set("secondProbability", heard_[i].secondProbability);
+    o.Set("ms", heard_[i].ms);
+    list.Set(static_cast<uint32_t>(i), o);
+  }
+  deferred_.Resolve(list);
+}
+
+void DetectWorker::OnError(const Napi::Error& error) {
+  owner_->SetBusy(false);
+  deferred_.Reject(error.Value());
+}
+
 // whisper calls back on the decode thread, with the user data we hand it.
 struct DecodeState {
   const Napi::AsyncProgressQueueWorker<Event>::ExecutionProgress* progress;
@@ -247,6 +455,7 @@ void TranscribeWorker::Execute(const ExecutionProgress& progress) {
   using Clock = std::chrono::steady_clock;
   auto& aborted = owner_->aborted();
   DecodeState state{&progress, &segments_, -1};
+  owner_->FreeProbeState(); // listening is over: its state's memory goes back before the decode
 
   auto wparams = whisper_full_default_params(options_.beamSize > 1 ? WHISPER_SAMPLING_BEAM_SEARCH
                                                                   : WHISPER_SAMPLING_GREEDY);

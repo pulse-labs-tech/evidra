@@ -98,6 +98,59 @@ describe('transcription service', () => {
     await expect(result).resolves.toMatchObject({ language: 'en' });
   });
 
+  it('listens for the languages spoken only when no main language was chosen', async () => {
+    const chosen = start().transcribe(job(), 10);
+    await tick();
+    expect(transcribeMessages(workers[0]!)[0]).not.toHaveProperty('listen');
+    workers[0]!.emit('message', { type: 'done', stats });
+    await chosen;
+
+    const open = start().transcribe({ ...job(), language: 'auto' }, 10);
+    await tick();
+    expect(transcribeMessages(workers[1]!)[0]).toMatchObject({
+      listen: { length: 10, stride: 30, audioCtx: 500 },
+    });
+    workers[1]!.emit('message', { type: 'done', stats });
+    await open;
+  });
+
+  it('reports the listening as its own phase, and the languages it found other than the main one', async () => {
+    const onProgress = vi.fn<(progress: unknown) => void>();
+    const result = start().transcribe({ ...job(), language: 'auto', onProgress }, 100);
+    await tick();
+    const [worker] = workers;
+    worker!.emit('message', { type: 'loaded', loadMs: 0, whisperVersion: '' });
+    worker!.emit('message', { type: 'listening', percent: 50 });
+    worker!.emit('message', {
+      type: 'segment',
+      segment: { index: 0, start: 40, end: 48, text: 'hỏi những gì nước của anh có thể làm' },
+    });
+    worker!.emit('message', {
+      type: 'redone',
+      redone: [
+        {
+          stretch: { start: 40, end: 48, language: 'en' },
+          segments: [{ start: 40, end: 48, text: 'ask what you can do for your country' }],
+        },
+        { stretch: { start: 70, end: 80, language: 'ja' }, segments: [] },
+        {
+          stretch: { start: 90, end: 100 },
+          segments: [{ start: 90, end: 100, text: 'nghe lại được rồi' }],
+        },
+      ],
+    });
+    worker!.emit('message', { type: 'done', stats });
+    const { spans, otherLanguages, recoveredSeconds } = await result;
+    expect(onProgress).toHaveBeenCalledWith({ phase: 'listening', position: 50, duration: 100 });
+    expect(spans.map((s) => s.text)).toEqual([
+      'ask what you can do for your country',
+      'nghe lại được rồi',
+    ]);
+    // the stretch nothing healthy came back for is not counted; the lost one is a recovery, not a language
+    expect(otherLanguages).toEqual([{ language: 'en', seconds: 8 }]);
+    expect(recoveredSeconds).toBe(10);
+  });
+
   it('drops a sentence the model invented over a whole window and says how long it was', async () => {
     const onProgress = vi.fn<(progress: unknown) => void>();
     const result = start().transcribe({ ...job(), onProgress }, 100);

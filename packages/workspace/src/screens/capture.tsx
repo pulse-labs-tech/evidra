@@ -24,6 +24,7 @@ import { commonMessages } from '../messages/common';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { useUiActions } from '../shell/ui-state';
+import { useSpokenIn } from '../shell/use-spoken-in';
 
 export const liveRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -45,6 +46,7 @@ function NoSession({ text }: { text: string }) {
 
 function LiveScreen() {
   const t = useMessages(captureMessages).live;
+  const spokenIn = useSpokenIn();
   const common = useMessages(commonMessages);
   const services = useServices();
   const capture = useCaptureStatus();
@@ -125,7 +127,7 @@ function LiveScreen() {
               {captures && sources.join(' + ')}
             </p>
           </div>
-          <p className="max-w-prose text-sm leading-6 text-secondary">{t.explainer}</p>
+          <p className="max-w-prose text-sm leading-6 text-secondary">{t.explainer(spokenIn)}</p>
           {controls}
         </Panel>
         <Panel className="p-5">

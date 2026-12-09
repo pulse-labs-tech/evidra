@@ -9,11 +9,19 @@
 
 // with its extension: native/bench.mjs runs this file under plain Node
 import { isFabricated, type TimedText } from './guard.ts';
+import {
+  foreignStretches,
+  languageMap,
+  listenTo,
+  type Listen,
+  type Listener,
+} from './multilingual.ts';
 
 export type Heard = TimedText & { confidence?: number };
-export type Stretch = { start: number; end: number };
+/** A stretch of the recording; `language` is the one it is to be heard in, when it is known. */
+export type Stretch = { start: number; end: number; language?: string };
 
-/** One more try at a stretch: from `before` seconds earlier, in `language` (the first pass's when absent). */
+/** One more try at a stretch: from `before` seconds earlier, in `language` (the stretch's, else the first pass's). */
 export type Attempt = { before: number; language?: string };
 
 /**
@@ -122,8 +130,9 @@ export function confidenceOf(segments: readonly Heard[]): number {
 
 /**
  * Decodes each lost stretch again, trying `attempts` in order, and keeps the healthy candidate the
- * decoder was surest of. A stretch nothing healthy came back for has no segments (the first pass's
- * stay as they were). The segments are in the times of the whole recording.
+ * decoder was surest of (with `firstHealthy`: the first healthy one, and no more tries). A stretch
+ * nothing healthy came back for has no segments (the first pass's stay as they were). The segments
+ * are in the times of the whole recording.
  */
 export async function redecode({
   samples,
@@ -131,6 +140,7 @@ export async function redecode({
   stretches,
   attempts,
   decode,
+  firstHealthy = false,
   signal,
 }: {
   samples: Float32Array;
@@ -138,6 +148,7 @@ export async function redecode({
   stretches: readonly Stretch[];
   attempts: readonly Attempt[];
   decode: DecodeClip;
+  firstHealthy?: boolean;
   signal?: { aborted: boolean };
 }): Promise<{ stretch: Stretch; segments: Heard[] }[]> {
   const seconds = samples.length / sampleRate;
@@ -150,7 +161,7 @@ export async function redecode({
       const from = Math.max(0, stretch.start - attempt.before);
       const to = Math.min(seconds, stretch.end);
       const clip = samples.subarray(Math.floor(from * sampleRate), Math.ceil(to * sampleRate));
-      const heard = (await decode(clip, attempt.language, stretch))
+      const heard = (await decode(clip, attempt.language ?? stretch.language, stretch))
         // only what falls in the stretch: the lead-in is there to move the window, not to be kept twice
         .map((s) => ({ ...s, start: s.start + from, end: s.end + from }))
         .filter(
@@ -162,6 +173,7 @@ export async function redecode({
         best = heard;
         bestConfidence = confidence;
       }
+      if (firstHealthy) break;
     }
     result.push({ stretch, segments: best });
   }
@@ -191,9 +203,20 @@ export function redecodeAttempts(subLanguage: string): Attempt[] {
 }
 
 /**
+ * How to hear a stretch that is in another language than the recording's: where it begins, so
+ * whisper's windows start with the speech, and from earlier only if that does not come back healthy
+ * (a stretch is not decoded twice for the sake of a surer candidate: it costs a window each time).
+ */
+export const FOREIGN_ATTEMPTS: Attempt[] = [{ before: 0 }, { before: 6 }];
+
+/**
  * One pass over the recording, then a second over the stretches it lost. `onRedone` gets what
  * came back before the end, for a caller that streams; the segments returned are the whole
  * transcript: the first pass with each healthy stretch replaced.
+ *
+ * With `listen` the recording is listened to first (multilingual.ts): the first pass is in the
+ * language most of it is in, whatever `options` say, and each stretch in another language is
+ * decoded again in that language. `onListen` gets how far the listening has got, 0–100.
  */
 export async function transcribeWithRetry<
   Stats extends { language: string },
@@ -204,8 +227,10 @@ export async function transcribeWithRetry<
   sampleRate,
   options,
   attempts,
+  listen,
   onSegment = () => {},
   onProgress = () => {},
+  onListen = () => {},
   onRedone = () => {},
   signal,
 }: {
@@ -216,47 +241,87 @@ export async function transcribeWithRetry<
       onSegment: (segment: Heard) => void,
       onProgress: (percent: number) => void,
     ): Promise<Stats>;
-  };
+  } & Partial<Listener>;
   samples: Float32Array;
   sampleRate: number;
   options: Options;
   attempts: readonly Attempt[];
+  /** listen to the recording first; the engine must have `detectLanguages` */
+  listen?: Listen;
   onSegment?: (segment: Heard) => void;
   onProgress?: (percent: number) => void;
+  onListen?: (percent: number) => void;
   onRedone?: (redone: { stretch: Stretch; segments: Heard[] }[]) => void;
   signal?: { aborted: boolean };
 }) {
+  let language = options.language;
+  let runs: ReturnType<typeof languageMap>['runs'] = [];
+  if (listen && engine.detectLanguages && !signal?.aborted) {
+    const map = languageMap(
+      await listenTo({
+        engine: engine as Listener,
+        samples,
+        sampleRate,
+        listen,
+        onProgress: onListen,
+        signal,
+      }),
+    );
+    if (map.main) language = map.main;
+    runs = map.runs;
+  }
+
   const heard: Heard[] = [];
   const stats = await engine.transcribe(
     samples,
-    options,
+    { ...options, language },
     (segment) => {
       heard.push(segment);
       onSegment(segment);
     },
     onProgress,
   );
-  const stretches = attempts.length && !signal?.aborted ? lostStretches(heard) : [];
-  const redone = stretches.length
-    ? await redecode({
-        samples,
-        sampleRate,
-        stretches,
-        attempts,
-        signal,
-        decode: async (clip, language) => {
-          const clipHeard: Heard[] = [];
-          // the language the first pass settled on: "auto" is not asked again for every clip
-          await engine.transcribe(
-            clip,
-            { ...options, language: language ?? stats.language },
-            (segment) => clipHeard.push(segment),
-            () => {},
-          );
-          return clipHeard;
-        },
-      })
-    : [];
+  const decode = async (clip: Float32Array, forLanguage: string | undefined) => {
+    const clipHeard: Heard[] = [];
+    // the language the first pass settled on: "auto" is not asked again for every clip
+    await engine.transcribe(
+      clip,
+      { ...options, language: forLanguage ?? stats.language },
+      (segment) => clipHeard.push(segment),
+      () => {},
+    );
+    return clipHeard;
+  };
+  // what was spoken in another language is decoded in it; a line the first pass lost inside such a
+  // stretch is not decoded a second time
+  const foreign = signal?.aborted ? [] : foreignStretches(runs, heard);
+  const inForeign = (s: Stretch) =>
+    foreign.some((f) => (s.start + s.end) / 2 >= f.start && (s.start + s.end) / 2 <= f.end);
+  const lost =
+    attempts.length && !signal?.aborted ? lostStretches(heard).filter((s) => !inForeign(s)) : [];
+  const redone = [
+    ...(foreign.length
+      ? await redecode({
+          samples,
+          sampleRate,
+          stretches: foreign,
+          attempts: FOREIGN_ATTEMPTS,
+          firstHealthy: true,
+          signal,
+          decode: (clip, forLanguage) => decode(clip, forLanguage),
+        })
+      : []),
+    ...(lost.length
+      ? await redecode({
+          samples,
+          sampleRate,
+          stretches: lost,
+          attempts,
+          signal,
+          decode: (clip, forLanguage) => decode(clip, forLanguage),
+        })
+      : []),
+  ];
   if (redone.length && !signal?.aborted) onRedone(redone);
   return { stats, segments: applyRedecoded(heard, redone), redone };
 }

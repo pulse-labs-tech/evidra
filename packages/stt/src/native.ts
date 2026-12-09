@@ -32,6 +32,21 @@ export type TranscribeOptions = {
   initialPrompt?: string;
 };
 
+/** The language whisper hears in one range of a recording. */
+export type LanguageHeard = {
+  /** the range, in seconds of the recording */
+  start: number;
+  end: number;
+  /** a Whisper code (`vi`, `en`) and how sure whisper is of it, 0–1 */
+  language: string;
+  probability: number;
+  /** the runner-up */
+  second: string;
+  secondProbability: number;
+  /** what listening to this range cost */
+  ms: number;
+};
+
 export interface NativeTranscriber {
   /** samples: 16 kHz mono float32 in [-1, 1]; onProgress gets 0–100 */
   transcribe(
@@ -40,6 +55,18 @@ export interface NativeTranscriber {
     onSegment: (segment: NativeSegment) => void,
     onProgress: (percent: number) => void,
   ): Promise<TranscribeStats>;
+  /**
+   * Which language each range of `samples` (`[start, end]` in seconds, at most 30 s each) is in:
+   * one pass of the encoder per range and no text. The model's own answer to "what is this?".
+   * `audioCtx` is the encoder's size in frames, 50 a second (0: whisper's 1500, a whole window):
+   * a range of 10 s read at 500 costs a third. Probes run on a whisper state of their own, freed
+   * when a transcribe starts, so the transcript that follows is the one it would be without them.
+   */
+  detectLanguages(
+    samples: Float32Array,
+    ranges: [number, number][],
+    options?: { audioCtx?: number },
+  ): Promise<LanguageHeard[]>;
   abort(): void;
   /** whisper_free; required, native memory is not GC'd */
   free(): void;

@@ -86,6 +86,9 @@ rules.
   with our own audio preparation and settings): Settings credits Whisper (OpenAI) and whisper.cpp, and
   nothing says Evidra trained the model. It runs after the meeting, not live: on CPU it takes
   longer than the recording, and copy says so. Code, ids and file names keep the technical names.
+  Never name a language in copy that the person did not choose: the engine hears Vietnamese, English
+  or any of the languages in Settings, and with no main language it listens for the ones spoken
+  (`useSpokenIn`). It does not follow a switch of a sentence or two, and copy says so.
   System audio (what the speakers play) is captured on Windows only; macOS and Linux record the
   microphone, and their builds are CI-made and not yet run on real hardware: say so, never imply
   more.

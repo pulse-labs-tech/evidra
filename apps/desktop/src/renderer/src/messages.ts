@@ -4,6 +4,9 @@
 
 import { defineMessages } from '@evidra/i18n';
 
+/** "Tiếng Anh" inside a sentence: the name of a language in Vietnamese starts a lower-case word. */
+const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
+
 export const desktopMessages = defineMessages(
   {
     file: {
@@ -45,6 +48,9 @@ export const desktopMessages = defineMessages(
     /** stretches the engine first filled with text that was not said, then heard again and transcribed */
     recovered: (length: string) =>
       `${length} of audio the engine had first filled with text that was not in the recording was listened to again and transcribed.`,
+    /** a stretch heard in a language other than the meeting's main one, and transcribed in it */
+    otherLanguage: (language: string, length: string) =>
+      `${length} of audio was heard in ${language} and transcribed in ${language}.`,
     /** a stretch the engine filled with text that was not said, left out of the transcript */
     suppressed: (length: string) =>
       `${length} of audio could not be transcribed reliably and was left out: the engine had only produced text that was not in the recording.`,
@@ -89,6 +95,8 @@ export const desktopMessages = defineMessages(
         `${upload ? 'Đã chép lời tệp tải lên' : 'Đã chép lời'} trên thiết bị này: ${audio} âm thanh trong ${took} (Evidra Voice, ${factor}× thời gian thực)`,
       recovered: (length) =>
         `${length} âm thanh mà engine ban đầu chỉ tạo ra chữ không có trong bản ghi đã được nghe lại và chép được.`,
+      otherLanguage: (language, length) =>
+        `${length} âm thanh được nghe là ${lowerFirst(language)} và được chép lời bằng ${lowerFirst(language)}.`,
       suppressed: (length) =>
         `${length} âm thanh chưa chép được đáng tin nên đã được bỏ qua: engine chỉ tạo ra chữ không có trong bản ghi.`,
     },

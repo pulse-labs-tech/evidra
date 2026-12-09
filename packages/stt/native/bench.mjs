@@ -6,7 +6,8 @@
 // variants.json is { "name": { "ctx": {…}, "opts": {…}, "attempts": […], "prepare": false } }:
 // `ctx` is merged over the Transcriber options (model, threads, flashAttn), `opts` over the pinned
 // decode settings (language, beamSize, initialPrompt…), `attempts` is how a stretch the first pass lost
-// is heard again (redecode.ts; none: a single pass), `prepare: false` for audio that is already
+// is heard again (redecode.ts; none: a single pass), `listen` to listen to the recording for the
+// languages spoken before decoding it (multilingual.ts), `prepare: false` for audio that is already
 // prepared. Every variant runs in its own process, so its peak RSS is its own, and prints one row:
 // decode speed (RTF over the whole pipeline: the heaviness), memory, and what the transcript is worth
 // (transcript-metrics.ts: words kept, foreign terms, fabricated and looped seconds, seconds
@@ -23,7 +24,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { prepareAudio } from '../src/audio-filter.ts';
-import { transcribeMultilingual } from '../src/multilingual.ts';
+import { LISTEN } from '../src/multilingual.ts';
 import { transcribeWithRetry } from '../src/redecode.ts';
 import { isFabricated } from '../src/guard.ts';
 import { decodeThreads, WHISPER_DECODE } from '../src/models.ts';
@@ -104,11 +105,10 @@ if (argv[0] === '--one') {
       ...variant.opts,
     },
     attempts: variant.attempts ?? [],
+    // variant.listen: true (the app's probes) or { length, stride, audioCtx }: listen first (multilingual.ts)
+    listen: variant.listen === true ? LISTEN : variant.listen,
   };
-  // variant.multilingual = { main, sub }: the language heard per piece (multilingual.ts)
-  const { stats, segments, redone } = variant.multilingual
-    ? await transcribeMultilingual({ ...run, ...variant.multilingual })
-    : await transcribeWithRetry(run);
+  const { stats, segments, redone } = await transcribeWithRetry(run);
   const seconds = (performance.now() - started) / 1000;
   transcriber.free();
   let sure = 0;

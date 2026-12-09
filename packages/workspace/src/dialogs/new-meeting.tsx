@@ -12,6 +12,7 @@ import { dialogMessages } from '../messages/dialogs';
 import { shellMessages } from '../messages/shell';
 import { useServices } from '../services';
 import { useUiActions } from '../shell/ui-state';
+import { useSpokenIn } from '../shell/use-spoken-in';
 
 const METHODS: { id: CaptureMethod; icon: Glyph }[] = [
   { id: 'record', icon: 'mic' },
@@ -25,6 +26,7 @@ const fileTitle = (file: File) => file.name.replace(/\.[^.]+$/, '').trim();
 
 export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string; url?: string }) {
   const t = useMessages(dialogMessages).newMeeting;
+  const spokenIn = useSpokenIn();
   const common = useMessages(commonMessages);
   const shell = useMessages(shellMessages);
   const locale = useLocale();
@@ -231,7 +233,9 @@ export function NewMeetingDialog(props: { method?: CaptureMethod; title?: string
         </label>
       </div>
       <p className="my-4 text-xs leading-5 text-secondary">
-        {upload ? t.uploadNote : t.recordNote(canChooseAudio && systemAudio, method === 'join')}
+        {upload
+          ? t.uploadNote(spokenIn)
+          : t.recordNote(canChooseAudio && systemAudio, method === 'join', spokenIn)}
       </p>
       <Button type="submit" variant="primary" disabled={!consent} icon="arrow" className="w-full">
         {upload ? t.startTranscribing : t.startRecording}

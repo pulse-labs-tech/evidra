@@ -77,8 +77,9 @@ export type ModelDownloadFailure = {
 export type ModelDownloadResult = ModelStatus | ModelDownloadFailure;
 
 export type TranscribeProgress = {
-  phase: 'loading' | 'transcribing';
-  /** seconds of audio transcribed so far */
+  /** `listening`: hearing which languages are spoken, before the transcript is made (language `auto` only) */
+  phase: 'loading' | 'listening' | 'transcribing';
+  /** seconds of audio transcribed (or listened to) so far */
   position: number;
   duration: number;
 };
@@ -108,6 +109,8 @@ export type TranscriptResult = {
   suppressedSeconds: number;
   /** seconds of invented text that a second listen replaced with what was said (redecode.ts) */
   recoveredSeconds: number;
+  /** stretches heard in a language other than `language` and transcribed in it (multilingual.ts), by language */
+  otherLanguages: { language: string; seconds: number }[];
 };
 
 /** Why a transcription did not finish; the renderer words each one (a code, not text: see transcribe-error.ts). */

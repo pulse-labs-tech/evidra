@@ -19,8 +19,7 @@ export const automationMessages = defineMessages(
       },
       transcribe: {
         title: 'Transcribe',
-        detail:
-          'A Vietnamese transcript is made on this computer by Evidra Voice. Nothing is uploaded.',
+        detail: 'A transcript is made on this computer by Evidra Voice. Nothing is uploaded.',
       },
       summary: {
         title: 'Write the summary and find the action items',
@@ -100,8 +99,7 @@ export const automationMessages = defineMessages(
         },
         transcribe: {
           title: 'Chép lời',
-          detail:
-            'Evidra Voice tạo bản chép lời tiếng Việt ngay trên máy tính này. Không có gì được tải lên.',
+          detail: 'Evidra Voice tạo bản chép lời ngay trên máy tính này. Không có gì được tải lên.',
         },
         summary: {
           title: 'Viết bản tóm tắt và tìm các việc cần làm',

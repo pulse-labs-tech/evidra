@@ -5,11 +5,12 @@
 
 import {
   formatTime,
+  languageName,
   recordedMeeting,
   transcriptSegments,
   type WorkspaceRepository,
 } from '@evidra/core';
-import { getMessages } from '@evidra/i18n';
+import { getLocale, getMessages } from '@evidra/i18n';
 import { type ProcessMeeting, unavailableProcessing, untitledMeeting } from '@evidra/workspace';
 import type { DesktopApi, TranscribeOutcome, TranscribeProgress } from '../../../shared/api';
 import { desktopMessages } from '../messages';
@@ -43,11 +44,15 @@ function failureText(failure: Extract<TranscribeOutcome, { state: 'failed' }>) {
   }
 }
 
-/** Loading is the first few percent; the rest follows the audio transcribed. */
-const percent = ({ phase, position, duration }: TranscribeProgress) =>
-  phase === 'loading' || duration <= 0
-    ? 2
-    : Math.min(99, Math.round(5 + (94 * position) / duration));
+/**
+ * Loading is the first few percent, then (when no main language is chosen) listening for the
+ * languages spoken up to 10; the rest follows the audio transcribed.
+ */
+const percent = ({ phase, position, duration }: TranscribeProgress) => {
+  if (phase === 'loading' || duration <= 0) return 2;
+  if (phase === 'listening') return Math.min(10, Math.round(5 + (5 * position) / duration));
+  return Math.min(99, Math.round(10 + (89 * position) / duration));
+};
 
 export function createProcessMeeting({
   api,
@@ -89,7 +94,7 @@ export function createProcessMeeting({
       );
       if (cancelled) return;
       if (outcome.state === 'failed') throw new Error(failureText(outcome));
-      const { spans, timing, suppressedSeconds, recoveredSeconds } = outcome;
+      const { spans, timing, suppressedSeconds, recoveredSeconds, otherLanguages } = outcome;
       if (!spans.some((s) => s.text.trim())) {
         throw new Error(upload ? t.file.noSpeech : t.microphone.noSpeech);
       }
@@ -116,6 +121,14 @@ export function createProcessMeeting({
       );
       if (recoveredSeconds > 0) {
         await repository.logActivity(meeting.id, t.recovered(formatTime(recoveredSeconds)));
+      }
+      for (const { language: spoken, seconds } of otherLanguages) {
+        if (seconds > 0) {
+          await repository.logActivity(
+            meeting.id,
+            t.otherLanguage(languageName(spoken, getLocale()), formatTime(seconds)),
+          );
+        }
       }
       if (suppressedSeconds > 0) {
         await repository.logActivity(meeting.id, t.suppressed(formatTime(suppressedSeconds)));

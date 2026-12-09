@@ -62,6 +62,13 @@ packages/
   processing dialog), a notice is sent only while Evidra is in the background, and a click raises the
   window (`window:focus` over IPC) and opens the transcript. Kinds are per-device preferences
   (`evidra.notifications`).
+- **Languages spoken** (desktop engine, `packages/stt/src/multilingual.ts`): with a main language
+  chosen the recording is decoded in it. With none (`auto`) the engine first listens: whisper's own
+  language identification over 10 s of the recording every 30 s (the encoder at a third of its size,
+  one pass per probe, no text). The recording is then decoded in the language most of it is in, and
+  each run of probes in another language is decoded again in that one (`redecode.ts`) and swapped in
+  where the first pass wrote over it. It hears a switch of about a probe's length or more: a sentence
+  of another language inside the main one stays in the main one, and copy says so.
 - **Language** (`packages/i18n`): English and Vietnamese. The locale is resolved once, before the
   first render (saved choice in `evidra.locale`, else the system languages: `navigator.languages`
   on web and in the popup, the OS list passed from the main process on desktop), so there is no

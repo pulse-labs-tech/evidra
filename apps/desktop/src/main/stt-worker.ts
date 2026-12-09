@@ -70,6 +70,7 @@ async function transcribe(job: Extract<ToWorker, { type: 'transcribe' }>) {
     sampleRate: WHISPER_DECODE.sampleRate,
     options: job.options,
     attempts: job.attempts,
+    listen: job.listen,
     signal: {
       get aborted() {
         return abortRequested;
@@ -77,6 +78,7 @@ async function transcribe(job: Extract<ToWorker, { type: 'transcribe' }>) {
     },
     onSegment: (segment) => send({ type: 'segment', segment: segment as NativeSegment }),
     onProgress: (percent) => send({ type: 'progress', percent }),
+    onListen: (percent) => send({ type: 'listening', percent }),
     onRedone: (redone) => send({ type: 'redone', redone }),
   });
   if (abortRequested) throw new Error(CANCELLED);

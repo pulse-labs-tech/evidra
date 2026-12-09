@@ -2,6 +2,9 @@
 
 import { defineMessages } from '@evidra/i18n';
 
+/** "Tiếng Anh" inside a sentence: a language's name in Vietnamese starts a lower-case word. */
+const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
+
 export const settingsMessages = defineMessages(
   {
     title: 'Settings',
@@ -14,12 +17,15 @@ export const settingsMessages = defineMessages(
       save: 'Save preferences',
     },
     transcriptLanguage: {
-      auto: 'Detect automatically',
+      auto: 'None: every language spoken',
+      /** how the transcript is said to be made, inside a sentence: "transcribed in Vietnamese" */
+      spokenIn: (language: string) => `in ${language}`,
+      spokenInAny: 'in every language spoken',
       main: {
         label: 'Main language',
         hint: 'What most of your meetings are in. The engine listens for this language.',
         autoHint:
-          'Found once per recording, from its first 30 seconds. If a meeting switches language, it stays in the first one.',
+          'Evidra listens through the recording first and writes it in the language most of it is in, then writes the stretches spoken in another language again in that one. A sentence or two inside the main language can still come out in it. Takes a little longer than choosing a language.',
       },
       sub: {
         label: 'Second language',
@@ -114,7 +120,7 @@ export const settingsMessages = defineMessages(
       installed: 'Installed',
       notInstalled: 'Not installed',
       body: (model: string, size: string) =>
-        `Vietnamese transcription runs on this computer with ${model} (${size}). Audio never leaves the device. It transcribes after the meeting, not live, and on a computer without a graphics card takes longer than the recording itself. The model is downloaded once and verified before use.`,
+        `Transcription runs on this computer with ${model} (${size}). Audio never leaves the device. It transcribes after the meeting, not live, and on a computer without a graphics card takes longer than the recording itself. The model is downloaded once and verified before use.`,
       credit:
         "Evidra Voice is Whisper large-v3 by OpenAI (MIT) running on whisper.cpp (MIT), with Evidra's own audio preparation and decoding settings.",
       resume: (received: string, total: string) => `Resume download (${received} of ${total})`,
@@ -133,7 +139,7 @@ export const settingsMessages = defineMessages(
       downloadsBody: 'You can start using Evidra once the transcription engine is ready.',
       points: {
         audio: 'Audio stays on this computer',
-        speech: 'Vietnamese speech recognition, run locally',
+        speech: 'Speech recognition, run locally',
         workspace: 'A calm, local-first workspace',
       },
       getStarted: 'Get started',
@@ -174,12 +180,14 @@ export const settingsMessages = defineMessages(
         save: 'Lưu tùy chọn',
       },
       transcriptLanguage: {
-        auto: 'Tự động nhận diện',
+        auto: 'Không chọn: mọi ngôn ngữ được nói',
+        spokenIn: (language) => `bằng ${lowerFirst(language)}`,
+        spokenInAny: 'theo từng ngôn ngữ được nói',
         main: {
           label: 'Ngôn ngữ chính',
           hint: 'Ngôn ngữ của phần lớn cuộc họp. Công cụ nhận dạng sẽ nghe theo ngôn ngữ này.',
           autoHint:
-            'Nhận diện một lần cho mỗi bản ghi, từ 30 giây đầu. Nếu cuộc họp đổi ngôn ngữ, bản chép vẫn theo ngôn ngữ đầu tiên.',
+            'Evidra nghe lướt bản ghi trước và chép lời theo ngôn ngữ chiếm phần lớn, rồi chép lại các đoạn nói bằng ngôn ngữ khác theo đúng ngôn ngữ đó. Một hai câu xen giữa vẫn có thể được chép theo ngôn ngữ chính. Mất thêm chút thời gian so với khi chọn sẵn một ngôn ngữ.',
         },
         sub: {
           label: 'Ngôn ngữ phụ',
@@ -273,7 +281,7 @@ export const settingsMessages = defineMessages(
         installed: 'Đã cài đặt',
         notInstalled: 'Chưa cài đặt',
         body: (model, size) =>
-          `Việc chép lời tiếng Việt chạy ngay trên máy tính này với ${model} (${size}). Âm thanh không bao giờ rời khỏi thiết bị. Việc chép lời diễn ra sau cuộc họp, không phải trực tiếp, và trên máy không có card đồ hoạ sẽ lâu hơn thời lượng bản ghi. Mô hình được tải một lần và được kiểm tra trước khi dùng.`,
+          `Việc chép lời chạy ngay trên máy tính này với ${model} (${size}). Âm thanh không bao giờ rời khỏi thiết bị. Việc chép lời diễn ra sau cuộc họp, không phải trực tiếp, và trên máy không có card đồ hoạ sẽ lâu hơn thời lượng bản ghi. Mô hình được tải một lần và được kiểm tra trước khi dùng.`,
         credit:
           'Evidra Voice là Whisper large-v3 của OpenAI (MIT) chạy trên whisper.cpp (MIT), cùng cách xử lý âm thanh và thông số giải mã riêng của Evidra.',
         resume: (received, total) => `Tiếp tục tải (${received} trên ${total})`,
@@ -292,7 +300,7 @@ export const settingsMessages = defineMessages(
         downloadsBody: 'Bạn có thể bắt đầu dùng Evidra khi bộ máy chép lời đã sẵn sàng.',
         points: {
           audio: 'Âm thanh ở lại trên máy tính này',
-          speech: 'Nhận dạng giọng nói tiếng Việt, chạy ngay trên máy',
+          speech: 'Nhận dạng giọng nói, chạy ngay trên máy',
           workspace: 'Một không gian làm việc yên tĩnh, ưu tiên dữ liệu trên máy',
         },
         getStarted: 'Bắt đầu',

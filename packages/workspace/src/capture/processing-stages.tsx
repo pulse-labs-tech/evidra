@@ -3,16 +3,26 @@
 import { useMessages } from '@evidra/i18n';
 import { Icon } from '@evidra/ui';
 import { captureMessages } from '../messages/capture';
+import { useMainLanguage, useSpokenIn } from '../shell/use-spoken-in';
 import type { CaptureMethod } from './capture-machine';
 
 /** On-device stages, each complete once progress passes `at`. */
 const deviceStages = (
   method: CaptureMethod,
-  t: { uploadRead: string; recordingSaved: string; modelLoaded: string; transcribing: string },
+  t: {
+    uploadRead: string;
+    recordingSaved: string;
+    modelLoaded: string;
+    listening: string;
+    transcribing: (spokenIn: string) => string;
+  },
+  { spokenIn, listens }: { spokenIn: string; listens: boolean },
 ) => [
   { label: method === 'upload' ? t.uploadRead : t.recordingSaved, at: 2 },
   { label: t.modelLoaded, at: 5 },
-  { label: t.transcribing, at: 100 },
+  // with no main language chosen the recording is listened to for the languages spoken first
+  ...(listens ? [{ label: t.listening, at: 10 }] : []),
+  { label: t.transcribing(spokenIn), at: 100 },
 ];
 
 type StageState = 'complete' | 'active' | 'queued' | 'notConnected';
@@ -40,10 +50,12 @@ export function ProcessingStages({
   progress: number;
 }) {
   const t = useMessages(captureMessages).stages;
+  const spokenIn = useSpokenIn();
+  const listens = useMainLanguage() === 'auto';
   return (
     <>
       <ol>
-        {deviceStages(method, t).map(({ label, at }, i, stages) => {
+        {deviceStages(method, t, { spokenIn, listens }).map(({ label, at }, i, stages) => {
           const before = stages[i - 1]?.at ?? 0;
           const state = progress >= at ? 'complete' : progress >= before ? 'active' : 'queued';
           return <Stage key={at} label={label} state={state} />;

@@ -10,6 +10,7 @@ import {
   decodeThreads,
   dropFabricated,
   gigabytes,
+  LISTEN,
   memoryNeeded,
   redecodeAttempts,
   suppressedSeconds,
@@ -85,6 +86,8 @@ export function createTranscriptionService({
       const worker = (child ??= spawn());
       let heard: TranscriptResult['spans'] = [];
       let recovered = 0;
+      /** seconds heard in another language and transcribed in it, by language */
+      const other = new Map<string, number>();
       let loadMs = 0;
       // where the job had got to: a worker that dies says nothing, and this is what tells the model load from the decode
       let stage = 'loading the model';
@@ -133,9 +136,24 @@ export function createTranscriptionService({
             break;
           case 'redone':
             heard = applyRedecoded(heard, message.redone);
-            recovered = message.redone
-              .filter((r) => r.segments.length)
-              .reduce((n, r) => n + r.stretch.end - r.stretch.start, 0);
+            for (const { stretch, segments } of message.redone) {
+              if (!segments.length) continue;
+              // a stretch with a language of its own was in another one; the rest were lost and heard again
+              if (stretch.language) {
+                other.set(
+                  stretch.language,
+                  (other.get(stretch.language) ?? 0) + stretch.end - stretch.start,
+                );
+              } else recovered += stretch.end - stretch.start;
+            }
+            break;
+          case 'listening':
+            stage = `listening for the languages spoken, ${message.percent}% done`;
+            job.onProgress({
+              phase: 'listening',
+              position: (durationSeconds * message.percent) / 100,
+              duration: durationSeconds,
+            });
             break;
           case 'progress':
             stage = `transcribing, ${message.percent}% done`;
@@ -171,6 +189,9 @@ export function createTranscriptionService({
               timing,
               suppressedSeconds: suppressed,
               recoveredSeconds: Math.round(recovered),
+              otherLanguages: [...other]
+                .map(([language, seconds]) => ({ language, seconds: Math.round(seconds) }))
+                .toSorted((a, b) => b.seconds - a.seconds),
             });
             break;
           }
@@ -196,6 +217,8 @@ export function createTranscriptionService({
         ...(job.fileKey && { fileKey: job.fileKey.toString('base64') }),
         options: transcribeOptions(job.language),
         attempts: redecodeAttempts(job.subLanguage),
+        // no main language chosen: the languages spoken are listened for, and each is decoded in its own
+        ...(job.language === 'auto' && { listen: LISTEN }),
       };
       worker.postMessage(request);
     });
