@@ -1,0 +1,13 @@
+{
+  "name": "Evidra",
+  "short_name": "Evidra",
+  "description": "Record a meeting on your computer and keep every passage with the moment it was said.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f6f3",
+  "theme_color": "#f6f6f3",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
