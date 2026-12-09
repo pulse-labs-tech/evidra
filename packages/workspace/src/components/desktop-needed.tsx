@@ -1,5 +1,5 @@
-// What starting a meeting shows where nothing can be recorded (the browser):
-// capture happens on the computer, so the way to the desktop app for this one.
+// What New meeting shows where nothing can be recorded (the browser): capture
+// happens on the computer, so the way to the desktop app for this one.
 
 import { DESKTOP_LATEST_URL, desktopDownload, detectDesktopOs } from '@evidra/core';
 import { useLocale, useMessages } from '@evidra/i18n';
@@ -17,9 +17,8 @@ export function DesktopNeeded() {
     locale,
   );
   return (
-    <div className="mx-auto max-w-md py-10">
-      <h1 className="text-2xl font-semibold tracking-[-0.03em]">{t.title}</h1>
-      <p className="mt-4 text-sm leading-6">{t.needsApp}</p>
+    <div>
+      <p className="text-sm leading-6">{t.needsApp}</p>
       <p className="mt-3 text-sm leading-6 text-secondary">{t.browserNote}</p>
       <a
         href={download.url}

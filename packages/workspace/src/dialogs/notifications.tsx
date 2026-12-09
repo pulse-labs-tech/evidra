@@ -22,6 +22,7 @@ export function useNotifications(): Notice[] {
   const common = useMessages(commonMessages);
   const services = useServices();
   const navigate = useNavigate();
+  const { openDialog } = useUiActions();
   const capture = useCaptureStatus();
   const result = useCaptureResult();
   const { data: actionItems } = useSuspenseQuery(queries.actionItems(services));
@@ -45,7 +46,7 @@ export function useNotifications(): Notice[] {
       id: `failed:${capture.title}`,
       text: t.needsAttention(capture.title || common.yourMeeting),
       icon: 'warning',
-      go: () => navigate({ to: '/capture/live' }),
+      go: () => Promise.resolve(openDialog({ id: 'processing' })),
     },
     open > 0 &&
       openIn && {

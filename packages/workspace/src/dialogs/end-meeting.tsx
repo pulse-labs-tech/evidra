@@ -1,5 +1,6 @@
 import { useMessages } from '@evidra/i18n';
 import { Button } from '@evidra/ui';
+import { useNavigate } from '@tanstack/react-router';
 import { useCaptureSend, useCaptureStatus } from '../capture/capture-context';
 import { commonMessages } from '../messages/common';
 import { dialogMessages } from '../messages/dialogs';
@@ -10,7 +11,8 @@ export function EndMeetingDialog() {
   const common = useMessages(commonMessages);
   const { title } = useCaptureStatus();
   const send = useCaptureSend();
-  const { closeDialog } = useUiActions();
+  const { closeDialog, openDialog } = useUiActions();
+  const navigate = useNavigate();
   return (
     <>
       <p className="text-sm leading-7 text-secondary">{t.body(title || common.untitledMeeting)}</p>
@@ -19,9 +21,10 @@ export function EndMeetingDialog() {
         <Button
           variant="danger"
           onClick={() => {
-            // the session screen behind turns the pill into the transcription's progress
+            // the transcription runs in its dialog; the page behind it is Home
             send({ type: 'END' });
-            closeDialog();
+            openDialog({ id: 'processing' });
+            void navigate({ to: '/' });
           }}
         >
           {t.confirm}

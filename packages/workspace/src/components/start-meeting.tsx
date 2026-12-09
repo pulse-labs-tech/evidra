@@ -4,18 +4,20 @@
 
 import { desktopDownload, detectDesktopOs } from '@evidra/core';
 import { useLocale, useMessages } from '@evidra/i18n';
-import { buttonClass, chevronNudge, cn, Icon } from '@evidra/ui';
+import { Button, buttonClass, chevronNudge, cn, Icon } from '@evidra/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { speechModelQuery } from '../data/speech-model';
 import { homeMessages } from '../messages/home';
 import type { SpeechModel } from '../platform';
 import { useServices } from '../services';
+import { useUiActions } from '../shell/ui-state';
 
 export function StartActions() {
   const t = useMessages(homeMessages);
   const locale = useLocale();
   const { recorder } = useServices().platform;
+  const { openDialog } = useUiActions();
   if (!recorder) {
     const download = desktopDownload(
       detectDesktopOs(navigator.userAgent, navigator.maxTouchPoints),
@@ -35,14 +37,20 @@ export function StartActions() {
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Link to="/capture/live" className={buttonClass('primary')}>
-        <Icon name="mic" />
+      <Button
+        variant="primary"
+        icon="mic"
+        onClick={() => openDialog({ id: 'new-meeting', mode: 'record' })}
+      >
         {t.record}
-      </Link>
-      <Link to="/capture/live" search={{ mode: 'upload' }} className={buttonClass('secondary')}>
-        <Icon name="upload" />
+      </Button>
+      <Button
+        variant="secondary"
+        icon="upload"
+        onClick={() => openDialog({ id: 'new-meeting', mode: 'upload' })}
+      >
         {t.start.upload}
-      </Link>
+      </Button>
     </div>
   );
 }

@@ -1,37 +1,26 @@
-// Before capturing, in one of two ways (BR-SET-03):
+// The New meeting dialog's form, in one of two ways (BR-SET-03):
 // - Record: the checks (a microphone, the consent of the people recorded, the
 //   meeting's languages, which sound to record), an optional topic and
-//   online-meeting link, and the pill recording keeps in the same place: a
-//   grey dot at 00:00, "Import audio file", and "Start recording".
+//   online-meeting link, and "Start recording": the recording screen opens.
 // - Audio file: a file chosen or dropped (checked against the 1 GB limit
-//   before it is read), consent to transcribe it, the languages, a topic.
-// A file dropped anywhere on the setup opens the second. The capture actor
-// takes it from there, and the screen around this turns into the recording or
-// the transcription.
+//   before it is read), consent to transcribe it, the languages, a topic, and
+//   "Transcribe file": the transcription dialog takes this one's place.
+// A file dropped anywhere on the form opens the second.
 
 import { languageName } from '@evidra/core';
 import { useLocale, useMessages } from '@evidra/i18n';
-import {
-  Button,
-  buttonClass,
-  cn,
-  field,
-  Heading,
-  Icon,
-  Input,
-  Segmented,
-  Select,
-} from '@evidra/ui';
+import { Button, buttonClass, cn, field, Icon, Input, Segmented, Select } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { type DragEvent, type ReactNode, useRef, useState } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { type DragEvent, type FormEvent, type ReactNode, useRef, useState } from 'react';
 import { queries } from '../data/queries';
 import { captureMessages } from '../messages/capture';
+import { commonMessages } from '../messages/common';
 import { useServices } from '../services';
+import { useUiActions } from '../shell/ui-state';
 import { useSpokenIn } from '../shell/use-spoken-in';
 import { CaptureContext } from './capture-context';
 import type { CaptureRecorder } from './capture-machine';
-import { FloatingBar, pillClass } from './recording-controls';
 import { useMicrophone } from './use-microphone';
 
 export type SetupMode = 'record' | 'upload';
@@ -100,24 +89,24 @@ function Consent({
   );
 }
 
-export function SetupView({
+export function SetupForm({
   recorder,
   prefill,
-  mode,
-  onMode,
 }: {
   recorder: CaptureRecorder;
-  prefill: { title?: string; url?: string };
-  mode: SetupMode;
-  onMode: (mode: SetupMode) => void;
+  prefill: { mode?: SetupMode; title?: string; url?: string };
 }) {
   const t = useMessages(captureMessages).setup;
+  const common = useMessages(commonMessages);
   const locale = useLocale();
   const spokenIn = useSpokenIn();
   const services = useServices();
   const { data: profile } = useSuspenseQuery(queries.profile(services));
   const actor = CaptureContext.useActorRef();
+  const { closeDialog, openDialog } = useUiActions();
+  const navigate = useNavigate();
   const mic = useMicrophone();
+  const [mode, setMode] = useState<SetupMode>(prefill.mode ?? 'record');
   const [title, setTitle] = useState(prefill.title ?? '');
   const [url, setUrl] = useState(prefill.url ?? '');
   const [systemAudio, setSystemAudio] = useState(true);
@@ -147,7 +136,14 @@ export function SetupView({
     ? new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(file.size / 1024 ** 2)
     : '';
 
-  const start = () => {
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (shown === 'upload') {
+      if (!file || !fileConsent) return;
+      actor.send({ type: 'START', title: title.trim() || fileTitle(file), method: 'upload', file });
+      openDialog({ id: 'processing' });
+      return;
+    }
     if (!canRecord) return;
     const join = link.startsWith('https://');
     actor.send({
@@ -158,11 +154,8 @@ export function SetupView({
     });
     // joining: the meeting opens in the browser while this computer records
     if (join) window.open(link, '_blank', 'noopener,noreferrer');
-  };
-
-  const transcribe = () => {
-    if (!file || !fileConsent) return;
-    actor.send({ type: 'START', title: title.trim() || fileTitle(file), method: 'upload', file });
+    closeDialog();
+    void navigate({ to: '/capture/live' });
   };
 
   /** A chosen or dropped file: kept (not started) until consent is given. */
@@ -171,7 +164,7 @@ export function SetupView({
     const fits = chosen.size <= MAX_FILE_BYTES;
     setFile(fits ? chosen : null);
     setTooLarge(!fits);
-    if (shown !== 'upload') onMode('upload');
+    setMode('upload');
   };
   const choose = () => fileInput.current?.click();
 
@@ -196,7 +189,7 @@ export function SetupView({
     : {};
 
   const topic = (
-    <label className="mt-6 block text-sm font-medium">
+    <label className="mt-5 block text-sm font-medium">
       {t.topic}
       <Input
         className="mt-2 w-full"
@@ -212,6 +205,7 @@ export function SetupView({
       <span className="truncate">{languages}</span>
       <Link
         to="/settings"
+        onClick={closeDialog}
         className={cn(buttonClass(), '-my-2 -mr-2 min-h-9 shrink-0 px-2 text-xs text-ink')}
       >
         {t.change}
@@ -220,198 +214,159 @@ export function SetupView({
   );
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col" {...dropProps}>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
-        <div className="mx-auto max-w-md pb-32 pt-8">
-          {canRecordHere && canImport && (
-            <div className="mb-6">
-              <Segmented
-                label={t.modeLabel}
-                value={shown}
-                onChange={(value) => onMode(value === 'upload' ? 'upload' : 'record')}
-                options={[
-                  { value: 'record', label: t.modes.record, icon: 'mic' },
-                  { value: 'upload', label: t.modes.upload, icon: 'upload' },
-                ]}
-              />
-            </div>
-          )}
-          {shown === 'record' ? (
-            <>
-              <Heading level={1}>{t.title}</Heading>
-              <p className="mt-2 text-sm leading-6 text-secondary">{t.body(spokenIn)}</p>
-              <h2 className="mb-2 mt-6 text-xs font-medium text-secondary">{t.checks}</h2>
-              <div className="space-y-2">
-                <Check
-                  state={mic === 'found' ? 'ok' : mic === 'missing' ? 'problem' : 'open'}
-                  label={t.microphone}
-                >
-                  {t.mic[mic]}
-                </Check>
-                <Consent
-                  label={t.consentLabel}
-                  body={t.consent}
-                  checked={consent}
-                  onChange={setConsent}
-                />
-                {languagesCheck}
-                {recorder.systemAudio && (
-                  <Check state="open" label={t.audio}>
-                    <Select
-                      aria-label={t.audio}
-                      className={cn(field, '-my-1 min-h-9 max-w-52 text-xs')}
-                      value={systemAudio ? 'both' : 'mic'}
-                      onChange={(e) => setSystemAudio(e.target.value === 'both')}
-                    >
-                      <option value="both">{t.audioBoth}</option>
-                      <option value="mic">{t.audioMic}</option>
-                    </Select>
-                  </Check>
-                )}
-              </div>
-              {topic}
-              <label className="mt-4 block text-sm font-medium">
-                {t.link}
-                <Input
-                  type="url"
-                  inputMode="url"
-                  pattern="https://.*"
-                  className="mt-2 w-full"
-                  placeholder="https://meet.google.com/…"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                />
-                <span className="mt-1.5 block text-xs font-normal text-secondary">
-                  {t.linkHint}
-                </span>
-              </label>
-              {canImport && <p className="mt-6 text-xs leading-5 text-secondary">{t.fileHint}</p>}
-              {!canRecord && (
-                <p role="status" className="mt-4 text-sm text-secondary">
-                  {consent ? t.needsMic : t.needsConsent}
-                </p>
-              )}
-            </>
-          ) : (
-            <>
-              <Heading level={1}>{t.uploadTitle}</Heading>
-              <p className="mt-2 text-sm leading-6 text-secondary">{t.uploadBody(spokenIn)}</p>
-              <div className="mt-6">
-                {file ? (
-                  <div className="flex min-h-16 items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
-                    <Icon name="file" className="h-5 w-5 shrink-0 text-secondary" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium" title={file.name}>
-                        {file.name}
-                      </span>
-                      <span className="block text-xs text-secondary">{t.fileSize(size)}</span>
-                    </span>
-                    <Button variant="secondary" className="shrink-0" onClick={choose}>
-                      {t.changeFile}
-                    </Button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={choose}
-                    className={cn(
-                      'flex w-full flex-col items-center gap-1 rounded-lg border border-dashed px-4 py-8 text-center text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface motion-reduce:transition-none',
-                      dragging
-                        ? 'border-action bg-accent-subtle text-accent'
-                        : 'border-line-strong bg-surface hover:bg-subtle active:bg-subtle',
-                    )}
-                  >
-                    <Icon name="upload" className="mb-1 h-6 w-6" />
-                    <span className="font-medium">{t.chooseFile}</span>
-                    <span className={dragging ? undefined : 'text-secondary'}>{t.dropHere}</span>
-                    <span className="mt-2 text-xs text-secondary">{t.formats}</span>
-                  </button>
-                )}
-                {tooLarge && (
-                  <p role="alert" className="mt-2 text-sm text-danger">
-                    {t.tooLarge}
-                  </p>
-                )}
-              </div>
-              <h2 className="mb-2 mt-6 text-xs font-medium text-secondary">{t.checks}</h2>
-              <div className="space-y-2">
-                <Consent
-                  label={t.uploadConsentLabel}
-                  body={t.uploadConsent}
-                  checked={fileConsent}
-                  onChange={setFileConsent}
-                />
-                {languagesCheck}
-              </div>
-              {topic}
-              {!canTranscribe && (
-                <p role="status" className="mt-4 text-sm text-secondary">
-                  {file ? t.needsUploadConsent : t.needsFile}
-                </p>
-              )}
-            </>
-          )}
-          <input
-            ref={fileInput}
-            type="file"
-            accept="audio/*,video/*"
-            hidden
-            onChange={(e) => {
-              pick(e.target.files?.[0]);
-              e.target.value = '';
-            }}
+    <form onSubmit={submit} className="relative" {...dropProps}>
+      {canRecordHere && canImport && (
+        <div className="mb-5">
+          <Segmented
+            label={t.modeLabel}
+            value={shown}
+            onChange={(value) => setMode(value === 'upload' ? 'upload' : 'record')}
+            options={[
+              { value: 'record', label: t.modes.record, icon: 'mic' },
+              { value: 'upload', label: t.modes.upload, icon: 'upload' },
+            ]}
           />
         </div>
+      )}
+      {shown === 'record' ? (
+        <>
+          <p className="text-sm leading-6 text-secondary">{t.body(spokenIn)}</p>
+          <h3 className="mb-2 mt-5 text-xs font-medium text-secondary">{t.checks}</h3>
+          <div className="space-y-2">
+            <Check
+              state={mic === 'found' ? 'ok' : mic === 'missing' ? 'problem' : 'open'}
+              label={t.microphone}
+            >
+              {t.mic[mic]}
+            </Check>
+            <Consent
+              label={t.consentLabel}
+              body={t.consent}
+              checked={consent}
+              onChange={setConsent}
+            />
+            {languagesCheck}
+            {recorder.systemAudio && (
+              <Check state="open" label={t.audio}>
+                <Select
+                  aria-label={t.audio}
+                  className={cn(field, '-my-1 min-h-9 max-w-52 text-xs')}
+                  value={systemAudio ? 'both' : 'mic'}
+                  onChange={(e) => setSystemAudio(e.target.value === 'both')}
+                >
+                  <option value="both">{t.audioBoth}</option>
+                  <option value="mic">{t.audioMic}</option>
+                </Select>
+              </Check>
+            )}
+          </div>
+          {topic}
+          <label className="mt-4 block text-sm font-medium">
+            {t.link}
+            <Input
+              type="url"
+              inputMode="url"
+              pattern="https://.*"
+              className="mt-2 w-full"
+              placeholder="https://meet.google.com/…"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+            <span className="mt-1.5 block text-xs font-normal text-secondary">{t.linkHint}</span>
+          </label>
+          {canImport && <p className="mt-5 text-xs leading-5 text-secondary">{t.fileHint}</p>}
+        </>
+      ) : (
+        <>
+          <p className="text-sm leading-6 text-secondary">{t.uploadBody(spokenIn)}</p>
+          <div className="mt-5">
+            {file ? (
+              <div className="flex min-h-16 items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
+                <Icon name="file" className="h-5 w-5 shrink-0 text-secondary" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium" title={file.name}>
+                    {file.name}
+                  </span>
+                  <span className="block text-xs text-secondary">{t.fileSize(size)}</span>
+                </span>
+                <Button variant="secondary" className="shrink-0" onClick={choose}>
+                  {t.changeFile}
+                </Button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={choose}
+                className={cn(
+                  'flex w-full flex-col items-center gap-1 rounded-lg border border-dashed px-4 py-8 text-center text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface motion-reduce:transition-none',
+                  dragging
+                    ? 'border-action bg-accent-subtle text-accent'
+                    : 'border-line-strong bg-surface hover:bg-subtle active:bg-subtle',
+                )}
+              >
+                <Icon name="upload" className="mb-1 h-6 w-6" />
+                <span className="font-medium">{t.chooseFile}</span>
+                <span className={dragging ? undefined : 'text-secondary'}>{t.dropHere}</span>
+                <span className="mt-2 text-xs text-secondary">{t.formats}</span>
+              </button>
+            )}
+            {tooLarge && (
+              <p role="alert" className="mt-2 text-sm text-danger">
+                {t.tooLarge}
+              </p>
+            )}
+          </div>
+          <h3 className="mb-2 mt-5 text-xs font-medium text-secondary">{t.checks}</h3>
+          <div className="space-y-2">
+            <Consent
+              label={t.uploadConsentLabel}
+              body={t.uploadConsent}
+              checked={fileConsent}
+              onChange={setFileConsent}
+            />
+            {languagesCheck}
+          </div>
+          {topic}
+        </>
+      )}
+      <input
+        ref={fileInput}
+        type="file"
+        accept="audio/*,video/*"
+        hidden
+        onChange={(e) => {
+          pick(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+      {/* what still holds the button back */}
+      <p role="status" className="mt-5 min-h-5 text-sm text-secondary">
+        {shown === 'record'
+          ? !canRecord && (consent ? t.needsMic : t.needsConsent)
+          : !canTranscribe && (file ? t.needsUploadConsent : t.needsFile)}
+      </p>
+      <div className="mt-3 flex flex-wrap justify-end gap-3">
+        <Button onClick={closeDialog}>{common.cancel}</Button>
+        {shown === 'record' ? (
+          <Button type="submit" variant="primary" icon="mic" disabled={!canRecord}>
+            {t.start}
+          </Button>
+        ) : (
+          <Button type="submit" variant="primary" icon="file" disabled={!canTranscribe}>
+            {t.transcribe}
+          </Button>
+        )}
       </div>
-      {/* a file held over the setup: where it will go */}
+      {/* a file held over the record form: where it will go */}
       {dragging && shown === 'record' && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-3 z-20 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-action bg-accent-subtle text-sm font-medium text-accent"
+          className="pointer-events-none absolute -inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-action bg-accent-subtle text-sm font-medium text-accent"
         >
           <Icon name="upload" className="h-6 w-6" />
           {t.uploadTitle}
         </div>
       )}
-      <FloatingBar>
-        {shown === 'record' ? (
-          <div className={pillClass}>
-            <span className="flex min-h-11 items-center gap-2.5 rounded-full bg-subtle px-3.5 text-secondary">
-              <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-current" />
-              <span className="font-mono text-sm font-semibold tabular-nums">00:00</span>
-            </span>
-            {canImport && (
-              <Button variant="secondary" icon="upload" className="rounded-full" onClick={choose}>
-                {t.importFile}
-              </Button>
-            )}
-            <Button
-              variant="primary"
-              icon="mic"
-              className="rounded-full px-4"
-              disabled={!canRecord}
-              onClick={start}
-            >
-              {t.start}
-            </Button>
-          </div>
-        ) : (
-          <div className={pillClass}>
-            <Button variant="secondary" icon="upload" className="rounded-full" onClick={choose}>
-              {file ? t.changeFile : t.chooseFile}
-            </Button>
-            <Button
-              variant="primary"
-              icon="file"
-              className="rounded-full px-4"
-              disabled={!canTranscribe}
-              onClick={transcribe}
-            >
-              {t.transcribe}
-            </Button>
-          </div>
-        )}
-      </FloatingBar>
-    </div>
+    </form>
   );
 }

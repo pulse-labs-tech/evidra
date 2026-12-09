@@ -1,5 +1,5 @@
-// The on-device processing steps, as far as they have come (the progress card
-// under them carries the bar and the percentage).
+// The on-device processing steps, as far as they have come (the transcription
+// dialog above them carries the bar and the percentage).
 
 import { useMessages } from '@evidra/i18n';
 import { Icon } from '@evidra/ui';

@@ -10,6 +10,7 @@ import { commonMessages } from '../messages/common';
 import { notifyMessages } from '../messages/notify';
 import { useServices } from '../services';
 import { notifyIfAway } from '../shell/notify';
+import { useUiActions } from '../shell/ui-state';
 import { cancelled } from './capture-machine';
 import { CaptureContext } from './capture-context';
 
@@ -17,6 +18,7 @@ export function NotifyWhenDone() {
   const { platform } = useServices();
   const actor = CaptureContext.useActorRef();
   const router = useRouter();
+  const { openDialog } = useUiActions();
 
   useEffect(() => {
     const notifier = platform.notifier;
@@ -42,12 +44,12 @@ export function NotifyWhenDone() {
           notifier,
           'attention',
           { title: t.title, body: t.body(meeting), tag: `failed:${meeting}` },
-          () => void router.navigate({ to: '/capture/live' }),
+          () => openDialog({ id: 'processing' }),
         );
       }
     });
     return () => subscription.unsubscribe();
-  }, [actor, platform, router]);
+  }, [actor, platform, router, openDialog]);
 
   return null;
 }

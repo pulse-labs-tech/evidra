@@ -1,19 +1,19 @@
-// A meeting link from the browser extension opens the session screen with the
+// A meeting link from the browser extension opens "New meeting" with the
 // meeting that is open in the browser filled in (desktop only). During a
-// recording or a transcription that screen shows it instead.
+// recording or a transcription that dialog points to it instead.
 
-import { useNavigate } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useServices } from '../services';
+import { useUiActions } from './ui-state';
 
 export function MeetingLinkOpener() {
   const { platform } = useServices();
-  const navigate = useNavigate();
+  const { openDialog } = useUiActions();
   useEffect(() => {
     const link = platform.meetingLink;
     if (!link) return;
     const open = ({ title, url }: { title?: string; url?: string }) =>
-      void navigate({ to: '/capture/live', search: { title, url } });
+      openDialog({ id: 'new-meeting', mode: 'record', title, url });
     let active = true;
     void link.take().then((first) => {
       if (active && first) open(first);
@@ -23,6 +23,6 @@ export function MeetingLinkOpener() {
       active = false;
       unsubscribe();
     };
-  }, [platform, navigate]);
+  }, [platform, openDialog]);
   return null;
 }

@@ -1,7 +1,8 @@
-// Words of capture: the session screen (getting ready, recording, transcribing),
-// its controls, the processing stages, the moments written to the meeting's
-// activity, and the reasons a capture fails (said where the failure happens, so
-// they are written in the language in use at that moment).
+// Words of capture: the New meeting dialog (getting ready), the recording
+// screen and its controls, the transcription dialog and its stages, the
+// moments written to the meeting's activity, and the reasons a capture fails
+// (said where the failure happens, so they are written in the language in use
+// at that moment).
 
 import { defineMessages } from '@evidra/i18n';
 
@@ -11,7 +12,6 @@ export const captureMessages = defineMessages(
     cancelled: 'Transcription stopped.',
     couldNotStart: 'Recording could not start',
     setup: {
-      title: 'Start a meeting',
       /** `spokenIn`: "in Vietnamese", or "in every language spoken" when no main language is chosen */
       body: (spokenIn: string) =>
         `Evidra records on this computer. When you stop, Evidra Voice writes the transcript ${spokenIn} here, with the time of every passage. Nothing is uploaded.`,
@@ -57,7 +57,11 @@ export const captureMessages = defineMessages(
       transcribe: 'Transcribe file',
       needsConsent: 'Confirm consent to start.',
       needsMic: 'Connect a microphone to record.',
-      importFile: 'Import audio file',
+      busyRecording: (title: string) =>
+        `“${title}” is still being recorded. End it before you start another meeting.`,
+      busyTranscribing: (title: string) =>
+        `“${title}” is being transcribed. Start the next meeting when it is done, or stop it.`,
+      viewProgress: 'View progress',
       start: 'Start recording',
       needsApp:
         'Recording and transcribing happen on your computer, so they need the Evidra desktop app.',
@@ -97,7 +101,15 @@ export const captureMessages = defineMessages(
     processing: {
       label: 'Transcription progress',
       title: 'Transcribing on this device',
-      body: 'Evidra Voice writes the transcript on this computer; it takes about as long as the recording. You can leave this page: Evidra tells you when it is done.',
+      working: (title: string) =>
+        `Evidra Voice is transcribing ${title ? `“${title}”` : 'the meeting'} on this computer; it takes about as long as the recording. Nothing is uploaded. You can close this: it keeps working, and Evidra tells you when it is done.`,
+      ready: 'Your transcript is ready',
+      timing: (audio: string, took: string) =>
+        `Transcribed ${audio} of audio in ${took} on this device.`,
+      madeHere: 'Made on this device. Nothing was uploaded.',
+      openTranscript: 'Open transcript',
+      background: 'Continue in background',
+      idle: 'Nothing is being transcribed.',
       stop: 'Stop',
       retryUpload: 'Try again once the problem is fixed, or discard this upload.',
       retryRecording: 'The recording is kept on this device until you try again or discard it.',
@@ -137,7 +149,6 @@ export const captureMessages = defineMessages(
       cancelled: 'Đã dừng chép lời.',
       couldNotStart: 'Không bắt đầu ghi âm được',
       setup: {
-        title: 'Bắt đầu cuộc họp',
         body: (spokenIn) =>
           `Evidra ghi âm ngay trên máy tính này. Khi bạn dừng, Evidra Voice chép lời ${spokenIn} tại đây, kèm mốc thời gian của từng đoạn. Không có gì được tải lên.`,
         checks: 'Trước khi bắt đầu',
@@ -180,7 +191,11 @@ export const captureMessages = defineMessages(
         transcribe: 'Chép lời file',
         needsConsent: 'Xác nhận đồng ý để bắt đầu.',
         needsMic: 'Hãy cắm micro để ghi âm.',
-        importFile: 'Nhập file audio',
+        busyRecording: (title) =>
+          `“${title}” vẫn đang được ghi âm. Hãy kết thúc trước khi bắt đầu cuộc họp khác.`,
+        busyTranscribing: (title) =>
+          `“${title}” đang được chép lời. Hãy bắt đầu cuộc họp tiếp theo khi xong, hoặc dừng lại.`,
+        viewProgress: 'Xem tiến độ',
         start: 'Bắt đầu ghi',
         needsApp:
           'Việc ghi âm và chép lời diễn ra trên máy tính của bạn, nên cần ứng dụng Evidra cho máy tính.',
@@ -218,7 +233,14 @@ export const captureMessages = defineMessages(
       processing: {
         label: 'Tiến độ chép lời',
         title: 'Đang chép lời trên thiết bị này',
-        body: 'Evidra Voice chép lời ngay trên máy tính này, mất xấp xỉ bằng thời lượng bản ghi. Bạn có thể rời trang này: Evidra sẽ báo khi xong.',
+        working: (title) =>
+          `Evidra Voice đang chép lời ${title ? `“${title}”` : 'cuộc họp'} ngay trên máy tính này, mất xấp xỉ bằng thời lượng bản ghi. Không có gì được tải lên. Bạn có thể đóng hộp thoại này: việc chép lời vẫn chạy và Evidra sẽ báo khi xong.`,
+        ready: 'Bản chép lời của bạn đã sẵn sàng',
+        timing: (audio, took) => `Đã chép ${audio} âm thanh trong ${took} ngay trên thiết bị này.`,
+        madeHere: 'Được tạo trên thiết bị này. Không có gì được tải lên.',
+        openTranscript: 'Mở bản chép lời',
+        background: 'Tiếp tục chạy nền',
+        idle: 'Không có gì đang được chép lời.',
         stop: 'Dừng',
         retryUpload: 'Hãy thử lại khi sự cố đã được khắc phục, hoặc bỏ tệp tải lên này.',
         retryRecording: 'Bản ghi âm được giữ trên thiết bị này cho tới khi bạn thử lại hoặc bỏ nó.',
