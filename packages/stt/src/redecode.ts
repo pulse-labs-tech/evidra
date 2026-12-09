@@ -11,8 +11,11 @@
 import { isFabricated, type TimedText } from './guard.ts';
 import {
   foreignStretches,
+  isSpokenIn,
   languageMap,
+  LISTEN,
   listenTo,
+  stretchRanges,
   type Listen,
   type Listener,
 } from './multilingual.ts';
@@ -133,6 +136,10 @@ export function confidenceOf(segments: readonly Heard[]): number {
  * decoder was surest of (with `firstHealthy`: the first healthy one, and no more tries). A stretch
  * nothing healthy came back for has no segments (the first pass's stay as they were). The segments
  * are in the times of the whole recording.
+ *
+ * An attempt in a language of its own is made only where `spokenIn` says the stretch is in that
+ * language (asked once per stretch and language): whisper asked for English on Vietnamese speech
+ * writes a fluent translation, healthy by every measure here, and a translation is not what was said.
  */
 export async function redecode({
   samples,
@@ -140,6 +147,7 @@ export async function redecode({
   stretches,
   attempts,
   decode,
+  spokenIn,
   firstHealthy = false,
   signal,
 }: {
@@ -148,6 +156,7 @@ export async function redecode({
   stretches: readonly Stretch[];
   attempts: readonly Attempt[];
   decode: DecodeClip;
+  spokenIn?: (stretch: Stretch, language: string) => Promise<boolean>;
   firstHealthy?: boolean;
   signal?: { aborted: boolean };
 }): Promise<{ stretch: Stretch; segments: Heard[] }[]> {
@@ -156,8 +165,14 @@ export async function redecode({
   for (const stretch of stretches) {
     let best: Heard[] = [];
     let bestConfidence = 0;
+    const heardIn = new Map<string, boolean>();
     for (const attempt of attempts) {
       if (signal?.aborted) return result;
+      if (attempt.language && spokenIn) {
+        if (!heardIn.has(attempt.language))
+          heardIn.set(attempt.language, await spokenIn(stretch, attempt.language));
+        if (!heardIn.get(attempt.language)) continue;
+      }
       const from = Math.max(0, stretch.start - attempt.before);
       const to = Math.min(seconds, stretch.end);
       const clip = samples.subarray(Math.floor(from * sampleRate), Math.ceil(to * sampleRate));
@@ -292,6 +307,17 @@ export async function transcribeWithRetry<
     );
     return clipHeard;
   };
+  // a lost stretch is decoded in another language only where that language was heard; with no ear
+  // to ask, never (a hole is better than a translation)
+  const spokenIn = async (stretch: Stretch, other: string) =>
+    other === stats.language ||
+    (!!engine.detectLanguages &&
+      isSpokenIn(
+        await engine.detectLanguages(samples, stretchRanges(stretch), {
+          audioCtx: listen?.audioCtx ?? LISTEN.audioCtx,
+        }),
+        other,
+      ));
   // what was spoken in another language is decoded in it; a line the first pass lost inside such a
   // stretch is not decoded a second time
   const foreign = signal?.aborted ? [] : foreignStretches(runs, heard);
@@ -317,6 +343,7 @@ export async function transcribeWithRetry<
           sampleRate,
           stretches: lost,
           attempts,
+          spokenIn,
           signal,
           decode: (clip, forLanguage) => decode(clip, forLanguage),
         })

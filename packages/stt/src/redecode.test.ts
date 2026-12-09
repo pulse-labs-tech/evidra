@@ -138,6 +138,28 @@ describe('redecode', () => {
     expect(result[0]!.segments).toEqual([]);
   });
 
+  it('tries another language only where that language was heard, asking once per stretch', async () => {
+    const asked: string[] = [];
+    const tried: (string | undefined)[] = [];
+    const result = await redecode({
+      samples,
+      sampleRate,
+      stretches: [{ start: 30, end: 60 }],
+      attempts: [{ before: 0 }, { before: 6, language: 'en' }, { before: 12, language: 'en' }],
+      spokenIn: async (_stretch, language) => {
+        asked.push(language);
+        return false; // Vietnamese speech: English would be a translation of it
+      },
+      decode: async (_clip, language) => {
+        tried.push(language);
+        return [seg(0, 30, 'Hãy subscribe cho kênh Ghiền Mì Gõ')];
+      },
+    });
+    expect(asked).toEqual(['en']);
+    expect(tried).toEqual([undefined]);
+    expect(result[0]!.segments).toEqual([]);
+  });
+
   it('stops when told to', async () => {
     const signal = { aborted: false };
     let calls = 0;
@@ -236,6 +258,43 @@ describe('transcribeWithRetry', () => {
       [30, 60],
     ]);
     expect(redone).toHaveLength(1);
+  });
+
+  it('decodes a lost stretch in the second language only where the stretch was heard in it', async () => {
+    const run = async (heardAs: string | undefined) => {
+      const heard = {
+        ...engine(),
+        ...(heardAs && {
+          detectLanguages: async (_samples: Float32Array, ranges: [number, number][]) =>
+            ranges.map(([start, end]) => ({
+              start,
+              end,
+              language: heardAs,
+              probability: 0.9,
+              second: 'vi',
+              secondProbability: 0.05,
+              ms: 1,
+            })),
+        }),
+      };
+      // the Vietnamese try comes back with the outro again; only English could fill the stretch
+      const vietnamese = heard.transcribe;
+      heard.transcribe = async (clip, options, onSegment, onProgress) =>
+        heard.calls.length && options.language !== 'en'
+          ? (heard.calls.push({ seconds: 0, language: options.language }), { language: 'vi' })
+          : vietnamese(clip, options, onSegment, onProgress);
+      await transcribeWithRetry({
+        engine: heard,
+        samples,
+        sampleRate,
+        options: { language: 'vi' },
+        attempts: [{ before: 8 }, { before: 8, language: 'en' }],
+      });
+      return heard.calls.map((c) => c.language);
+    };
+    expect(await run('vi')).toEqual(['vi', 'vi']);
+    expect(await run(undefined)).toEqual(['vi', 'vi']);
+    expect(await run('en')).toEqual(['vi', 'vi', 'en']);
   });
 
   it('makes a single pass when there is nothing to try', async () => {

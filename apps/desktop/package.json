@@ -1,6 +1,6 @@
 {
   "name": "@evidra/desktop",
-  "version": "0.9.11",
+  "version": "0.9.12",
   "private": true,
   "description": "Evidra desktop: the meeting workspace with on-device multilingual transcription.",
   "homepage": "https://evidra-beta.vercel.app",

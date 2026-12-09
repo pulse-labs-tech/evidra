@@ -158,3 +158,5 @@ Rủi ro thấy khi thử f16: lượt chép lại đoạn mất bằng ngôn ng
 trên lời **tiếng Việt** cho ra **bản dịch tiếng Anh** ("That's because Apple TV is now available…", đoạn 1100–1206 s,
 f16). Với q5_0 chưa thấy trên 4 đoạn thử và bản 20 phút của người dùng, nhưng không có gì chặn: một lượt thử ở ngôn
 ngữ khác phải được nghe xác nhận (probe) là ngôn ngữ đó trước khi được thế vào.
+Đã sửa (0.9.12): `redecode` hỏi `spokenIn` (probe 10 s, ctx 500 trên chính đoạn đó, `isSpokenIn`: ngôn ngữ đó
+p ≥ 0,6 trên ≥ nửa số giây) trước một lượt thử có `language` riêng; engine không có `detectLanguages` thì không thử.

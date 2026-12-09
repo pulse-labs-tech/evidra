@@ -180,3 +180,37 @@ export async function listenTo({
   }
   return heard;
 }
+
+/**
+ * The probes that hear a stretch: one per `length` seconds of it, the last moved back so it is not
+ * too short to name a language from. A stretch shorter than a probe gets one probe of its own size.
+ */
+export function stretchRanges(
+  { start, end }: { start: number; end: number },
+  length = LISTEN.length,
+): [number, number][] {
+  if (end - start <= length) return [[start, end]];
+  const ranges: [number, number][] = [];
+  for (let from = start; from < end; from += length) {
+    const to = Math.min(end, from + length);
+    ranges.push(to - from < MIN_PROBE_SECONDS ? [Math.max(start, to - length), to] : [from, to]);
+  }
+  return ranges;
+}
+
+/**
+ * Whether `language` is what the probes of a stretch heard: on at least half of the seconds probed,
+ * and as sure as a stretch has to be to be decoded in another language. Asked to decode speech in a
+ * language it is not in, whisper translates it (Vietnamese speech decoded as English came back as
+ * fluent English sentences): a second language is used only where it was heard.
+ */
+export function isSpokenIn(probes: readonly LanguageHeard[], language: string): boolean {
+  let heard = 0;
+  let total = 0;
+  for (const p of probes) {
+    total += p.end - p.start;
+    if (p.language === language && p.probability >= MIN_FOREIGN_PROBABILITY)
+      heard += p.end - p.start;
+  }
+  return total > 0 && heard * 2 >= total;
+}

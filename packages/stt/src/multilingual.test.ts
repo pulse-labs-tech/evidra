@@ -7,6 +7,8 @@ import {
   probeRanges,
   soundShare,
   type Listener,
+  isSpokenIn,
+  stretchRanges,
 } from './multilingual';
 
 const RATE = 1000;
@@ -183,5 +185,36 @@ describe('listenTo', () => {
     });
     expect(detectLanguages).toHaveBeenCalledTimes(1);
     expect(heard).toHaveLength(6);
+  });
+});
+
+describe('stretchRanges', () => {
+  it('hears a short stretch whole and a long one a probe at a time, none too short', () => {
+    expect(stretchRanges({ start: 30, end: 36 })).toEqual([[30, 36]]);
+    expect(stretchRanges({ start: 30, end: 52 })).toEqual([
+      [30, 40],
+      [40, 50],
+      [42, 52],
+    ]);
+  });
+});
+
+describe('isSpokenIn', () => {
+  const probe = (start: number, end: number, language: string, probability: number) => ({
+    start,
+    end,
+    language,
+    probability,
+    second: 'vi',
+    secondProbability: 0,
+    ms: 1,
+  });
+
+  it('needs the language, sure enough, on at least half of what was probed', () => {
+    expect(isSpokenIn([probe(0, 10, 'en', 0.9), probe(10, 20, 'vi', 0.7)], 'en')).toBe(true);
+    expect(isSpokenIn([probe(0, 10, 'en', 0.9), probe(10, 30, 'vi', 0.7)], 'en')).toBe(false);
+    // Vietnamese speech that whisper is unsure of is not English
+    expect(isSpokenIn([probe(0, 10, 'en', 0.5)], 'en')).toBe(false);
+    expect(isSpokenIn([], 'en')).toBe(false);
   });
 });
