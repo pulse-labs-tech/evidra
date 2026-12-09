@@ -39,7 +39,7 @@ export function StartActions() {
         <Icon name="mic" />
         {t.record}
       </Link>
-      <Link to="/capture/live" className={buttonClass('secondary')}>
+      <Link to="/capture/live" search={{ mode: 'upload' }} className={buttonClass('secondary')}>
         <Icon name="upload" />
         {t.start.upload}
       </Link>

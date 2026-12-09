@@ -49,6 +49,8 @@ export const liveRoute = createRoute({
   validateSearch: z.object({
     title: z.string().max(200).optional().catch(undefined),
     url: z.string().max(2000).optional().catch(undefined),
+    /** what the setup offers first: recording (the default) or an audio file */
+    mode: z.enum(['record', 'upload']).optional().catch(undefined),
   }),
   component: SessionScreen,
 });
@@ -81,6 +83,8 @@ function SessionScreen() {
       className={cn(
         'relative flex flex-col overflow-hidden rounded-lg border border-line bg-surface',
         sessionBox,
+        // no title above the setup on a phone: the box takes that room too
+        'h-[calc(100dvh-13rem)]',
       )}
     >
       {/* keyed: a new link from the extension fills the form in afresh */}
@@ -88,6 +92,14 @@ function SessionScreen() {
         key={`${search.title ?? ''}|${search.url ?? ''}`}
         recorder={recorder}
         prefill={search}
+        mode={search.mode ?? 'record'}
+        onMode={(mode) =>
+          void navigate({
+            to: '/capture/live',
+            search: (prev) => ({ ...prev, mode: mode === 'record' ? undefined : mode }),
+            replace: true,
+          })
+        }
       />
     </div>
   );
