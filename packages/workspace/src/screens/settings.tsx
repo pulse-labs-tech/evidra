@@ -4,6 +4,7 @@ import { Badge, Button, field, Heading, Input, Panel, Segmented, Select } from '
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute } from '@tanstack/react-router';
 import { useState } from 'react';
+import { NotificationsPanel } from '../components/notifications-panel';
 import { SpeechModelPanel } from '../components/speech-model-panel';
 import { TranscriptLanguages } from '../components/transcript-languages';
 import type { StorageEncryption } from '../platform';
@@ -77,6 +78,13 @@ function SettingsScreen() {
         <div className="space-y-5">
           {services.platform.speechModel && (
             <SpeechModelPanel model={services.platform.speechModel} />
+          )}
+          {services.platform.notifier && (
+            <NotificationsPanel
+              notifier={services.platform.notifier}
+              desktop={services.platform.kind === 'desktop'}
+              speechModel={!!services.platform.speechModel}
+            />
           )}
           <Panel className="p-6">
             <Heading>{t.language.title}</Heading>

@@ -6,6 +6,7 @@ import type { SubLanguage, TranscriptLanguage } from '@evidra/core';
 
 export const IPC = {
   saveFile: 'file:save',
+  focusWindow: 'window:focus',
   modelStatus: 'stt:model-status',
   modelDownload: 'stt:model-download',
   modelProgress: 'stt:model-progress',
@@ -143,6 +144,8 @@ export type DesktopApi = {
     setItem(key: string, value: string): void;
   };
   saveFile(name: string, content: string): Promise<'saved' | 'cancelled'>;
+  /** Brings the window forward: what a click on a notification does before it opens the page. */
+  focusWindow(): void;
   speechModel: {
     name: string;
     bytes: number;

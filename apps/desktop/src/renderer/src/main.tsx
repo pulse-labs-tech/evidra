@@ -1,6 +1,11 @@
 import { createLocalRepository, createTranscriptSearch, STORAGE_KEY } from '@evidra/core';
 import { bootLocale } from '@evidra/i18n';
-import { createWorkspaceRouter, defaultProfile, WorkspaceApp } from '@evidra/workspace';
+import {
+  createBrowserNotifier,
+  createWorkspaceRouter,
+  defaultProfile,
+  WorkspaceApp,
+} from '@evidra/workspace';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createProcessMeeting } from './capture/process-meeting';
@@ -41,6 +46,8 @@ const router = createWorkspaceRouter({
       kind: 'desktop',
       encryption: window.evidra.encryption,
       saveFile: (name, content) => window.evidra.saveFile(name, content),
+      // transcription runs long: a system notification says when it is done (Settings turns it on)
+      notifier: createBrowserNotifier(() => window.evidra.focusWindow()),
       speechModel: window.evidra.speechModel,
       recorder,
       meetingLink: window.evidra.meetingLink,

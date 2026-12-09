@@ -72,6 +72,7 @@ const api: DesktopApi = {
     setItem: (key, value) => ipcRenderer.send(IPC.storageSet, { key, value }),
   },
   saveFile: (name, content) => ipcRenderer.invoke(IPC.saveFile, { name, content }),
+  focusWindow: () => ipcRenderer.send(IPC.focusWindow),
   speechModel: {
     // Whisper large-v3 on whisper.cpp with our own pipeline; Settings credits both
     name: 'Evidra Voice',

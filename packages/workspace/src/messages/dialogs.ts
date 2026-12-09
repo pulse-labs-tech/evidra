@@ -69,6 +69,13 @@ export const dialogMessages = defineMessages(
       openTranscript: 'Open transcript',
       stop: 'Stop',
       background: 'Continue in background',
+      invite: {
+        title: 'Hear when it is done',
+        body: 'Evidra can send a notification when the transcript is ready, even from another window.',
+        turnOn: 'Turn on',
+        notNow: 'Not now',
+        on: 'We will notify you when it is ready.',
+      },
     },
     end: {
       body: (title: string) =>
@@ -154,6 +161,13 @@ export const dialogMessages = defineMessages(
         openTranscript: 'Mở bản chép lời',
         stop: 'Dừng',
         background: 'Tiếp tục chạy nền',
+        invite: {
+          title: 'Nhận báo khi xong',
+          body: 'Evidra có thể gửi thông báo khi bản chép lời sẵn sàng, kể cả khi bạn đang ở cửa sổ khác.',
+          turnOn: 'Bật',
+          notNow: 'Để sau',
+          on: 'Chúng tôi sẽ báo cho bạn khi bản chép lời xong.',
+        },
       },
       end: {
         body: (title) =>

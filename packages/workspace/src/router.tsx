@@ -7,6 +7,7 @@ import { createRouter, type RouterHistory, RouterProvider } from '@tanstack/reac
 import { CaptureContext } from './capture/capture-context';
 import { createCaptureMachine } from './capture/capture-machine';
 import { CaptureSync } from './capture/capture-sync';
+import { NotifyWhenDone } from './capture/notify-when-done';
 import type { WorkspaceServices } from './platform';
 import { rootRoute } from './routes/root';
 import { askRoute } from './screens/ask';
@@ -62,6 +63,7 @@ export function createWorkspaceRouter({
             <CaptureSync />
             <UiStateProvider>
               <MeetingLinkOpener />
+              <NotifyWhenDone />
               {children}
             </UiStateProvider>
           </CaptureContext.Provider>

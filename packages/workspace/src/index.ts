@@ -10,12 +10,16 @@ export type {
 } from './capture/capture-machine';
 export { defaultProfile, untitledMeeting } from './defaults';
 export { downloadFile } from './platform';
+export { createBrowserNotifier } from './shell/browser-notifier';
 export type {
+  NotifyPermission,
   SpeechModel,
   SpeechModelDownload,
   SpeechModelFailureReason,
   SpeechModelStatus,
   StorageEncryption,
+  SystemNotice,
+  SystemNotifier,
   WorkspacePlatform,
   WorkspaceServices,
 } from './platform';

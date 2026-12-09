@@ -16,6 +16,7 @@ import {
   useCaptureStatus,
 } from '../capture/capture-context';
 import { ProcessingStages } from '../capture/processing-stages';
+import { NotifyInvite } from '../components/notify-invite';
 import { commonMessages } from '../messages/common';
 import { dialogMessages } from '../messages/dialogs';
 import { useUiActions } from '../shell/ui-state';
@@ -100,6 +101,11 @@ function ProcessingProgress() {
           : t.working(title || common.yourMeeting)}
       </p>
       <ProcessingStages method={method} progress={progress} />
+      {!done && (
+        <div className="mt-5">
+          <NotifyInvite />
+        </div>
+      )}
       <div className="mt-6 flex justify-end gap-3">
         {done && result ? (
           <Link

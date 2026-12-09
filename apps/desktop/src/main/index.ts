@@ -251,6 +251,16 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
     return 'saved';
   });
 
+  // a click on a notification: no payload, and only our own window is raised
+  ipcMain.on(IPC.focusWindow, (event) => {
+    if (!trusted(event)) return;
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    if (!owner) return;
+    if (owner.isMinimized()) owner.restore();
+    owner.show();
+    owner.focus();
+  });
+
   ipcMain.handle(IPC.modelStatus, (event) => {
     if (!trusted(event)) throw new Error('Untrusted sender');
     return publicStatus();

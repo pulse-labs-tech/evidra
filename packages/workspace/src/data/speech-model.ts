@@ -5,9 +5,13 @@
 // store: only the progress bar (useDownloadProgress) re-renders on a tick, and
 // the bar keeps its place if the person moves between Setup and Settings.
 
+import { getMessages } from '@evidra/i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
+import { notifyMessages } from '../messages/notify';
 import type { SpeechModel, SpeechModelFailureReason } from '../platform';
+import { useServices } from '../services';
+import { notifyIfAway } from '../shell/notify';
 
 export type DownloadProgress = { received: number; total: number };
 
@@ -63,6 +67,7 @@ export const useIsDownloading = (model: SpeechModel) =>
 
 export function useSpeechModel(model: SpeechModel) {
   const client = useQueryClient();
+  const notifier = useServices().platform.notifier;
   const key = speechModelQuery(model).queryKey;
   const { data: status } = useQuery(speechModelQuery(model));
   const download = useMutation({
@@ -73,9 +78,18 @@ export function useSpeechModel(model: SpeechModel) {
       if (result.state === 'failed') throw new SpeechModelError(result.reason, result.detail);
       return result;
     },
-    onSuccess: (next) => client.setQueryData(key, next),
+    onSuccess: (next) => {
+      client.setQueryData(key, next);
+      // a big download: the person may have gone elsewhere while it ran
+      const t = getMessages(notifyMessages).model;
+      notifyIfAway(notifier, 'model', { title: t.readyTitle, body: t.readyBody, tag: 'model' });
+    },
     // a failed download leaves a partial file: re-read it so "Resume" is accurate
-    onError: () => client.invalidateQueries({ queryKey: key }),
+    onError: () => {
+      const t = getMessages(notifyMessages).model;
+      notifyIfAway(notifier, 'model', { title: t.failedTitle, body: t.failedBody, tag: 'model' });
+      return client.invalidateQueries({ queryKey: key });
+    },
     onSettled: () => setProgress(model.name, null),
   });
   return { status, download };

@@ -52,8 +52,33 @@ export type StorageEncryption =
   | { state: 'unavailable' }
   | { state: 'locked'; reason: 'unavailable' | 'unreadable' | 'missing'; detail: string };
 
+/**
+ * Whether the system may show Evidra's notifications: `prompt` is not asked yet, `denied` is a
+ * choice only the person can undo (in the browser's or the OS's settings), `unsupported` has no
+ * notifications at all.
+ */
+export type NotifyPermission = 'granted' | 'denied' | 'prompt' | 'unsupported';
+
+/** What a system notification says; a notice with the same `tag` replaces the one still showing. */
+export type SystemNotice = { title: string; body: string; tag: string };
+
+/** Notifications from the system (a toast on Windows, the Notification Centre on macOS). */
+export type SystemNotifier = {
+  permission(): NotifyPermission;
+  /** Asks the system; must come from a click. Resolves to the answer. */
+  request(): Promise<NotifyPermission>;
+  /** Shows `notice`; `onOpen` runs when the person clicks it, once Evidra is brought forward. */
+  show(notice: SystemNotice, onOpen?: () => void): void;
+  /** Whether Evidra is what the person is looking at now (then there is nothing to announce). */
+  foreground(): boolean;
+  /** Calls `listener` when the permission may have changed; returns the way to stop. */
+  subscribe(listener: () => void): () => void;
+};
+
 export type WorkspacePlatform = {
   kind: 'web' | 'desktop';
+  /** Omitted: this host cannot notify, and Settings does not offer it. */
+  notifier?: SystemNotifier;
   /** Omitted (web): nothing is encrypted, and Settings says so. */
   encryption?: StorageEncryption;
   /** Hands a generated file to the user (download on web, save dialog on desktop). */

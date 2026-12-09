@@ -27,6 +27,42 @@ export const settingsMessages = defineMessages(
         hint: 'The language your meetings mix words in from, such as English terms in a Vietnamese meeting.',
       },
     },
+    notifications: {
+      title: 'Notifications',
+      body: 'Transcribing takes a while. Evidra can tell you when it is done, so you can work in another window.',
+      status: {
+        granted: 'On',
+        prompt: 'Not turned on',
+        denied: 'Blocked',
+        unsupported: 'Not available',
+      },
+      turnOn: 'Turn on notifications',
+      /** `where` is the place the person changes it: "your browser's site settings", "Windows Settings" */
+      blocked: (where: string) =>
+        `Notifications are blocked for Evidra. To turn them on, allow them in ${where}, then come back.`,
+      where: {
+        desktop: 'your system’s notification settings',
+        web: 'your browser’s site settings',
+      },
+      unsupported: 'This system cannot show notifications.',
+      kinds: {
+        ready: {
+          label: 'Transcript ready',
+          hint: 'When a recording or file has been transcribed.',
+        },
+        attention: {
+          label: 'Needs your attention',
+          hint: 'When a transcription stops and needs a look.',
+        },
+        model: {
+          label: 'Speech model',
+          hint: 'When the Evidra Voice download finishes or stops.',
+        },
+      },
+      onlyAway:
+        'Sent only while Evidra is in the background. The meeting’s title appears in the notice, and nothing leaves this computer.',
+      test: 'Send a test',
+    },
     appearance: {
       title: 'Appearance',
       theme: 'Follows your system theme until you choose one here.',
@@ -150,6 +186,41 @@ export const settingsMessages = defineMessages(
           none: 'Không có',
           hint: 'Ngôn ngữ mà cuộc họp của bạn hay xen từ vào, ví dụ thuật ngữ tiếng Anh trong cuộc họp tiếng Việt.',
         },
+      },
+      notifications: {
+        title: 'Thông báo',
+        body: 'Chép lời mất một lúc. Evidra có thể báo khi xong, để bạn làm việc ở cửa sổ khác.',
+        status: {
+          granted: 'Đang bật',
+          prompt: 'Chưa bật',
+          denied: 'Đã chặn',
+          unsupported: 'Không khả dụng',
+        },
+        turnOn: 'Bật thông báo',
+        blocked: (where) =>
+          `Thông báo của Evidra đang bị chặn. Để bật lại, hãy cho phép trong ${where}, rồi quay lại đây.`,
+        where: {
+          desktop: 'phần cài đặt thông báo của hệ thống',
+          web: 'phần cài đặt trang web của trình duyệt',
+        },
+        unsupported: 'Hệ thống này không hiển thị được thông báo.',
+        kinds: {
+          ready: {
+            label: 'Bản chép lời đã xong',
+            hint: 'Khi một bản ghi hoặc tệp đã được chép lời.',
+          },
+          attention: {
+            label: 'Cần bạn xem lại',
+            hint: 'Khi việc chép lời dừng lại và cần được xem.',
+          },
+          model: {
+            label: 'Mô hình giọng nói',
+            hint: 'Khi việc tải Evidra Voice xong hoặc dừng lại.',
+          },
+        },
+        onlyAway:
+          'Chỉ gửi khi Evidra đang chạy nền. Tên cuộc họp hiện trong thông báo, và không có gì rời khỏi máy này.',
+        test: 'Gửi thử',
       },
       appearance: {
         title: 'Giao diện',

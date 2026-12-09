@@ -56,6 +56,12 @@ packages/
 - **Platform seam**: `WorkspacePlatform` (save file, speech model, recorder, processor,
   recordings). Web downloads a blob; desktop opens a native save dialog over IPC. Nothing is simulated:
   what is not connected is hidden or says so.
+- **Notifications** (`platform.notifier`, desktop only: the web app starts nothing that runs long):
+  a system notification when a transcript is ready, a transcription stops, or the speech model
+  finishes downloading. Permission is asked only by a click (Settings, or the invitation in the
+  processing dialog), a notice is sent only while Evidra is in the background, and a click raises the
+  window (`window:focus` over IPC) and opens the transcript. Kinds are per-device preferences
+  (`evidra.notifications`).
 - **Language** (`packages/i18n`): English and Vietnamese. The locale is resolved once, before the
   first render (saved choice in `evidra.locale`, else the system languages: `navigator.languages`
   on web and in the popup, the OS list passed from the main process on desktop), so there is no
