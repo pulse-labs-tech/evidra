@@ -6,8 +6,6 @@ import { useState } from 'react';
 import { DeleteMeetingDialog } from '../dialogs/delete-meeting';
 import { EndMeetingDialog } from '../dialogs/end-meeting';
 import { MeetingCoverDialog } from '../dialogs/meeting-cover';
-import { ProcessingDialog } from '../dialogs/processing';
-import { NewMeetingDialog } from '../dialogs/new-meeting';
 import { NotificationsDialog } from '../dialogs/notifications';
 import { ResetLocalDataDialog } from '../dialogs/reset-local-data';
 import { SearchDialog } from '../dialogs/search';
@@ -34,12 +32,8 @@ export function DialogHost() {
       close={closeDialog}
       mobile={narrow}
     >
-      {shown.id === 'new-meeting' && (
-        <NewMeetingDialog key={`${shown.title}|${shown.url}`} {...shown} />
-      )}
       {shown.id === 'search' && <SearchDialog />}
       {shown.id === 'end-meeting' && <EndMeetingDialog />}
-      {shown.id === 'processing' && <ProcessingDialog />}
       {shown.id === 'delete-meeting' && (
         <DeleteMeetingDialog meetingId={shown.meetingId} title={shown.title} />
       )}

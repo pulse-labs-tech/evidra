@@ -39,6 +39,33 @@ describe('capture machine', () => {
     expect(snap.context).toMatchObject({ title: 'Sync', elapsed: 5 });
   });
 
+  it('remembers what happened while recording, with the time recorded', () => {
+    const actor = createActor(createCaptureMachine(steppedProcessing)).start();
+    actor.send({ type: 'START', title: '', method: 'record' });
+    vi.advanceTimersByTime(3000);
+    actor.send({ type: 'MARK', kind: 'bookmark' });
+    actor.send({ type: 'PAUSE' });
+    vi.advanceTimersByTime(5000);
+    actor.send({ type: 'MARK', kind: 'note' });
+    actor.send({ type: 'RESUME' });
+    vi.advanceTimersByTime(2000);
+    actor.send({ type: 'END' });
+    const moments = actor.getSnapshot().context.moments;
+    expect(moments.map(({ kind, seconds }) => [kind, seconds])).toEqual([
+      ['started', 0],
+      ['bookmark', 3],
+      ['paused', 3],
+      ['note', 3],
+      ['resumed', 3],
+      ['stopped', 5],
+    ]);
+    expect(moments.every((m) => !Number.isNaN(Date.parse(m.at)))).toBe(true);
+    // a new capture starts a new log; an upload has no recording to log
+    vi.advanceTimersByTime(7000);
+    actor.send({ type: 'START', title: '', method: 'upload', file: new Blob(['x']) });
+    expect(actor.getSnapshot().context.moments).toEqual([]);
+  });
+
   it('renames the meeting while recording and processes it under the new title', () => {
     let processed = '';
     const processor: ProcessMeeting = ({ title }) => {

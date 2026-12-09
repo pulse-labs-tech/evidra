@@ -5,12 +5,12 @@
 
 import { formatDate, formatDuration, needsAttention, thisWeek } from '@evidra/core';
 import { useLocale, useMessages } from '@evidra/i18n';
-import { Button, buttonClass, cardLink, chevronNudge, cn, Icon } from '@evidra/ui';
+import { buttonClass, cardLink, chevronNudge, cn, Icon } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { CaptureClock, CaptureProgressValue } from '../capture/capture-clock';
-import { useCaptureStatus } from '../capture/capture-context';
+import { useCaptureResult, useCaptureStatus } from '../capture/capture-context';
 import { EmptyMeetings } from '../components/empty-meetings';
 import { SpeechModelReminder, StartActions } from '../components/start-meeting';
 import { queries } from '../data/queries';
@@ -22,7 +22,6 @@ import { homeMessages } from '../messages/home';
 import { shellMessages } from '../messages/shell';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
-import { useUiActions } from '../shell/ui-state';
 
 export const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -40,7 +39,6 @@ function HomeScreen() {
   const t = useMessages(homeMessages);
   const locale = useLocale();
   const services = useServices();
-  const { openDialog } = useUiActions();
   const capture = useCaptureStatus();
   const { data: meetings } = useSuspenseQuery(queries.meetings(services));
   const { data: actionItems } = useSuspenseQuery(queries.actionItems(services));
@@ -120,14 +118,16 @@ function HomeScreen() {
       )}
 
       {!capture.recording && !busyProcessing && recorder && (
-        <Button
-          variant="primary"
-          icon="mic"
-          onClick={() => openDialog({ id: 'new-meeting', method: 'record' })}
-          className="fixed bottom-24 right-4 z-30 min-h-14 rounded-lg px-5 shadow-menu md:hidden"
+        <Link
+          to="/capture/live"
+          className={cn(
+            buttonClass('primary'),
+            'fixed bottom-24 right-4 z-30 min-h-14 rounded-lg px-5 shadow-menu md:hidden',
+          )}
         >
+          <Icon name="mic" />
           {t.record}
-        </Button>
+        </Link>
       )}
     </>
   );
@@ -139,7 +139,7 @@ function InFlight() {
   const shell = useMessages(shellMessages);
   const common = useMessages(commonMessages);
   const capture = useCaptureStatus();
-  const { openDialog } = useUiActions();
+  const made = useCaptureResult()?.meetingId;
   if (capture.recording)
     return (
       <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-line bg-surface p-4">
@@ -193,10 +193,11 @@ function InFlight() {
           )}
         </span>
       </span>
-      <Button
-        variant="secondary"
-        className="group"
-        onClick={() => openDialog({ id: 'processing' })}
+      {/* a transcript that is ready opens; a transcription running or stopped shows where it is */}
+      <Link
+        to={made ? '/meetings/$meetingId' : '/capture/live'}
+        params={made ? { meetingId: made } : undefined}
+        className={cn(buttonClass('secondary'), 'group')}
       >
         {capture.failed
           ? t.inFlight.seeWhy
@@ -204,7 +205,7 @@ function InFlight() {
             ? t.inFlight.viewResult
             : t.inFlight.viewProgress}
         <Icon name="arrow" className={chevronNudge} />
-      </Button>
+      </Link>
     </div>
   );
 }

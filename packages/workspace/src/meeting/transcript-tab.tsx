@@ -5,7 +5,15 @@
 // playhead is marked and followed; each passage can be copied or quoted into
 // the notes with its time.
 
-import { foldText, formatTime, segmentAt, type Segment, TopicSchema } from '@evidra/core';
+import {
+  appendNote,
+  foldText,
+  formatTime,
+  noteLine,
+  segmentAt,
+  type Segment,
+  TopicSchema,
+} from '@evidra/core';
 import { useMessages } from '@evidra/i18n';
 import {
   Badge,
@@ -48,6 +56,9 @@ function flash(element: HTMLElement) {
     { duration: 1800, easing: EASE_OUT_EXPO },
   );
 }
+
+/** "[02:34] …", the way a passage is copied or saved to the notes: no one is named */
+const quote = (s: Segment) => noteLine(s.startSeconds, s.text);
 
 export function TranscriptTab({
   meetingId,
@@ -117,9 +128,10 @@ export function TranscriptTab({
     setCursor(0);
   }
 
-  /** "[02:34] Minh: …", the way a passage is copied or saved: speaker as the reader sees it */
-  const quote = (s: Segment) =>
+  /** how a passage was saved before (with the speaker), still found in older notes */
+  const oldQuote = (s: Segment) =>
     `[${formatTime(s.startSeconds)}] ${common.speaker(s.speaker)}: ${s.text}`;
+  const inNotes = (s: Segment) => notes.includes(quote(s)) || notes.includes(oldQuote(s));
 
   const speakers = [...new Set(segments.map((s) => s.speaker))];
   // on-device transcripts have no topics yet: no filter to offer
@@ -177,17 +189,18 @@ export function TranscriptTab({
     }
     notify(copied ? done : t.noClipboard);
   };
-  // copies what the reader is looking at: the matches, else what the filters leave
+  // copies what the reader is looking at (the matches, else what the filters
+  // leave), one "02:34 …" line per passage
   const copyTranscript = (list: Segment[]) =>
     void copyText(
-      list.map(quote).join('\n\n'),
+      list.map((s) => `${formatTime(s.startSeconds)} ${s.text}`).join('\n'),
       list.length === segments.length ? t.copied : t.copiedSome(list.length, segments.length),
     );
   const copyPassage = (s: Segment) => void copyText(quote(s), t.passageCopied);
   const saveToNotes = (s: Segment) => {
     const line = quote(s);
-    if (notes.includes(line)) return notify(t.alreadyInNotes);
-    saveNotes(notes ? `${notes}\n${line}` : line);
+    if (inNotes(s)) return notify(t.alreadyInNotes);
+    saveNotes(appendNote(notes, line));
     logActivity({ meetingId, message: t.logged(formatTime(s.startSeconds)) });
     notify(t.savedToNotes);
   };
@@ -357,7 +370,7 @@ export function TranscriptTab({
               active={s.startSeconds === activeStart}
               current={s === currentMatch}
               playable={playable}
-              saved={notes.includes(quote(s))}
+              saved={inNotes(s)}
               textClass={transcriptText(size)}
               onPlay={playFrom}
               onCopy={copyPassage}
@@ -378,7 +391,7 @@ export function TranscriptTab({
           </div>
         )}
       </section>
-      <p className="mt-6 border-t border-line pt-5 text-xs text-secondary">
+      <p className="border-t border-line py-3 text-xs text-secondary">
         {t.footer(segments.length)}
       </p>
     </>

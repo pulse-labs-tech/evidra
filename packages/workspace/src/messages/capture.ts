@@ -1,5 +1,6 @@
-// Words of capture: the live recording screen, its controls, the processing
-// stages, and the reasons a capture fails (said where the failure happens, so
+// Words of capture: the session screen (getting ready, recording, transcribing),
+// its controls, the processing stages, the moments written to the meeting's
+// activity, and the reasons a capture fails (said where the failure happens, so
 // they are written in the language in use at that moment).
 
 import { defineMessages } from '@evidra/i18n';
@@ -9,32 +10,65 @@ export const captureMessages = defineMessages(
     unavailable: 'Recording and transcription need the Evidra desktop app.',
     cancelled: 'Transcription stopped.',
     couldNotStart: 'Recording could not start',
+    setup: {
+      title: 'Start a meeting',
+      /** `spokenIn`: "in Vietnamese", or "in every language spoken" when no main language is chosen */
+      body: (spokenIn: string) =>
+        `Evidra records on this computer. When you stop, Evidra Voice writes the transcript ${spokenIn} here, with the time of every passage. Nothing is uploaded.`,
+      checks: 'Before you start',
+      microphone: 'Microphone',
+      mic: {
+        checking: 'Checking…',
+        found: 'Found',
+        missing: 'None found',
+        unknown: 'Checked when you start',
+      },
+      consentLabel: 'Consent to record',
+      consent:
+        'I have told everyone in this meeting and have their permission to record and transcribe it.',
+      languages: 'Languages',
+      anyLanguage: 'Every language spoken',
+      change: 'Change',
+      audio: 'Audio',
+      audioBoth: 'Microphone and this computer’s sound',
+      audioMic: 'Microphone only',
+      topic: 'Topic or agenda (optional)',
+      topicPlaceholder: 'e.g. Q4 product planning',
+      link: 'Online meeting link (optional)',
+      linkHint: 'Opens in your browser when recording starts.',
+      fileHint:
+        'Or import an audio or video file (MP3, M4A, WAV, MP4, WebM): it is transcribed here, and nothing is uploaded.',
+      needsConsent: 'Confirm consent to start.',
+      needsMic: 'Connect a microphone to record.',
+      importFile: 'Import audio file',
+      start: 'Start recording',
+      needsApp:
+        'Recording and transcribing happen on your computer, so they need the Evidra desktop app.',
+      browserNote:
+        'Nothing is recorded or transcribed in the browser. Meetings you capture in the desktop app stay on that computer.',
+      download: (os: string) => `Download for ${os}`,
+      newest: (requirements: string) => `Always the newest version · ${requirements}`,
+      otherSystems: 'Other systems',
+    },
     live: {
-      none: 'No recording in progress',
-      home: 'Back to Home',
       titleLabel: 'Meeting title',
-      subtitle: 'Recording on this device · The transcript is made when the meeting ends',
       consent: 'Consent confirmed',
-      onDevice: 'On this device',
+      onDevice: 'Processed on this device',
+      onDeviceTip: 'The recording and its transcript are made and kept on this computer.',
       recording: 'Recording',
       paused: 'Paused',
       resumeWhenReady: 'Paused · Resume when you are ready',
       listening: 'Listening',
       microphone: 'Microphone',
       systemAudio: 'System audio',
+      transcriptLater: 'The transcript is written when you stop',
       /** `spokenIn`: "in Vietnamese", or "in every language spoken" when no main language is chosen */
       explainer: (spokenIn: string) =>
-        `When you end the meeting, Evidra Voice transcribes the recording ${spokenIn} on this computer, with a timestamp for every passage. Nothing leaves the device. Without a GPU this takes about as long as the meeting itself.`,
-      assistant: 'Meeting assistant',
-      assistantBody:
-        'AI suggestions are not connected yet. Notes you take here stay with the meeting.',
-      notes: 'Your notes',
-      notesLabel: 'Live meeting note',
-      notesFoot: 'Saved on this device · Not shared',
+        `Evidra Voice transcribes the recording ${spokenIn} on this computer once you stop, with a time for every passage, so nothing appears here while you talk. Without a GPU this takes about as long as the meeting itself.`,
       inputLevel: 'Input level',
-      /** the line written into the notes when a moment is bookmarked */
-      bookmarkLine: (time: string) => `[${time}] Bookmarked moment`,
-      bookmarked: (time: string) => `Bookmark added at ${time} · Saved in your notes`,
+      /** the note a bookmark writes */
+      bookmark: 'Bookmark',
+      bookmarked: (time: string) => `Bookmark added at ${time} · In Notes`,
     },
     controls: {
       label: 'Recording controls',
@@ -42,6 +76,18 @@ export const captureMessages = defineMessages(
       resume: 'Resume',
       pause: 'Pause',
       stop: 'Stop & review',
+    },
+    processing: {
+      label: 'Transcription progress',
+      title: 'Transcribing on this device',
+      body: 'Evidra Voice writes the transcript on this computer; it takes about as long as the recording. You can leave this page: Evidra tells you when it is done.',
+      stop: 'Stop',
+      retryUpload: 'Try again once the problem is fixed, or discard this upload.',
+      retryRecording: 'The recording is kept on this device until you try again or discard it.',
+      discardUpload: 'Discard upload',
+      discardRecording: 'Discard recording',
+      close: 'Close',
+      tryAgain: 'Try again',
     },
     stages: {
       uploadRead: 'Audio read from the file on this device',
@@ -58,43 +104,95 @@ export const captureMessages = defineMessages(
       },
       progressLabel: 'Meeting processing',
     },
+    /** lines written to the meeting's activity, at the moment each happened */
+    moments: {
+      started: 'Recording started',
+      paused: (time: string) => `Paused at ${time}`,
+      resumed: (time: string) => `Resumed at ${time}`,
+      bookmark: (time: string) => `Bookmark at ${time}`,
+      note: (time: string) => `Note at ${time}`,
+      stopped: (time: string) => `Recording stopped at ${time}`,
+    },
   },
   {
     vi: {
       unavailable: 'Ghi âm và chép lời cần ứng dụng Evidra cho máy tính.',
       cancelled: 'Đã dừng chép lời.',
       couldNotStart: 'Không bắt đầu ghi âm được',
+      setup: {
+        title: 'Bắt đầu cuộc họp',
+        body: (spokenIn) =>
+          `Evidra ghi âm ngay trên máy tính này. Khi bạn dừng, Evidra Voice chép lời ${spokenIn} tại đây, kèm mốc thời gian của từng đoạn. Không có gì được tải lên.`,
+        checks: 'Trước khi bắt đầu',
+        microphone: 'Micro',
+        mic: {
+          checking: 'Đang kiểm tra…',
+          found: 'Đã tìm thấy',
+          missing: 'Không tìm thấy',
+          unknown: 'Kiểm tra khi bắt đầu',
+        },
+        consentLabel: 'Đồng ý ghi âm',
+        consent: 'Tôi đã báo cho mọi người trong cuộc họp và được họ cho phép ghi âm và chép lời.',
+        languages: 'Ngôn ngữ',
+        anyLanguage: 'Mọi ngôn ngữ được nói',
+        change: 'Đổi',
+        audio: 'Âm thanh',
+        audioBoth: 'Micro và âm thanh của máy tính này',
+        audioMic: 'Chỉ micro',
+        topic: 'Chủ đề hoặc agenda (tùy chọn)',
+        topicPlaceholder: 'VD: Họp định hướng Q4',
+        link: 'Liên kết họp trực tuyến (tùy chọn)',
+        linkHint: 'Mở trong trình duyệt khi bắt đầu ghi.',
+        fileHint:
+          'Hoặc nhập một tệp âm thanh hay video (MP3, M4A, WAV, MP4, WebM): tệp được chép lời tại đây, không có gì được tải lên.',
+        needsConsent: 'Xác nhận đồng ý để bắt đầu.',
+        needsMic: 'Hãy cắm micro để ghi âm.',
+        importFile: 'Nhập file audio',
+        start: 'Bắt đầu ghi',
+        needsApp:
+          'Việc ghi âm và chép lời diễn ra trên máy tính của bạn, nên cần ứng dụng Evidra cho máy tính.',
+        browserNote:
+          'Trình duyệt không ghi âm hay chép lời gì cả. Các cuộc họp bạn ghi trong ứng dụng máy tính nằm lại trên máy đó.',
+        download: (os) => `Tải về cho ${os}`,
+        newest: (requirements) => `Luôn là phiên bản mới nhất · ${requirements}`,
+        otherSystems: 'Hệ điều hành khác',
+      },
       live: {
-        none: 'Không có bản ghi âm nào đang chạy',
-        home: 'Về Trang chủ',
         titleLabel: 'Tiêu đề cuộc họp',
-        subtitle: 'Đang ghi âm trên thiết bị này · Bản chép lời được tạo khi cuộc họp kết thúc',
-        consent: 'Đã xác nhận đồng ý',
-        onDevice: 'Trên thiết bị này',
+        consent: 'Đã xác nhận đồng ý ghi',
+        onDevice: 'Xử lý trên thiết bị này',
+        onDeviceTip: 'Bản ghi âm và bản chép lời được tạo và lưu trên máy tính này.',
         recording: 'Đang ghi âm',
         paused: 'Tạm dừng',
         resumeWhenReady: 'Tạm dừng · Tiếp tục khi bạn sẵn sàng',
         listening: 'Đang nghe',
         microphone: 'Micro',
         systemAudio: 'Âm thanh hệ thống',
+        transcriptLater: 'Bản chép lời được viết khi bạn dừng',
         explainer: (spokenIn) =>
-          `Khi bạn kết thúc cuộc họp, Evidra Voice chép lời bản ghi âm ${spokenIn} ngay trên máy tính này, kèm mốc thời gian cho từng đoạn. Không có gì rời khỏi thiết bị. Khi không có GPU, việc này mất xấp xỉ bằng thời lượng cuộc họp.`,
-        assistant: 'Trợ lý cuộc họp',
-        assistantBody:
-          'Gợi ý từ AI chưa được kết nối. Ghi chú bạn viết ở đây sẽ ở lại với cuộc họp.',
-        notes: 'Ghi chú của bạn',
-        notesLabel: 'Ghi chú trực tiếp của cuộc họp',
-        notesFoot: 'Lưu trên thiết bị này · Không chia sẻ',
+          `Evidra Voice chép lời bản ghi âm ${spokenIn} ngay trên máy tính này sau khi bạn dừng, kèm mốc thời gian cho từng đoạn, nên trong lúc nói chưa có chữ nào hiện ở đây. Khi không có GPU, việc này mất xấp xỉ bằng thời lượng cuộc họp.`,
         inputLevel: 'Mức âm vào',
-        bookmarkLine: (time) => `[${time}] Khoảnh khắc đã đánh dấu`,
-        bookmarked: (time) => `Đã đánh dấu tại ${time} · Đã lưu vào ghi chú của bạn`,
+        bookmark: 'Bookmark',
+        bookmarked: (time) => `Đã thêm bookmark lúc ${time} · Xem trong Ghi chú`,
       },
       controls: {
         label: 'Điều khiển ghi âm',
-        bookmark: 'Đánh dấu',
+        bookmark: 'Bookmark',
         resume: 'Tiếp tục',
         pause: 'Tạm dừng',
         stop: 'Dừng & xem lại',
+      },
+      processing: {
+        label: 'Tiến độ chép lời',
+        title: 'Đang chép lời trên thiết bị này',
+        body: 'Evidra Voice chép lời ngay trên máy tính này, mất xấp xỉ bằng thời lượng bản ghi. Bạn có thể rời trang này: Evidra sẽ báo khi xong.',
+        stop: 'Dừng',
+        retryUpload: 'Hãy thử lại khi sự cố đã được khắc phục, hoặc bỏ tệp tải lên này.',
+        retryRecording: 'Bản ghi âm được giữ trên thiết bị này cho tới khi bạn thử lại hoặc bỏ nó.',
+        discardUpload: 'Bỏ tệp tải lên',
+        discardRecording: 'Bỏ bản ghi âm',
+        close: 'Đóng',
+        tryAgain: 'Thử lại',
       },
       stages: {
         uploadRead: 'Đã đọc âm thanh từ tệp trên thiết bị này',
@@ -110,6 +208,14 @@ export const captureMessages = defineMessages(
           notConnected: 'Chưa được kết nối',
         },
         progressLabel: 'Tiến độ xử lý cuộc họp',
+      },
+      moments: {
+        started: 'Bắt đầu ghi âm',
+        paused: (time) => `Tạm dừng lúc ${time}`,
+        resumed: (time) => `Tiếp tục ghi lúc ${time}`,
+        bookmark: (time) => `Bookmark lúc ${time}`,
+        note: (time) => `Ghi chú lúc ${time}`,
+        stopped: (time) => `Dừng ghi lúc ${time}`,
       },
     },
   },

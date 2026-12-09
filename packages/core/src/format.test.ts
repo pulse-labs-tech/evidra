@@ -29,10 +29,11 @@ describe('format', () => {
     expect(formatDuration(160, 'vi')).toBe('2 giờ 40 phút');
   });
 
-  it('formats transcript times as mm:ss', () => {
+  it('formats transcript times as mm:ss, and hh:mm:ss from an hour up', () => {
     expect(formatTime(0)).toBe('00:00');
     expect(formatTime(154)).toBe('02:34');
-    expect(formatTime(3725)).toBe('62:05');
+    expect(formatTime(3599)).toBe('59:59');
+    expect(formatTime(3725)).toBe('01:02:05');
   });
 
   it('labels meeting dates relative to now', () => {

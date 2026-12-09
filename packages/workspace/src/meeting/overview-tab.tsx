@@ -130,11 +130,14 @@ function TranscriptFacts({
         </Badge>
       </div>
       {/* one ruled strip, not four boxes: the figures read as one record */}
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line">
         {facts.map(([label, value]) => (
-          <div key={label} className="bg-surface p-4">
+          <div key={label} className="min-w-0 bg-surface p-4">
             <dt className="text-xs text-secondary">{label}</dt>
-            <dd className="mt-1 font-mono text-lg tabular-nums">{value}</dd>
+            {/* the panel is narrow: a long value (a language's name) ends in an ellipsis */}
+            <dd className="mt-1 truncate font-mono text-lg tabular-nums" title={String(value)}>
+              {value}
+            </dd>
           </div>
         ))}
       </dl>

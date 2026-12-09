@@ -1,23 +1,25 @@
 import { z } from 'zod';
 
-/** The meeting's sections, in tab order. The words on the tabs are `meetingMessages.tabs`. */
+/**
+ * A meeting's panels, in the order of the rail beside the transcript; the words on them are
+ * `meetingMessages.tabs`. `transcript` is no panel: the transcript alone, every panel closed.
+ */
 export const DetailTabSchema = z.enum([
-  'overview',
-  'transcript',
+  'ai',
   'notes',
+  'overview',
   'actions',
-  'ask',
   'activity',
+  'info',
+  'ask',
+  'transcript',
 ]);
 
 export type DetailTab = z.infer<typeof DetailTabSchema>;
 
-export const DETAIL_TABS: readonly DetailTab[] = DetailTabSchema.options;
+export type DetailPanel = Exclude<DetailTab, 'transcript'>;
 
-/** the tabs beside the transcript, where "Transcript" is its own column */
-export const SIDE_TABS: readonly DetailTab[] = DETAIL_TABS.filter((tab) => tab !== 'transcript');
-
-/** Narrows a tab id reported by `Tabs` (a plain string) to a section; the transcript if unknown. */
+/** Narrows a tab id reported by a control (a plain string) to a section; the transcript if unknown. */
 export const toDetailTab = (value: string): DetailTab => {
   const parsed = DetailTabSchema.safeParse(value);
   return parsed.success ? parsed.data : 'transcript';

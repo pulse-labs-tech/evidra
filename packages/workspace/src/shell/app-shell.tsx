@@ -19,9 +19,9 @@ import {
   Toast,
 } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { Link, Outlet, useRouterState } from '@tanstack/react-router';
+import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useLayoutEffect, useState } from 'react';
-import { CaptureClock } from '../capture/capture-clock';
+import { CaptureClock, CaptureProgressValue } from '../capture/capture-clock';
 import { useCaptureStatus } from '../capture/capture-context';
 import { queries } from '../data/queries';
 import { shellMessages } from '../messages/shell';
@@ -67,6 +67,8 @@ export function AppShell() {
   const { dark, setTheme } = useTheme();
   const { openDialog } = useUiActions();
   const capture = useCaptureStatus();
+  const transcribing = capture.processing && !capture.ready && !capture.failed;
+  const navigate = useNavigate();
   const online = useOnline();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [rail, setRail] = useState(false);
@@ -256,7 +258,7 @@ export function AppShell() {
               variant="primary"
               aria-label={m.newMeeting}
               aria-keyshortcuts={modKey() === '⌘' ? 'Meta+N' : 'Control+N'}
-              onClick={() => openDialog({ id: 'new-meeting' })}
+              onClick={() => void navigate({ to: '/capture/live' })}
               className="group/cta ml-2 max-sm:w-11 max-sm:px-0"
             >
               {/* the plus turns a quarter on hover: 300ms ease-out-expo */}
@@ -279,6 +281,20 @@ export function AppShell() {
           >
             <Icon name="cloud" />
             {capture.recording ? m.offlineRecording : m.offline}
+          </div>
+        )}
+        {transcribing && pathname !== '/capture/live' && (
+          <div className="flex items-center justify-between gap-3 border-b border-line bg-subtle px-6 py-2">
+            <span className="flex items-center gap-2 text-sm">
+              <Icon name="file" className="h-4 w-4 text-secondary" />
+              {m.transcribing} ·{' '}
+              <span className="font-mono tabular-nums">
+                <CaptureProgressValue />%
+              </span>
+            </span>
+            <Link to="/capture/live" className={cn(buttonClass(), 'text-ink hover:bg-surface/60')}>
+              {m.viewProgress} <Icon name="arrow" />
+            </Link>
           </div>
         )}
         {capture.recording && pathname !== '/capture/live' && (

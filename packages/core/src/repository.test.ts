@@ -117,6 +117,16 @@ describe('createLocalRepository', () => {
     expect(await repo.listMeetings()).toEqual([]);
   });
 
+  it('logs activity now, or at the time it happened, newest first', async () => {
+    const { repo } = setup(withMeeting());
+    await repo.logActivity('rec-1', 'Transcribed');
+    await repo.logActivity('rec-1', 'Recording started', '2020-01-01T09:00:00.000Z');
+    const lines = await repo.listActivity('rec-1');
+    expect(lines.map((a) => a.message)).toEqual(['Transcribed', 'Recording started']);
+    expect(lines[1]!.at).toBe('2020-01-01T09:00:00.000Z');
+    await expect(repo.logActivity('rec-1', 'x', 'yesterday')).rejects.toThrow('datetime');
+  });
+
   it('reset empties the workspace but keeps the profile and connections', async () => {
     const { repo } = setup(withMeeting());
     await repo.saveProfile({ name: 'Tuan Truong', workspace: 'Pulse Labs', language: 'vi' });

@@ -61,6 +61,15 @@ export type CaptureRecorder = {
   level?(): number;
 };
 
+/** What happened while recording, written to the meeting's activity once it exists. */
+export type CaptureMoment = {
+  kind: 'started' | 'paused' | 'resumed' | 'bookmark' | 'note' | 'stopped';
+  /** seconds recorded when it happened */
+  seconds: number;
+  /** when it happened (ISO) */
+  at: string;
+};
+
 /** Hosts without capture (the web app): nothing is processed, and it says why. */
 export const unavailableProcessing: ProcessMeeting = ({ onError }) => {
   onError(getMessages(captureMessages).unavailable);
@@ -86,6 +95,7 @@ type Context = {
   error: string | null;
   /** a failed recording cannot be retried; a failed processing can */
   failedWhile: 'recording' | 'processing' | null;
+  moments: CaptureMoment[];
 };
 type Events =
   | {
@@ -98,6 +108,8 @@ type Events =
       systemAudio?: boolean;
     }
   | { type: 'RENAME'; title: string }
+  /** a bookmark or a note taken while recording, for the activity log */
+  | { type: 'MARK'; kind: 'bookmark' | 'note' }
   | { type: 'PAUSE' }
   | { type: 'RESUME' }
   | { type: 'END' }
@@ -161,9 +173,19 @@ export const createCaptureMachine = (
               result: null,
               error: null,
               failedWhile: null,
+              moments:
+                event.method === 'upload'
+                  ? []
+                  : [{ kind: 'started' as const, seconds: 0, at: new Date().toISOString() }],
             }
           : {},
       ),
+      remember: assign({
+        moments: ({ context }, kind: CaptureMoment['kind']) => [
+          ...context.moments,
+          { kind, seconds: context.elapsed, at: new Date().toISOString() },
+        ],
+      }),
       pauseRecorder: ({ context }) => {
         if (recorder?.records(context.method)) recorder.pause();
       },
@@ -187,6 +209,7 @@ export const createCaptureMachine = (
       result: null,
       error: null,
       failedWhile: null,
+      moments: [],
     },
     states: {
       idle: { on: { START: START_CAPTURE } },
@@ -201,19 +224,22 @@ export const createCaptureMachine = (
             invoke: { src: 'clock' },
             on: {
               TICK: { actions: assign({ elapsed: ({ context }) => context.elapsed + 1 }) },
-              PAUSE: 'paused',
+              PAUSE: { target: 'paused', actions: { type: 'remember', params: 'paused' } },
             },
           },
           paused: {
             entry: 'pauseRecorder',
             exit: 'resumeRecorder',
-            on: { RESUME: 'running' },
+            on: {
+              RESUME: { target: 'running', actions: { type: 'remember', params: 'resumed' } },
+            },
           },
         },
         on: {
           // the title can change while recording; it names the meeting made on END
           RENAME: { actions: assign({ title: ({ event }) => event.title.slice(0, 200) }) },
-          END: 'processing',
+          MARK: { actions: { type: 'remember', params: ({ event }) => event.kind } },
+          END: { target: 'processing', actions: { type: 'remember', params: 'stopped' } },
           FAILED: {
             target: 'failed',
             actions: assign({

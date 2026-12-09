@@ -30,6 +30,8 @@ export const shellMessages = defineMessages(
     paused: 'Paused',
     recording: 'Recording',
     returnToRecording: 'Return to recording',
+    transcribing: 'Transcribing on this device',
+    viewProgress: 'View progress',
     theme: {
       name: 'Dark theme',
       toLight: 'Switch to light theme',
@@ -47,10 +49,8 @@ export const shellMessages = defineMessages(
     dismissToast: 'Dismiss notification',
     closeDialog: 'Close dialog',
     dialogTitles: {
-      'new-meeting': 'New meeting',
       search: 'Search workspace',
       'end-meeting': 'End this meeting?',
-      processing: 'Preparing your transcript',
       'delete-meeting': 'Delete this meeting?',
       'meeting-cover': 'Change cover',
       notifications: 'Notifications',
@@ -111,6 +111,8 @@ export const shellMessages = defineMessages(
       paused: 'Tạm dừng',
       recording: 'Đang ghi âm',
       returnToRecording: 'Quay lại bản ghi âm',
+      transcribing: 'Đang chép lời trên thiết bị này',
+      viewProgress: 'Xem tiến độ',
       theme: {
         name: 'Giao diện tối',
         toLight: 'Chuyển sang giao diện sáng',
@@ -127,10 +129,8 @@ export const shellMessages = defineMessages(
       dismissToast: 'Đóng thông báo',
       closeDialog: 'Đóng hộp thoại',
       dialogTitles: {
-        'new-meeting': 'Cuộc họp mới',
         search: 'Tìm trong không gian làm việc',
         'end-meeting': 'Kết thúc cuộc họp này?',
-        processing: 'Đang chuẩn bị bản chép lời',
         'delete-meeting': 'Xóa cuộc họp này?',
         'meeting-cover': 'Đổi ảnh bìa',
         notifications: 'Thông báo',

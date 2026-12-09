@@ -4,10 +4,14 @@
 
 import { INTL_TAGS, type Locale, type Localized } from './locale';
 
-/** 154 → "02:34" */
+const two = (n: number) => String(n).padStart(2, '0');
+
+/** 154 → "02:34"; from an hour up, 3725 → "01:02:05" */
 export const formatTime = (totalSeconds: number) => {
   const s = Math.max(0, Math.floor(totalSeconds));
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  const hours = Math.floor(s / 3600);
+  const clock = `${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}`;
+  return hours ? `${two(hours)}:${clock}` : clock;
 };
 
 const DATE_STYLES = {

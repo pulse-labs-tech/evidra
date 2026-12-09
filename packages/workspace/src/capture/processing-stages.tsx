@@ -1,4 +1,5 @@
-// The on-device processing steps and progress bar shown in the processing dialog.
+// The on-device processing steps, as far as they have come (the progress card
+// under them carries the bar and the percentage).
 
 import { useMessages } from '@evidra/i18n';
 import { Icon } from '@evidra/ui';
@@ -62,13 +63,6 @@ export function ProcessingStages({
         })}
         <Stage label={t.later} state="notConnected" />
       </ol>
-      <progress
-        aria-label={t.progressLabel}
-        value={progress}
-        max={100}
-        className="mt-6 h-2 w-full"
-      />
-      <p className="mt-2 text-right font-mono text-xs text-secondary">{progress}%</p>
     </>
   );
 }

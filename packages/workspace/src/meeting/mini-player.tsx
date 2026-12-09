@@ -1,7 +1,7 @@
-// A compact player that sticks under the top edge while a long transcript
-// scrolls, for screens too narrow for the full player beside it. Only this
-// bar re-renders while playing. A meeting with no recording (the web sample)
-// has nothing to play, so no bar; a recording that will not load says so.
+// A compact player over the transcript, for while the Info panel (and the full
+// player in it) is closed. Only this bar re-renders while playing. A meeting
+// with no recording (the web sample) has nothing to play, so no bar; a
+// recording that will not load says so.
 
 import { formatTime } from '@evidra/core';
 import { useMessages } from '@evidra/i18n';
@@ -17,7 +17,7 @@ export function MiniPlayer({ playback }: { playback: Playback }) {
   const failed = usePlaybackValue(playback, (s) => s.failed);
   if (playback.src === undefined) return null;
   return (
-    <div className="sticky top-0 z-20 -mx-4 mb-5 mt-5 flex items-center gap-3 border-y border-line bg-surface px-4 py-1 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 xl:hidden">
+    <div className="flex items-center gap-3 border-b border-line bg-surface px-5 py-1 sm:px-6">
       <Button
         aria-label={playing ? t.pause : t.play}
         icon={playing ? 'pause' : 'play'}

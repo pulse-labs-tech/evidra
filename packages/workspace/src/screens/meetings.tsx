@@ -5,6 +5,7 @@ import { formatMeetingDate } from '@evidra/core';
 import { useLocale, useMessages } from '@evidra/i18n';
 import {
   Button,
+  buttonClass,
   cardLink,
   chevronNudge,
   cn,
@@ -27,7 +28,6 @@ import { shellMessages } from '../messages/shell';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
 import { PageTitle } from '../shell/page-title';
-import { useUiActions } from '../shell/ui-state';
 
 const ViewSchema = z.enum(['grid', 'list']);
 
@@ -56,7 +56,6 @@ function MeetingsScreen() {
   const services = useServices();
   const { q, view } = meetingsRoute.useSearch();
   const navigate = meetingsRoute.useNavigate();
-  const { openDialog } = useUiActions();
   const query = useDeferredValue(q);
   const { data: meetings } = useSuspenseQuery(queries.meetings(services));
   const results = meetings.filter((m) => matchesMeeting(m, query, common.tag));
@@ -69,14 +68,10 @@ function MeetingsScreen() {
       {!meetings.length && (
         <EmptyMeetings title={t.empty.title} className="mt-5">
           <p className="mt-2 text-sm text-secondary">{t.empty.body}</p>
-          <Button
-            variant="primary"
-            icon="plus"
-            className="mt-5"
-            onClick={() => openDialog({ id: 'new-meeting' })}
-          >
+          <Link to="/capture/live" className={cn(buttonClass('primary'), 'mt-5')}>
+            <Icon name="plus" />
             {shell.newMeeting}
-          </Button>
+          </Link>
         </EmptyMeetings>
       )}
       <div className={cn('mb-6 mt-5 flex items-center gap-3', !meetings.length && 'hidden')}>

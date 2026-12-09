@@ -11,7 +11,7 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { isTypingTarget } from '../shell/use-shortcuts';
 
-export const SPEEDS = ['0.75', '1', '1.5', '2'] as const;
+export const SPEEDS = ['0.5', '1', '1.5', '2'] as const;
 export type Speed = (typeof SPEEDS)[number];
 
 type State = {

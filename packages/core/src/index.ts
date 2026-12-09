@@ -9,6 +9,7 @@ export * from './links';
 export * from './repository';
 export * from './legacy';
 export * from './locale';
+export * from './notes';
 export * from './schemas';
 export * from './text-match';
 export * from './transcript';

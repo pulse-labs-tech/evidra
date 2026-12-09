@@ -8,6 +8,7 @@ import {
   type ActionItem,
   type ActionItemPatch,
   type Activity,
+  ActivitySchema,
   type Automation,
   type IntegrationId,
   type Meeting,
@@ -45,7 +46,8 @@ export interface WorkspaceRepository {
   saveNotes(meetingId: string, text: string): Promise<void>;
 
   listActivity(meetingId: string): Promise<Activity[]>;
-  logActivity(meetingId: string | null, message: string): Promise<Activity>;
+  /** `at`: when it happened (ISO), if not now: a recording's moments are written once it ends. */
+  logActivity(meetingId: string | null, message: string, at?: string): Promise<Activity>;
 
   getProfile(): Promise<Profile>;
   saveProfile(profile: Profile): Promise<Profile>;
@@ -236,9 +238,14 @@ export function createLocalRepository({
           .filter((a) => a.meetingId === meetingId || a.meetingId === null)
           .sort((a, b) => b.at.localeCompare(a.at)),
       ),
-    logActivity: async (meetingId, message) =>
+    logActivity: async (meetingId, message, at) =>
       update((d) => {
-        const entry: Activity = { id: id(), meetingId, message, at: now().toISOString() };
+        const entry = ActivitySchema.parse({
+          id: id(),
+          meetingId,
+          message,
+          at: at ?? now().toISOString(),
+        });
         d.activity.push(entry);
         return clone(entry);
       }),

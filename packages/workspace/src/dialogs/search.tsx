@@ -24,7 +24,7 @@ export function SearchDialog() {
   const locale = useLocale();
   const services = useServices();
   const navigate = useNavigate();
-  const { closeDialog, openDialog } = useUiActions();
+  const { closeDialog } = useUiActions();
   const [query, setQuery] = useState('');
   const deferred = useDeferredValue(query);
   const { data: meetings = [] } = useQuery(queries.meetings(services));
@@ -70,7 +70,7 @@ export function SearchDialog() {
       <Button
         className="w-full justify-start"
         icon="mic"
-        onClick={() => openDialog({ id: 'new-meeting' })}
+        onClick={() => go(() => navigate({ to: '/capture/live' }))}
       >
         {t.newMeeting} <kbd className="ml-auto text-xs">{modKey()} N</kbd>
       </Button>
