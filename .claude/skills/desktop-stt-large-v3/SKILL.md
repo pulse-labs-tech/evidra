@@ -144,12 +144,17 @@ Cái người dùng thấy sai nhiều nhất trên bản ghi tham chiếu: "Bas
 | Prompt danh sách thuật ngữ (glossary) + câu trên | số từ vẫn giảm (160/353/278/229) |
 | Prompt glossary khi giải mã lại từng câu ngắn | sửa được vài từ (popup, VOD) nhưng **bịa câu** ("Tại sao bạn không có tên của các bạn?"), lặp "Chọn...", **viết lại câu** ("tỉ lệ chuyển đổi là 2%"): không dùng cho bằng chứng |
 | Âm thanh gốc / chỉ shelf thay cho âm thanh đã chuẩn bị | gần như cùng chữ ("bây lai", "BTV", "VT"): không phải do bước chuẩn bị |
+| **f16** (`ggml-large-v3.bin`, 3 095 033 483 B, SHA-256 `64d182b4…d1e2`, cùng commit) thay q5_0 | câu thuật ngữ gần như y hệt ("BTV", "Payline", "phái bày"; chỉ đúng hơn "FPT", "tỷ lệ chuyển đổi"); 4 đoạn: số từ 370/448/485/254 so với 281/464/501/329; **RSS 3,5 GB** (q5_0: 1,58 GB) vượt ngân sách 2,2 GB. Không giữ |
 
 Kết luận: với large-v3 q5_0 thì mô hình nghe những từ đó như vậy. Cùng một câu đổi chữ theo chỗ bắt đầu
 cửa sổ ("bây lai" / "Payline"), nên không có thông số chung nào sửa được. Hướng còn lại phải đo bằng WER có
-bản tham chiếu gõ tay (vài phút của bản ghi này): model fine-tune cho Việt–Anh, hoặc f16 thay q5_0 (chưa
-thử, cần tải ~3 GB). Không sửa chữ sau khi giải mã bằng từ điển: transcript là bằng chứng.
+bản tham chiếu gõ tay (vài phút của bản ghi này): model fine-tune cho Việt–Anh, (f16 đã thử: không giúp, quá nặng). Không sửa chữ sau khi giải mã bằng từ điển: transcript là bằng chứng.
 
 Dòng bị cắt: `max_len` 80 cắt câu giữa chừng ("hiển" / "thị"). `joinCutLines` (`cut-lines.ts`) chỉ nối lại
 chỗ do mình cắt (dòng đầy vì chữ sau không vừa, không khoảng lặng, không dấu chấm, dòng sau viết thường),
 tối đa hai đoạn; không đổi chữ nào. 4 đoạn thử: 184 → 170 dòng.
+
+Rủi ro thấy khi thử f16: lượt chép lại đoạn mất bằng ngôn ngữ phụ (`redecodeAttempts`, `{ before: 7, language: 'en' }`)
+trên lời **tiếng Việt** cho ra **bản dịch tiếng Anh** ("That's because Apple TV is now available…", đoạn 1100–1206 s,
+f16). Với q5_0 chưa thấy trên 4 đoạn thử và bản 20 phút của người dùng, nhưng không có gì chặn: một lượt thử ở ngôn
+ngữ khác phải được nghe xác nhận (probe) là ngôn ngữ đó trước khi được thế vào.
