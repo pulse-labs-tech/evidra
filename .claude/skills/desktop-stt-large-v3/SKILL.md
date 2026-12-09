@@ -131,3 +131,25 @@ Giới hạn (copy phải nói): chỉ nghe được đoạn đổi ngôn ngữ 
 giữa vẫn theo ngôn ngữ chính. Đo: mix.wav (Việt + 11 s JFK): ctx 500 → đoạn Anh `en` 0,96, đoạn Việt `vi`
 0,59–0,76. **Chưa đo RTF/RSS của chi phí probe trên bản ghi 20 phút** (lý thuyết +10–15 %); đo lại khi máy
 rảnh và app Evidra của người dùng không đang chép lời song song (làm mọi số đo vô nghĩa).
+
+## Thuật ngữ tiếng Anh trong câu tiếng Việt (code-switching trong câu)
+
+Cái người dùng thấy sai nhiều nhất trên bản ghi tham chiếu: "Baseline là 2%" ra "bây lai", "popup" ra
+"bóp up", IPTV ra "ABTV/BTV/IDV", FPT ra "VT", "FPT Play" ra "Phai bay". Đây không phải đoạn đổi ngôn ngữ
+(probe vẫn nghe `vi`), nên "None" không giúp. Đã thử (09/12/2026), **đều không giữ**:
+
+| Thử | Kết quả |
+|---|---|
+| Prompt câu Việt xen thuật ngữ Anh chung chung (`initialPrompt`, carry mọi cửa sổ) | 4 đoạn 2 phút: số từ 281→98, 464→392, 501→364, 329→43; xuất hiện lặp 18–54 s |
+| Prompt danh sách thuật ngữ (glossary) + câu trên | số từ vẫn giảm (160/353/278/229) |
+| Prompt glossary khi giải mã lại từng câu ngắn | sửa được vài từ (popup, VOD) nhưng **bịa câu** ("Tại sao bạn không có tên của các bạn?"), lặp "Chọn...", **viết lại câu** ("tỉ lệ chuyển đổi là 2%"): không dùng cho bằng chứng |
+| Âm thanh gốc / chỉ shelf thay cho âm thanh đã chuẩn bị | gần như cùng chữ ("bây lai", "BTV", "VT"): không phải do bước chuẩn bị |
+
+Kết luận: với large-v3 q5_0 thì mô hình nghe những từ đó như vậy. Cùng một câu đổi chữ theo chỗ bắt đầu
+cửa sổ ("bây lai" / "Payline"), nên không có thông số chung nào sửa được. Hướng còn lại phải đo bằng WER có
+bản tham chiếu gõ tay (vài phút của bản ghi này): model fine-tune cho Việt–Anh, hoặc f16 thay q5_0 (chưa
+thử, cần tải ~3 GB). Không sửa chữ sau khi giải mã bằng từ điển: transcript là bằng chứng.
+
+Dòng bị cắt: `max_len` 80 cắt câu giữa chừng ("hiển" / "thị"). `joinCutLines` (`cut-lines.ts`) chỉ nối lại
+chỗ do mình cắt (dòng đầy vì chữ sau không vừa, không khoảng lặng, không dấu chấm, dòng sau viết thường),
+tối đa hai đoạn; không đổi chữ nào. 4 đoạn thử: 184 → 170 dòng.

@@ -31,50 +31,69 @@ function SettingsScreen() {
   const { openDialog, notify } = useUiActions();
   const { data: saved } = useSuspenseQuery(queries.profile(services));
   const saveProfile = useSaveProfile();
-  const [profile, setProfile] = useState<Profile>(saved);
+  const [profile, setProfile] = useState<Pick<Profile, 'name' | 'workspace'>>(saved);
 
   return (
     <>
       <PageTitle text={t.title} description={t.description} />
       <div className="grid gap-5 lg:grid-cols-2">
-        <Panel className="p-6">
-          <Heading>{t.profile.title}</Heading>
-          <form
-            className="mt-5 space-y-5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              saveProfile.mutate(profile, { onSuccess: () => notify(t.profile.saved) });
-            }}
-          >
-            <label className="block text-sm font-medium">
-              {t.profile.name}
-              <Input
-                required
-                autoComplete="name"
-                className="mt-2 w-full"
-                value={profile.name}
-                onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-              />
-            </label>
-            <label className="block text-sm font-medium">
-              {t.profile.workspace}
-              <Input
-                required
-                autoComplete="organization"
-                className="mt-2 w-full"
-                value={profile.workspace}
-                onChange={(e) => setProfile({ ...profile, workspace: e.target.value })}
-              />
-            </label>
+        <div className="space-y-5">
+          <Panel className="p-6">
+            <Heading>{t.profile.title}</Heading>
+            <form
+              className="mt-5 space-y-5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                // the names only: the meeting languages below are saved as they are chosen
+                saveProfile.mutate(
+                  { ...saved, name: profile.name, workspace: profile.workspace },
+                  { onSuccess: () => notify(t.profile.saved) },
+                );
+              }}
+            >
+              <label className="block text-sm font-medium">
+                {t.profile.name}
+                <Input
+                  required
+                  autoComplete="name"
+                  className="mt-2 w-full"
+                  value={profile.name}
+                  onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+                />
+              </label>
+              <label className="block text-sm font-medium">
+                {t.profile.workspace}
+                <Input
+                  required
+                  autoComplete="organization"
+                  className="mt-2 w-full"
+                  value={profile.workspace}
+                  onChange={(e) => setProfile({ ...profile, workspace: e.target.value })}
+                />
+              </label>
+              <Button type="submit" variant="primary" disabled={saveProfile.isPending}>
+                {t.profile.save}
+              </Button>
+            </form>
+          </Panel>
+          <Panel className="p-6">
+            <Heading>{t.transcriptLanguage.title}</Heading>
+            <p className="mb-5 mt-3 text-sm leading-6 text-secondary">
+              {t.transcriptLanguage.body}
+            </p>
+            {/* saved as chosen, like the other settings here: a choice left unsaved under a form's
+              button read as made, and the next meeting was transcribed in the old language */}
             <TranscriptLanguages
-              profile={profile}
-              onChange={(languages) => setProfile({ ...profile, ...languages })}
+              profile={(saveProfile.isPending && saveProfile.variables) || saved}
+              onChange={(languages) =>
+                saveProfile.mutate(
+                  { ...saved, ...languages },
+                  { onSuccess: () => notify(t.transcriptLanguage.saved) },
+                )
+              }
             />
-            <Button type="submit" variant="primary" disabled={saveProfile.isPending}>
-              {t.profile.save}
-            </Button>
-          </form>
-        </Panel>
+          </Panel>
+        </div>
         <div className="space-y-5">
           {services.platform.speechModel && (
             <SpeechModelPanel model={services.platform.speechModel} />

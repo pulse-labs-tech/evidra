@@ -10,11 +10,13 @@ import {
   decodeThreads,
   dropFabricated,
   gigabytes,
+  joinCutLines,
   LISTEN,
   memoryNeeded,
   redecodeAttempts,
   suppressedSeconds,
   transcribeOptions,
+  WHISPER_DECODE,
 } from '@evidra/stt';
 import type { TranscribeProgress, TranscriptResult } from '../shared/api';
 import type { FromWorker, ToWorker } from './stt-protocol';
@@ -184,7 +186,8 @@ export function createTranscriptionService({
                 `${stats.segments} segments (${suppressed} s dropped) · RTF ${timing.realTimeFactor.toFixed(2)} · ${threads} threads`,
             );
             resolve({
-              spans,
+              // a sentence our 80-character cut split across two lines is one line again
+              spans: joinCutLines(spans, WHISPER_DECODE.maxSegmentChars),
               language: stats.language,
               timing,
               suppressedSeconds: suppressed,
