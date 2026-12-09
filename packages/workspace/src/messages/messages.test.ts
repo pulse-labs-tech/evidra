@@ -35,8 +35,6 @@ const BUNDLES: Record<string, Record<Locale, MessageTree>> = {
 
 /** Text that reads the same in Vietnamese on purpose: a language's own name. */
 const SAME_ON_PURPOSE = new Set([
-  'transcriptLanguage.options.en',
-  'transcriptLanguage.options.vi',
   // a product name: Windows (DPAPI)
   'privacy.encryption.keyStores.dpapi',
 ]);

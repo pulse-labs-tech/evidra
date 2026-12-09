@@ -1,16 +1,11 @@
-import {
-  isLocale,
-  LOCALE_NAMES,
-  LOCALES,
-  type Profile,
-  TranscriptLanguageSchema,
-} from '@evidra/core';
+import { isLocale, LOCALE_NAMES, LOCALES, type Profile } from '@evidra/core';
 import { setLocalePreference, useLocalePreference, useMessages } from '@evidra/i18n';
 import { Badge, Button, field, Heading, Input, Panel, Segmented, Select } from '@evidra/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { SpeechModelPanel } from '../components/speech-model-panel';
+import { TranscriptLanguages } from '../components/transcript-languages';
 import type { StorageEncryption } from '../platform';
 import { queries, useSaveProfile } from '../data/queries';
 import { settingsMessages } from '../messages/settings';
@@ -70,35 +65,10 @@ function SettingsScreen() {
                 onChange={(e) => setProfile({ ...profile, workspace: e.target.value })}
               />
             </label>
-            {services.platform.speechModel ? (
-              // on device, Evidra Voice is the only model: there is nothing to choose
-              <div className="text-sm">
-                <p className="font-medium">{t.transcriptLanguage.label}</p>
-                <p className="mt-2 leading-6 text-secondary">
-                  {t.transcriptLanguage.device(services.platform.speechModel.name)}
-                </p>
-              </div>
-            ) : (
-              <label className="block text-sm font-medium">
-                {t.transcriptLanguage.label}
-                <Select
-                  className={`${field} mt-2 w-full`}
-                  value={profile.language}
-                  onChange={(e) =>
-                    setProfile({
-                      ...profile,
-                      language: TranscriptLanguageSchema.parse(e.target.value),
-                    })
-                  }
-                >
-                  {TranscriptLanguageSchema.options.map((l) => (
-                    <option key={l} value={l}>
-                      {t.transcriptLanguage.options[l]}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-            )}
+            <TranscriptLanguages
+              profile={profile}
+              onChange={(languages) => setProfile({ ...profile, ...languages })}
+            />
             <Button type="submit" variant="primary" disabled={saveProfile.isPending}>
               {t.profile.save}
             </Button>

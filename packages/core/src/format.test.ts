@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { exportFileName, meetingToMarkdown } from './export';
 import { createSampleWorkspace } from './fixtures';
-import { firstName, formatDate, formatDuration, formatMeetingDate, formatTime } from './format';
+import {
+  firstName,
+  formatDate,
+  formatDuration,
+  formatMeetingDate,
+  formatTime,
+  languageName,
+} from './format';
+import { SPEECH_LANGUAGES } from './schemas';
 
 const NOW = new Date('2026-12-02T10:00:00');
 // Intl writes a narrow no-break space before AM/PM in newer ICU versions; the words are what matter
@@ -84,5 +92,30 @@ describe('export', () => {
     ];
     expect(meetingToMarkdown(meeting, null, lines, 'en')).toContain('**00:05 · Speaker**');
     expect(meetingToMarkdown(meeting, null, lines, 'vi')).toContain('**00:05 · Người nói**');
+  });
+});
+
+describe('languageName', () => {
+  it('names a language in the language in use', () => {
+    expect(languageName('vi', 'en')).toBe('Vietnamese');
+    expect(languageName('en', 'vi')).toBe('Tiếng Anh');
+    expect(languageName('ja', 'vi')).toBe('Tiếng Nhật');
+  });
+
+  it('knows every language a transcript can be made in', () => {
+    const unnamed = SPEECH_LANGUAGES.flatMap((code) =>
+      (['en', 'vi'] as const)
+        .filter((locale) => {
+          const name = languageName(code, locale);
+          return name === code || name[0] !== name[0]?.toLocaleUpperCase();
+        })
+        .map((locale) => `${code} in ${locale}`),
+    );
+    expect(unnamed).toEqual([]);
+  });
+
+  it('gives back a code Intl cannot name', () => {
+    expect(languageName('auto', 'en')).toBe('auto');
+    expect(languageName('', 'en')).toBe('');
   });
 });

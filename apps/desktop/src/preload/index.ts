@@ -97,13 +97,16 @@ const api: DesktopApi = {
     discard: (recordingId) => ipcRenderer.invoke(IPC.captureDiscard, recordingId) as Promise<void>,
   },
   transcription: {
-    async run(recordingId, onProgress) {
+    async run(recordingId, request, onProgress) {
       const listener = (_e: IpcRendererEvent, id: string, progress: TranscribeProgress) => {
         if (id === recordingId) onProgress(progress);
       };
       ipcRenderer.on(IPC.transcribeProgress, listener);
       try {
-        return (await ipcRenderer.invoke(IPC.transcribe, recordingId)) as TranscribeOutcome;
+        return (await ipcRenderer.invoke(IPC.transcribe, {
+          recordingId,
+          ...request,
+        })) as TranscribeOutcome;
       } finally {
         ipcRenderer.removeListener(IPC.transcribeProgress, listener);
       }

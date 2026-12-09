@@ -19,6 +19,18 @@ const OUTRO_PHRASES = [
   'hen gap lai cac ban',
   'cam on cac ban da xem',
   'video tiep theo',
+  // the same invented lines in the other languages meetings are held in (a Whisper habit, not a
+  // Vietnamese one): each is a whole outro, never a phrase a speaker uses in passing
+  'thanks for watching',
+  'thank you for watching',
+  'see you in the next video',
+  'amara org',
+  'suscribete',
+  'gracias por ver',
+  'abonnez vous',
+  'merci d avoir regarde',
+  'untertitel',
+  'vielen dank fur das zuschauen',
 ];
 
 const MIN_SPAN_SECONDS = 10;

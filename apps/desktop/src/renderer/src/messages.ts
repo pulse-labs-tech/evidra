@@ -42,6 +42,9 @@ export const desktopMessages = defineMessages(
     /** the activity line of a finished transcript */
     transcribed: (upload: boolean, audio: string, took: string, factor: string) =>
       `${upload ? 'Uploaded file transcribed' : 'Transcribed'} on this device: ${audio} of audio in ${took} (Evidra Voice, ${factor}× real time)`,
+    /** stretches the engine first filled with text that was not said, then heard again and transcribed */
+    recovered: (length: string) =>
+      `${length} of audio the engine had first filled with text that was not in the recording was listened to again and transcribed.`,
     /** a stretch the engine filled with text that was not said, left out of the transcript */
     suppressed: (length: string) =>
       `${length} of audio could not be transcribed reliably and was left out: the engine had only produced text that was not in the recording.`,
@@ -84,6 +87,8 @@ export const desktopMessages = defineMessages(
       },
       transcribed: (upload, audio, took, factor) =>
         `${upload ? 'Đã chép lời tệp tải lên' : 'Đã chép lời'} trên thiết bị này: ${audio} âm thanh trong ${took} (Evidra Voice, ${factor}× thời gian thực)`,
+      recovered: (length) =>
+        `${length} âm thanh mà engine ban đầu chỉ tạo ra chữ không có trong bản ghi đã được nghe lại và chép được.`,
       suppressed: (length) =>
         `${length} âm thanh chưa chép được đáng tin nên đã được bỏ qua: engine chỉ tạo ra chữ không có trong bản ghi.`,
     },

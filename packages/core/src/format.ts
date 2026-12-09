@@ -79,3 +79,24 @@ export const modKey = () =>
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
 
 export const firstName = (fullName: string) => fullName.trim().split(/\s+/)[0] ?? fullName;
+
+const languageNames = new Map<Locale, Intl.DisplayNames>();
+
+/**
+ * A language's name in the language in use, from Intl, so a new speech language needs no words:
+ * `languageName('en', 'vi')` is "Tiếng Anh", `languageName('vi', 'en')` is "Vietnamese". A code
+ * Intl does not know comes back as itself.
+ */
+export const languageName = (code: string, locale: Locale) => {
+  let names = languageNames.get(locale);
+  if (!names) {
+    names = new Intl.DisplayNames(INTL_TAGS[locale], { type: 'language' });
+    languageNames.set(locale, names);
+  }
+  try {
+    const name = names.of(code) ?? code;
+    return name.charAt(0).toLocaleUpperCase(INTL_TAGS[locale]) + name.slice(1);
+  } catch {
+    return code;
+  }
+};

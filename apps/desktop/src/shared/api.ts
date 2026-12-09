@@ -2,6 +2,8 @@
 // preload exposes exactly this object as `window.evidra`; main validates every
 // payload it receives. Dependency-free: the sandboxed preload bundles it.
 
+import type { SubLanguage, TranscriptLanguage } from '@evidra/core';
+
 export const IPC = {
   saveFile: 'file:save',
   modelStatus: 'stt:model-status',
@@ -93,11 +95,18 @@ export type TranscriptTiming = {
   whisperVersion: string;
 };
 
+/** What the person chose for their meetings: the main language (or `auto`), and the one they mix in. */
+export type TranscribeRequest = { language: TranscriptLanguage; subLanguage: SubLanguage };
+
 export type TranscriptResult = {
   spans: TranscriptSpan[];
+  /** the language it was transcribed in (a Whisper code): the main one, or the one `auto` found */
+  language: string;
   timing: TranscriptTiming;
   /** seconds covered by invented text the guard dropped (guard.ts); 0 almost always */
   suppressedSeconds: number;
+  /** seconds of invented text that a second listen replaced with what was said (redecode.ts) */
+  recoveredSeconds: number;
 };
 
 /** Why a transcription did not finish; the renderer words each one (a code, not text: see transcribe-error.ts). */
@@ -154,6 +163,7 @@ export type DesktopApi = {
   transcription: {
     run(
       recordingId: string,
+      request: TranscribeRequest,
       onProgress: (progress: TranscribeProgress) => void,
     ): Promise<TranscribeOutcome>;
     cancel(recordingId: string): Promise<void>;

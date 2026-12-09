@@ -8,11 +8,11 @@ to the moment it was said.
 
 One codebase, three surfaces:
 
-| App              | Stack                                                                 | Run                                |
-| ---------------- | --------------------------------------------------------------------- | ---------------------------------- |
-| `apps/web`       | Vite 8 SPA · TanStack Router                                          | `pnpm dev` → http://localhost:5173 |
-| `apps/desktop`   | Electron 45 · electron-vite · on-device Vietnamese STT (Evidra Voice) | `pnpm dev:desktop`                 |
-| `apps/extension` | WXT · Manifest V3 (Chrome, Firefox)                                   | `pnpm dev:extension`               |
+| App              | Stack                                                                   | Run                                |
+| ---------------- | ----------------------------------------------------------------------- | ---------------------------------- |
+| `apps/web`       | Vite 8 SPA · TanStack Router                                            | `pnpm dev` → http://localhost:5173 |
+| `apps/desktop`   | Electron 45 · electron-vite · on-device multilingual STT (Evidra Voice) | `pnpm dev:desktop`                 |
+| `apps/extension` | WXT · Manifest V3 (Chrome, Firefox)                                     | `pnpm dev:extension`               |
 
 ## Getting started
 

@@ -11,12 +11,16 @@ export type NativeSegment = {
   start: number;
   end: number;
   text: string;
+  /** mean probability whisper gave the words of the segment (0–1): how sure it was */
+  confidence: number;
 };
 
 export type TranscribeStats = {
   segments: number;
   audioSeconds: number;
   decodeMs: number;
+  /** the language it was decoded in: the one asked for, or the one detected for `auto` */
+  language: string;
 };
 
 export type TranscribeOptions = {
@@ -24,6 +28,8 @@ export type TranscribeOptions = {
   beamSize: number;
   maxSegmentChars: number;
   noSpeechThreshold: number;
+  /** text read before every window as if just said; spelling and register follow it. Omitted: none */
+  initialPrompt?: string;
 };
 
 export interface NativeTranscriber {
@@ -47,9 +53,14 @@ export type WhisperAddon = {
 
 export const ADDON_FILE = 'evidra_whisper.node';
 
-/** The pinned decode settings in the addon's shape. */
-export const transcribeOptions = (): TranscribeOptions => ({
-  language: WHISPER_DECODE.language,
+/**
+ * The pinned decode settings in the addon's shape, for a language (a Whisper code, or `auto`):
+ * Vietnamese until a meeting says otherwise.
+ */
+export const transcribeOptions = (
+  language: string = WHISPER_DECODE.language,
+): TranscribeOptions => ({
+  language,
   beamSize: WHISPER_DECODE.beamSize,
   maxSegmentChars: WHISPER_DECODE.maxSegmentChars,
   noSpeechThreshold: WHISPER_DECODE.noSpeechThreshold,

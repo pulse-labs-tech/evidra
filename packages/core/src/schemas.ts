@@ -12,6 +12,8 @@ export const MeetingSchema = z.object({
   durationMinutes: z.number().int().positive(),
   participants: z.array(z.string().min(1)),
   shared: z.boolean(),
+  /** the language it was transcribed in (a code of SPEECH_LANGUAGES), set on device; sample data has none */
+  language: z.string().min(2).optional(),
 });
 export type Meeting = z.infer<typeof MeetingSchema>;
 
@@ -62,13 +64,60 @@ export const ActivitySchema = z.object({
 });
 export type Activity = z.infer<typeof ActivitySchema>;
 
-export const TranscriptLanguageSchema = z.enum(['auto', 'vi', 'en']);
+/**
+ * The languages a transcript can be made in: Whisper's own codes (ISO 639-1), the ones most
+ * meetings are held in. Their names are never written here: `languageName` asks Intl, in the
+ * language the app is in. `vi` and `en` come first, the rest follow by how widely they are spoken.
+ */
+export const SPEECH_LANGUAGES = [
+  'vi',
+  'en',
+  'zh',
+  'ja',
+  'ko',
+  'th',
+  'id',
+  'ms',
+  'tl',
+  'hi',
+  'fr',
+  'de',
+  'es',
+  'pt',
+  'it',
+  'nl',
+  'pl',
+  'ru',
+  'uk',
+  'tr',
+  'ar',
+  'he',
+  'fa',
+  'sv',
+  'da',
+  'no',
+  'fi',
+  'cs',
+  'ro',
+  'hu',
+  'el',
+] as const;
+
+/** `auto`: the engine listens to the start of the recording and picks one of its languages. */
+export const TranscriptLanguageSchema = z.enum(['auto', ...SPEECH_LANGUAGES]);
 export type TranscriptLanguage = z.infer<typeof TranscriptLanguageSchema>;
+
+/** The second language of a meeting: one of the speech languages, or `none`. */
+export const SubLanguageSchema = z.enum(['none', ...SPEECH_LANGUAGES]);
+export type SubLanguage = z.infer<typeof SubLanguageSchema>;
 
 export const ProfileSchema = z.object({
   name: z.string().min(1),
   workspace: z.string().min(1),
+  /** the main language of meetings: what the engine is told to listen for (or `auto`) */
   language: TranscriptLanguageSchema,
+  /** the language words are mixed in from; a profile saved before it existed has none set */
+  subLanguage: SubLanguageSchema.optional(),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 

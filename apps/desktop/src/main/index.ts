@@ -18,6 +18,7 @@ import { readdirSync } from 'node:fs';
 import { rm, writeFile } from 'node:fs/promises';
 import { cpus as osCpus, release, userInfo } from 'node:os';
 import { join } from 'node:path';
+import { SubLanguageSchema, TranscriptLanguageSchema } from '@evidra/core';
 import {
   ADDON_FILE,
   classifyDownloadError,
@@ -88,6 +89,11 @@ const SaveFileRequest = z.object({
   content: z.string().max(20_000_000),
 });
 const RecordingId = z.uuid();
+const TranscribeRequestPayload = z.object({
+  recordingId: RecordingId,
+  language: TranscriptLanguageSchema,
+  subLanguage: SubLanguageSchema,
+});
 const CaptureChunk = z.object({
   recordingId: RecordingId,
   samples: z.instanceof(Float32Array).refine((s) => s.length > 0 && s.length <= MAX_CHUNK_SAMPLES),
@@ -304,7 +310,7 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
   const jobs = new Map<string, AbortController>();
   ipcMain.handle(IPC.transcribe, async (event, payload: unknown): Promise<TranscribeOutcome> => {
     if (!trusted(event)) throw new Error('Untrusted sender');
-    const recordingId = RecordingId.parse(payload);
+    const { recordingId, language, subLanguage } = TranscribeRequestPayload.parse(payload);
     if (jobs.has(recordingId)) {
       return {
         state: 'failed',
@@ -326,6 +332,8 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
           pcmPath: input.path,
           fileKey: input.fileKey,
           modelPath: model.path,
+          language,
+          subLanguage,
           onProgress: (progress: TranscribeProgress) => {
             if (!event.sender.isDestroyed()) {
               event.sender.send(IPC.transcribeProgress, recordingId, progress);

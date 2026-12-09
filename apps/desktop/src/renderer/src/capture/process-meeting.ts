@@ -78,12 +78,18 @@ export function createProcessMeeting({
       if (!take) throw new Error(t.nothingRecorded);
       if (cancelled) return;
       recordingId = take.recordingId;
-      const outcome = await api.run(take.recordingId, (progress) => {
-        if (!cancelled) input.onProgress(percent(progress));
-      });
+      // what the person chose in Settings, read now: a change applies from the next meeting
+      const { language, subLanguage } = await repository.getProfile();
+      const outcome = await api.run(
+        take.recordingId,
+        { language, subLanguage: subLanguage ?? 'none' },
+        (progress) => {
+          if (!cancelled) input.onProgress(percent(progress));
+        },
+      );
       if (cancelled) return;
       if (outcome.state === 'failed') throw new Error(failureText(outcome));
-      const { spans, timing, suppressedSeconds } = outcome;
+      const { spans, timing, suppressedSeconds, recoveredSeconds } = outcome;
       if (!spans.some((s) => s.text.trim())) {
         throw new Error(upload ? t.file.noSpeech : t.microphone.noSpeech);
       }
@@ -95,6 +101,7 @@ export function createProcessMeeting({
         startedAt: take.startedAt,
         audioSeconds: timing.audioSeconds,
         source: upload ? 'upload' : 'recording',
+        language: outcome.language,
       });
       await repository.addMeeting(meeting, transcriptSegments(meeting.id, spans));
       const processingSeconds = (performance.now() - started) / 1000;
@@ -107,6 +114,9 @@ export function createProcessMeeting({
           timing.realTimeFactor.toFixed(2),
         ),
       );
+      if (recoveredSeconds > 0) {
+        await repository.logActivity(meeting.id, t.recovered(formatTime(recoveredSeconds)));
+      }
       if (suppressedSeconds > 0) {
         await repository.logActivity(meeting.id, t.suppressed(formatTime(suppressedSeconds)));
       }

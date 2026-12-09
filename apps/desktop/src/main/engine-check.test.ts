@@ -15,7 +15,13 @@ const timing = {
   threads: 6,
   whisperVersion: '1.9.1',
 };
-const result: TranscriptResult = { spans: [], timing, suppressedSeconds: 0 };
+const result: TranscriptResult = {
+  spans: [],
+  timing,
+  language: 'vi',
+  suppressedSeconds: 0,
+  recoveredSeconds: 0,
+};
 
 const run = async (
   transcribe: (

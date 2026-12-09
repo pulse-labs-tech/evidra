@@ -5,6 +5,7 @@ import {
   formatTime,
   INTL_TAGS,
   isOnDeviceMeeting,
+  languageName,
   type Meeting,
   type Segment,
   UPLOADED_TAG,
@@ -117,7 +118,8 @@ function TranscriptFacts({
     [t.facts.speech, formatTime(speech)],
     [t.facts.passages, String(segments.length)],
     [t.facts.words, words.toLocaleString(INTL_TAGS[locale])],
-    [t.facts.language, t.language],
+    // the language the engine decoded in; sample meetings, made without one, are in the app's
+    [t.facts.language, meeting.language ? languageName(meeting.language, locale) : t.language],
   ];
   return (
     <>

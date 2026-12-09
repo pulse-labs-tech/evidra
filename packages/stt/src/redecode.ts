@@ -1,0 +1,262 @@
+// Stretches the first pass lost, decoded again.
+//
+// whisper decodes in 30 s windows. When one fails it does not say so: it writes a sentence from
+// its training data over the whole window (a video outro, one clause said twice), and the guard
+// can only drop that, which leaves a hole where someone was speaking. The same stretch decoded
+// again from another start, or in the meeting's other language, usually hears it. Only the lost
+// stretches are decoded again (a few per cent of a recording), so the cost is a few per cent of
+// the decode time.
+
+// with its extension: native/bench.mjs runs this file under plain Node
+import { isFabricated, type TimedText } from './guard.ts';
+
+export type Heard = TimedText & { confidence?: number };
+export type Stretch = { start: number; end: number };
+
+/** One more try at a stretch: from `before` seconds earlier, in `language` (the first pass's when absent). */
+export type Attempt = { before: number; language?: string };
+
+/**
+ * Decodes a clip of the recording; the times of what it returns are relative to the clip. `stretch`
+ * is the lost stretch the clip was cut for, in the times of the whole recording.
+ */
+export type DecodeClip = (
+  clip: Float32Array,
+  language: string | undefined,
+  stretch: Stretch,
+) => Promise<Heard[]>;
+
+const fold = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/đ/g, 'd')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/** A run of this many equal lines is a decoder stuck on one phrase. */
+const LOOP_RUN = 3;
+/** The same run of this many words twice inside one stretch is a clause said twice by the model. */
+const REPEATED_WORDS = 5;
+/** A window shorter than this cannot be told apart from a pause. */
+const MIN_STRETCH_SECONDS = 4;
+/** Two stretches this close are decoded as one. */
+const MERGE_GAP_SECONDS = 2;
+/** Speech runs at 2–3 words a second; a stretch under this was not transcribed. */
+const MIN_WORDS_PER_SECOND = 0.8;
+
+/** Some run of `REPEATED_WORDS` words occurs twice in the text. */
+export function repeatsItself(text: string): boolean {
+  const words = fold(text).split(' ');
+  const seen = new Set<string>();
+  for (let i = 0; i + REPEATED_WORDS <= words.length; i++) {
+    const run = words.slice(i, i + REPEATED_WORDS).join(' ');
+    if (seen.has(run)) return true;
+    seen.add(run);
+  }
+  return false;
+}
+
+/**
+ * Where the first pass lost the recording: segments the guard drops, runs of one line said over
+ * and over, and a long stretch whose text says a clause twice. Sorted and merged.
+ */
+export function lostStretches(segments: readonly TimedText[]): Stretch[] {
+  const found: Stretch[] = [];
+  let run: TimedText[] = [];
+  const endRun = () => {
+    if (run.length >= LOOP_RUN) found.push({ start: run[0]!.start, end: run.at(-1)!.end });
+    run = [];
+  };
+  for (const segment of segments) {
+    if (isFabricated(segment)) found.push({ start: segment.start, end: segment.end });
+    if (run.length && fold(run[0]!.text) === fold(segment.text)) run.push(segment);
+    else {
+      endRun();
+      run = [segment];
+    }
+  }
+  endRun();
+
+  // consecutive segments that fill one window and repeat themselves
+  for (let i = 0; i < segments.length; i++) {
+    let end = i;
+    while (end + 1 < segments.length && segments[end + 1]!.end - segments[i]!.start <= 31) end++;
+    const group = segments.slice(i, end + 1);
+    const span = group.at(-1)!.end - group[0]!.start;
+    if (span >= 20 && repeatsItself(group.map((s) => s.text).join(' '))) {
+      found.push({ start: group[0]!.start, end: group.at(-1)!.end });
+    }
+  }
+
+  const merged: Stretch[] = [];
+  for (const stretch of found.toSorted((a, b) => a.start - b.start)) {
+    const last = merged.at(-1);
+    if (last && stretch.start - last.end <= MERGE_GAP_SECONDS)
+      last.end = Math.max(last.end, stretch.end);
+    else merged.push({ ...stretch });
+  }
+  return merged.filter((s) => s.end - s.start >= MIN_STRETCH_SECONDS);
+}
+
+/** Heard, and not itself a lost stretch: not invented, not said twice, not nearly empty. */
+export function isHealthy(segments: readonly Heard[], stretch: Stretch): boolean {
+  if (!segments.length || segments.some(isFabricated)) return false;
+  if (lostStretches(segments).length) return false;
+  const words = segments.reduce((n, s) => n + s.text.split(/\s+/).filter(Boolean).length, 0);
+  return words / (stretch.end - stretch.start) >= MIN_WORDS_PER_SECOND;
+}
+
+/** The mean confidence of a candidate, weighted by its words; 0 when there is none to weigh. */
+export function confidenceOf(segments: readonly Heard[]): number {
+  let sure = 0;
+  let words = 0;
+  for (const s of segments) {
+    const n = s.text.split(/\s+/).filter(Boolean).length;
+    sure += (s.confidence ?? 0) * n;
+    words += n;
+  }
+  return words ? sure / words : 0;
+}
+
+/**
+ * Decodes each lost stretch again, trying `attempts` in order, and keeps the healthy candidate the
+ * decoder was surest of. A stretch nothing healthy came back for has no segments (the first pass's
+ * stay as they were). The segments are in the times of the whole recording.
+ */
+export async function redecode({
+  samples,
+  sampleRate,
+  stretches,
+  attempts,
+  decode,
+  signal,
+}: {
+  samples: Float32Array;
+  sampleRate: number;
+  stretches: readonly Stretch[];
+  attempts: readonly Attempt[];
+  decode: DecodeClip;
+  signal?: { aborted: boolean };
+}): Promise<{ stretch: Stretch; segments: Heard[] }[]> {
+  const seconds = samples.length / sampleRate;
+  const result: { stretch: Stretch; segments: Heard[] }[] = [];
+  for (const stretch of stretches) {
+    let best: Heard[] = [];
+    let bestConfidence = 0;
+    for (const attempt of attempts) {
+      if (signal?.aborted) return result;
+      const from = Math.max(0, stretch.start - attempt.before);
+      const to = Math.min(seconds, stretch.end);
+      const clip = samples.subarray(Math.floor(from * sampleRate), Math.ceil(to * sampleRate));
+      const heard = (await decode(clip, attempt.language, stretch))
+        // only what falls in the stretch: the lead-in is there to move the window, not to be kept twice
+        .map((s) => ({ ...s, start: s.start + from, end: s.end + from }))
+        .filter(
+          (s) => (s.start + s.end) / 2 >= stretch.start && (s.start + s.end) / 2 <= stretch.end,
+        );
+      if (!isHealthy(heard, stretch)) continue;
+      const confidence = confidenceOf(heard);
+      if (confidence > bestConfidence) {
+        best = heard;
+        bestConfidence = confidence;
+      }
+    }
+    result.push({ stretch, segments: best });
+  }
+  return result;
+}
+
+/** The first pass's segments, with each stretch that came back healthy replaced by what came back. */
+export function applyRedecoded<T extends Heard>(
+  segments: readonly T[],
+  redone: readonly { stretch: Stretch; segments: T[] }[],
+): T[] {
+  const inside = (s: Heard, { start, end }: Stretch) =>
+    (s.start + s.end) / 2 >= start && (s.start + s.end) / 2 <= end;
+  const replaced = redone.filter((r) => r.segments.length);
+  const kept = segments.filter((s) => !replaced.some(({ stretch }) => inside(s, stretch)));
+  return [...kept, ...replaced.flatMap((r) => r.segments)].toSorted((a, b) => a.start - b.start);
+}
+
+/**
+ * How to hear a lost stretch again, cheapest first: from earlier, so whisper's 30 s windows fall
+ * somewhere else; and, when the meeting has a second language, in that language.
+ */
+export function redecodeAttempts(subLanguage: string): Attempt[] {
+  const attempts: Attempt[] = [{ before: 7 }, { before: 15 }];
+  if (subLanguage && subLanguage !== 'none') attempts.push({ before: 7, language: subLanguage });
+  return attempts;
+}
+
+/**
+ * One pass over the recording, then a second over the stretches it lost. `onRedone` gets what
+ * came back before the end, for a caller that streams; the segments returned are the whole
+ * transcript: the first pass with each healthy stretch replaced.
+ */
+export async function transcribeWithRetry<
+  Stats extends { language: string },
+  Options extends { language: string },
+>({
+  engine,
+  samples,
+  sampleRate,
+  options,
+  attempts,
+  onSegment = () => {},
+  onProgress = () => {},
+  onRedone = () => {},
+  signal,
+}: {
+  engine: {
+    transcribe(
+      samples: Float32Array,
+      options: Options,
+      onSegment: (segment: Heard) => void,
+      onProgress: (percent: number) => void,
+    ): Promise<Stats>;
+  };
+  samples: Float32Array;
+  sampleRate: number;
+  options: Options;
+  attempts: readonly Attempt[];
+  onSegment?: (segment: Heard) => void;
+  onProgress?: (percent: number) => void;
+  onRedone?: (redone: { stretch: Stretch; segments: Heard[] }[]) => void;
+  signal?: { aborted: boolean };
+}) {
+  const heard: Heard[] = [];
+  const stats = await engine.transcribe(
+    samples,
+    options,
+    (segment) => {
+      heard.push(segment);
+      onSegment(segment);
+    },
+    onProgress,
+  );
+  const stretches = attempts.length && !signal?.aborted ? lostStretches(heard) : [];
+  const redone = stretches.length
+    ? await redecode({
+        samples,
+        sampleRate,
+        stretches,
+        attempts,
+        signal,
+        decode: async (clip, language) => {
+          const clipHeard: Heard[] = [];
+          // the language the first pass settled on: "auto" is not asked again for every clip
+          await engine.transcribe(
+            clip,
+            { ...options, language: language ?? stats.language },
+            (segment) => clipHeard.push(segment),
+            () => {},
+          );
+          return clipHeard;
+        },
+      })
+    : [];
+  if (redone.length && !signal?.aborted) onRedone(redone);
+  return { stats, segments: applyRedecoded(heard, redone), redone };
+}

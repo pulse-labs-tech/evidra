@@ -25,7 +25,20 @@ describe('isFabricated', () => {
     ).toBe(true);
   });
 
+  it('drops the same invented outros in English, Spanish, French and German', () => {
+    const outros = [
+      'Thanks for watching, and please like and subscribe to the channel.',
+      'Subtitles by the Amara.org community',
+      'Suscríbete al canal y gracias por ver el vídeo.',
+      'Abonnez-vous à la chaîne, merci d’avoir regardé cette vidéo.',
+      'Untertitel der Amara.org-Community',
+    ];
+    // the ones that were kept, so a failure names them
+    expect(outros.filter((text) => !isFabricated(seg(0, 29.98, text)))).toEqual([]);
+  });
+
   it('keeps a person who really says it in a normal sentence', () => {
+    expect(isFabricated(seg(10, 14, 'Thanks for watching the demo with me.'))).toBe(false);
     expect(isFabricated(seg(10, 14, 'Mình có đăng ký kênh đó rồi nhé.'))).toBe(false);
   });
 

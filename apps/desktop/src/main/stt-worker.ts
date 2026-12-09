@@ -4,7 +4,14 @@
 // this process after a quiet period, and exit frees the native memory.
 
 import { createRequire } from 'node:module';
-import { prepareAudio, type NativeTranscriber, type WhisperAddon } from '@evidra/stt';
+import {
+  type NativeSegment,
+  type NativeTranscriber,
+  prepareAudio,
+  transcribeWithRetry,
+  WHISPER_DECODE,
+  type WhisperAddon,
+} from '@evidra/stt';
 import { openPlainAudio, openSealedAudio, readAllAudio } from './at-rest';
 import type { FromWorker, ToWorker } from './stt-protocol';
 
@@ -55,12 +62,24 @@ async function transcribe(job: Extract<ToWorker, { type: 'transcribe' }>) {
   // shelf + loudness, in place: the decoder hears what the benchmark was tuned on
   prepareAudio(samples);
   if (abortRequested) throw new Error(CANCELLED);
-  const stats = await transcriber.transcribe(
+  // one pass, then a second over the stretches whisper wrote an invented sentence over
+  // (a few per cent of the recording): main gets the segments as they come, and what replaces them
+  const { stats } = await transcribeWithRetry({
+    engine: transcriber,
     samples,
-    job.options,
-    (segment) => send({ type: 'segment', segment }),
-    (percent) => send({ type: 'progress', percent }),
-  );
+    sampleRate: WHISPER_DECODE.sampleRate,
+    options: job.options,
+    attempts: job.attempts,
+    signal: {
+      get aborted() {
+        return abortRequested;
+      },
+    },
+    onSegment: (segment) => send({ type: 'segment', segment: segment as NativeSegment }),
+    onProgress: (percent) => send({ type: 'progress', percent }),
+    onRedone: (redone) => send({ type: 'redone', redone }),
+  });
+  if (abortRequested) throw new Error(CANCELLED);
   send({ type: 'done', stats });
 }
 

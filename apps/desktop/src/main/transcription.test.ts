@@ -31,9 +31,11 @@ const { TranscribeError } = await import('./transcribe-error');
 const job = (name = 'a') => ({
   pcmPath: `${name}.f32`,
   modelPath: 'model.bin',
+  language: 'vi' as const,
+  subLanguage: 'en' as const,
   onProgress: () => {},
 });
-const stats = { segments: 1, audioSeconds: 10, decodeMs: 900 };
+const stats = { segments: 1, audioSeconds: 10, decodeMs: 900, language: 'vi' };
 /** The error a promise ends with (null if it resolves); started at once so nothing is left unhandled. */
 const caught = (promise: Promise<unknown>) =>
   promise.then(
@@ -84,6 +86,16 @@ describe('transcription service', () => {
     expect(timing).toMatchObject({ audioSeconds: 10, loadSeconds: 0.5, whisperVersion: '1.9.1' });
     expect(timing.realTimeFactor).toBeCloseTo(0.09, 5);
     expect(suppressedSeconds).toBe(0);
+  });
+
+  it('asks the engine for the language the meeting is in and reports the one it used', async () => {
+    const result = start().transcribe({ ...job(), language: 'auto' }, 10);
+    await tick();
+    const [worker] = workers;
+    expect(transcribeMessages(worker!)[0]).toMatchObject({ options: { language: 'auto' } });
+    worker!.emit('message', { type: 'loaded', loadMs: 0, whisperVersion: '' });
+    worker!.emit('message', { type: 'done', stats: { ...stats, language: 'en' } });
+    await expect(result).resolves.toMatchObject({ language: 'en' });
   });
 
   it('drops a sentence the model invented over a whole window and says how long it was', async () => {

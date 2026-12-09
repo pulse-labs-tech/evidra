@@ -47,6 +47,9 @@ struct Options {
   float entropyThreshold = -100.0f;
   float logprobThreshold = -100.0f;
   bool suppressNst = true;
+  // Text whisper reads before every 30 s window, as if it had just been said: it sets the spelling
+  // (English terms stay English inside a Vietnamese sentence) and the register. Empty: none.
+  std::string initialPrompt;
 };
 
 // What the decode thread tells JavaScript: a finished segment, or progress.
@@ -56,6 +59,7 @@ struct Event {
   double start = 0; // seconds in the recording
   double end = 0;
   std::string text;
+  double confidence = 0; // mean probability whisper gave the words it chose, 0–1
   int percent = 0;
 };
 
@@ -92,6 +96,7 @@ class TranscribeWorker : public Napi::AsyncProgressQueueWorker<Event> {
   Options options_;
   int segments_ = 0;
   double decodeMs_ = 0;
+  std::string language_;
 };
 
 class Transcriber : public Napi::ObjectWrap<Transcriber> {
@@ -175,6 +180,8 @@ class Transcriber : public Napi::ObjectWrap<Transcriber> {
       options.logprobThreshold = o.Get("logprobThreshold").As<Napi::Number>().FloatValue();
     if (o.Get("suppressNst").IsBoolean())
       options.suppressNst = o.Get("suppressNst").As<Napi::Boolean>().Value();
+    if (o.Get("initialPrompt").IsString())
+      options.initialPrompt = o.Get("initialPrompt").As<Napi::String>().Utf8Value();
 
     aborted_ = false;
     busy_ = true;
@@ -252,6 +259,18 @@ void TranscribeWorker::Execute(const ExecutionProgress& progress) {
   wparams.max_len = options_.maxSegmentChars;
   wparams.split_on_word = true;
   wparams.n_max_text_ctx = options_.maxTextContext; // -mc 0: no previous text as prompt
+  if (!options_.initialPrompt.empty()) {
+    // the prompt alone, on every window and nothing of what was decoded before it: the context
+    // budget is exactly the prompt's tokens plus the one whisper keeps for itself, so a bad window
+    // still cannot poison the next (what -mc 0 is for)
+    wparams.initial_prompt = options_.initialPrompt.c_str();
+    wparams.carry_initial_prompt = true;
+    std::vector<whisper_token> tokens(1024);
+    int n = whisper_tokenize(owner_->ctx(), options_.initialPrompt.c_str(), tokens.data(),
+                             static_cast<int>(tokens.size()));
+    if (n < 0) n = -n; // more than 1024 tokens: the limit below cuts it anyway
+    wparams.n_max_text_ctx = std::min(n, 220) + 1;
+  }
   wparams.suppress_nst = options_.suppressNst;      // -sns
   if (options_.temperatureInc >= 0) wparams.temperature_inc = options_.temperatureInc;
   if (options_.entropyThreshold > -99) wparams.entropy_thold = options_.entropyThreshold;
@@ -276,6 +295,17 @@ void TranscribeWorker::Execute(const ExecutionProgress& progress) {
       e.end = whisper_full_get_segment_t1(ctx, i) / 100.0;
       e.text = Trim(whisper_full_get_segment_text(ctx, i));
       if (e.text.empty()) continue;
+      // the words only: special tokens (timestamps, end of text) are always near-certain
+      const int tokens = whisper_full_n_tokens(ctx, i);
+      const whisper_token eot = whisper_token_eot(ctx);
+      double sum = 0;
+      int words = 0;
+      for (int t = 0; t < tokens; ++t) {
+        if (whisper_full_get_token_id(ctx, i, t) >= eot) continue;
+        sum += whisper_full_get_token_p(ctx, i, t);
+        ++words;
+      }
+      e.confidence = words ? sum / words : 0;
       ++*s->segments;
       s->progress->Send(&e, 1);
     }
@@ -296,6 +326,9 @@ void TranscribeWorker::Execute(const ExecutionProgress& progress) {
   const auto decodeStart = Clock::now();
   const int rc = whisper_full(owner_->ctx(), wparams, samples_, static_cast<int>(sampleCount_));
   decodeMs_ = std::chrono::duration<double, std::milli>(Clock::now() - decodeStart).count();
+  // the language the recording was decoded in: the one asked for, or the one detected for "auto"
+  const char* lang = whisper_lang_str(whisper_full_lang_id(owner_->ctx()));
+  language_ = lang ? lang : options_.language;
   if (aborted) {
     SetError("Transcription was cancelled");
   } else if (rc != 0) {
@@ -316,6 +349,7 @@ void TranscribeWorker::OnProgress(const Event* data, size_t count) {
     seg.Set("start", data[i].start);
     seg.Set("end", data[i].end);
     seg.Set("text", data[i].text);
+    seg.Set("confidence", data[i].confidence);
     onSegment_.Call({seg});
   }
 }
@@ -327,6 +361,7 @@ void TranscribeWorker::OnOK() {
   stats.Set("segments", segments_);
   stats.Set("audioSeconds", static_cast<double>(sampleCount_) / kSampleRate);
   stats.Set("decodeMs", decodeMs_);
+  stats.Set("language", language_);
   deferred_.Resolve(stats);
 }
 

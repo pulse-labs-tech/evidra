@@ -4,11 +4,14 @@
 
 import { utilityProcess, type UtilityProcess } from 'electron';
 import { availableParallelism } from 'node:os';
+import type { SubLanguage, TranscriptLanguage } from '@evidra/core';
 import {
+  applyRedecoded,
   decodeThreads,
   dropFabricated,
   gigabytes,
   memoryNeeded,
+  redecodeAttempts,
   suppressedSeconds,
   transcribeOptions,
 } from '@evidra/stt';
@@ -25,6 +28,10 @@ type Job = {
   pcmPath: string;
   fileKey?: Buffer;
   modelPath: string;
+  /** the main language of the meeting (a Whisper code, or `auto`) */
+  language: TranscriptLanguage;
+  /** the language words are mixed in from, or `none` */
+  subLanguage: SubLanguage;
   onProgress: (progress: TranscribeProgress) => void;
 };
 
@@ -76,7 +83,8 @@ export function createTranscriptionService({
     new Promise<TranscriptResult>((resolve, reject) => {
       clearTimeout(idle);
       const worker = (child ??= spawn());
-      const heard: TranscriptResult['spans'] = [];
+      let heard: TranscriptResult['spans'] = [];
+      let recovered = 0;
       let loadMs = 0;
       // where the job had got to: a worker that dies says nothing, and this is what tells the model load from the decode
       let stage = 'loading the model';
@@ -123,6 +131,12 @@ export function createTranscriptionService({
               text: message.segment.text,
             });
             break;
+          case 'redone':
+            heard = applyRedecoded(heard, message.redone);
+            recovered = message.redone
+              .filter((r) => r.segments.length)
+              .reduce((n, r) => n + r.stretch.end - r.stretch.start, 0);
+            break;
           case 'progress':
             stage = `transcribing, ${message.percent}% done`;
             // whisper reports the share of the audio it has passed
@@ -151,7 +165,13 @@ export function createTranscriptionService({
                 `decode ${timing.decodeSeconds.toFixed(1)} s · ` +
                 `${stats.segments} segments (${suppressed} s dropped) · RTF ${timing.realTimeFactor.toFixed(2)} · ${threads} threads`,
             );
-            resolve({ spans, timing, suppressedSeconds: suppressed });
+            resolve({
+              spans,
+              language: stats.language,
+              timing,
+              suppressedSeconds: suppressed,
+              recoveredSeconds: Math.round(recovered),
+            });
             break;
           }
           case 'error':
@@ -174,7 +194,8 @@ export function createTranscriptionService({
         threads,
         pcmPath: job.pcmPath,
         ...(job.fileKey && { fileKey: job.fileKey.toString('base64') }),
-        options: transcribeOptions(),
+        options: transcribeOptions(job.language),
+        attempts: redecodeAttempts(job.subLanguage),
       };
       worker.postMessage(request);
     });

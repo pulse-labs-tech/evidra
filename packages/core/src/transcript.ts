@@ -73,6 +73,7 @@ export function recordedMeeting({
   startedAt,
   audioSeconds,
   source = 'recording',
+  language,
 }: {
   id: string;
   title: string;
@@ -80,6 +81,8 @@ export function recordedMeeting({
   startedAt: Date;
   audioSeconds: number;
   source?: 'recording' | 'upload';
+  /** the language it was transcribed in, when the engine says */
+  language?: string;
 }): Meeting {
   return {
     id,
@@ -89,5 +92,6 @@ export function recordedMeeting({
     durationMinutes: Math.max(1, Math.round(audioSeconds / 60)),
     participants: [],
     shared: false,
+    ...(language && { language }),
   };
 }

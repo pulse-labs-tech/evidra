@@ -14,11 +14,18 @@ export const settingsMessages = defineMessages(
       save: 'Save preferences',
     },
     transcriptLanguage: {
-      label: 'Transcript language',
-      /** `model` is the speech model's name */
-      device: (model: string) =>
-        `Tiếng Việt. ${model} recognizes Vietnamese only; English words in a Vietnamese meeting may come out wrong.`,
-      options: { auto: 'Auto detect', vi: 'Tiếng Việt', en: 'English' },
+      auto: 'Detect automatically',
+      main: {
+        label: 'Main language',
+        hint: 'What most of your meetings are in. The engine listens for this language.',
+        autoHint:
+          'Found once per recording, from its first 30 seconds. If a meeting switches language, it stays in the first one.',
+      },
+      sub: {
+        label: 'Second language',
+        none: 'None',
+        hint: 'The language your meetings mix words in from, such as English terms in a Vietnamese meeting.',
+      },
     },
     appearance: {
       title: 'Appearance',
@@ -131,10 +138,18 @@ export const settingsMessages = defineMessages(
         save: 'Lưu tùy chọn',
       },
       transcriptLanguage: {
-        label: 'Ngôn ngữ bản chép lời',
-        device: (model) =>
-          `Tiếng Việt. ${model} chỉ nhận dạng tiếng Việt; từ tiếng Anh trong cuộc họp tiếng Việt có thể bị chép sai.`,
-        options: { auto: 'Tự động nhận diện', vi: 'Tiếng Việt', en: 'English' },
+        auto: 'Tự động nhận diện',
+        main: {
+          label: 'Ngôn ngữ chính',
+          hint: 'Ngôn ngữ của phần lớn cuộc họp. Công cụ nhận dạng sẽ nghe theo ngôn ngữ này.',
+          autoHint:
+            'Nhận diện một lần cho mỗi bản ghi, từ 30 giây đầu. Nếu cuộc họp đổi ngôn ngữ, bản chép vẫn theo ngôn ngữ đầu tiên.',
+        },
+        sub: {
+          label: 'Ngôn ngữ phụ',
+          none: 'Không có',
+          hint: 'Ngôn ngữ mà cuộc họp của bạn hay xen từ vào, ví dụ thuật ngữ tiếng Anh trong cuộc họp tiếng Việt.',
+        },
       },
       appearance: {
         title: 'Giao diện',
