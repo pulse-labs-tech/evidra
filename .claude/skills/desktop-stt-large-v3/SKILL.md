@@ -164,6 +164,8 @@ Cái người dùng thấy sai nhiều nhất trên bản ghi tham chiếu: "Bas
 | Âm thanh gốc / chỉ shelf thay cho âm thanh đã chuẩn bị | gần như cùng chữ ("bây lai", "BTV", "VT"): không phải do bước chuẩn bị |
 | **f16** (`ggml-large-v3.bin`, 3 095 033 483 B, SHA-256 `64d182b4…d1e2`, cùng commit) thay q5_0 | câu thuật ngữ gần như y hệt ("BTV", "Payline", "phái bày"; chỉ đúng hơn "FPT", "tỷ lệ chuyển đổi"); 4 đoạn: số từ 370/448/485/254 so với 281/464/501/329; **RSS 3,5 GB** (q5_0: 1,58 GB) vượt ngân sách 2,2 GB. Không giữ |
 
+| **PhoWhisper-large** (vinai, q5_0 1,08 GB từ bản ggml cộng đồng `Briansss/ggml-PhoWhisper-large`, SHA-256 gốc `99943fdd…0124`) thay large-v3 q5_0, cùng thông số giải mã (10/12/2026) | **tệ hơn rõ**: c-0 164 từ (large-v3 281), c-480 170 từ (464); dòng 30 s liền, câu bịa ("all characters"), mất cả đoạn thoại; RTF 1,07 / 1,48, RSS như nhau. Thông số `-mc 0`, `-ml 80`, `-nth` chỉnh cho large-v3, nhưng khác biệt lớn đến mức không đáng chỉnh lại để thử |
+
 Kết luận: với large-v3 q5_0 thì mô hình nghe những từ đó như vậy. Cùng một câu đổi chữ theo chỗ bắt đầu
 cửa sổ ("bây lai" / "Payline"), nên không có thông số chung nào sửa được. Hướng còn lại phải đo bằng WER có
 bản tham chiếu gõ tay (vài phút của bản ghi này): model fine-tune cho Việt–Anh, (f16 đã thử: không giúp, quá nặng). Không sửa chữ sau khi giải mã bằng từ điển: transcript là bằng chứng.
