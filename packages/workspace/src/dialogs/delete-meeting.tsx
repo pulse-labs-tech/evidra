@@ -1,6 +1,7 @@
 import { useMessages } from '@evidra/i18n';
 import { Button, HoldToConfirm } from '@evidra/ui';
 import { useNavigate } from '@tanstack/react-router';
+import { useForgetCaptureResult } from '../capture/capture-context';
 import { useDeleteMeeting } from '../data/queries';
 import { commonMessages } from '../messages/common';
 import { dialogMessages } from '../messages/dialogs';
@@ -16,6 +17,7 @@ export function DeleteMeetingDialog({ meetingId, title }: { meetingId: string; t
   const { platform } = useServices();
   const navigate = useNavigate();
   const remove = useDeleteMeeting();
+  const forget = useForgetCaptureResult();
   return (
     <>
       <p className="text-sm leading-7 text-secondary">
@@ -35,6 +37,7 @@ export function DeleteMeetingDialog({ meetingId, title }: { meetingId: string; t
             void navigate({ to: '/meetings' }).then(() =>
               remove.mutate(meetingId, {
                 onSuccess: () => {
+                  forget(meetingId);
                   closeDialog();
                   notify(t.done);
                 },

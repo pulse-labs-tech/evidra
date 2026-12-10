@@ -157,6 +157,10 @@ export function createTranscriptionService({
               duration: durationSeconds,
             });
             break;
+          case 'checking':
+            stage = `hearing lost stretches again, ${message.percent}% done`;
+            job.onProgress({ phase: 'checking', position: message.percent, duration: 100 });
+            break;
           case 'progress':
             stage = `transcribing, ${message.percent}% done`;
             // whisper reports the share of the audio it has passed

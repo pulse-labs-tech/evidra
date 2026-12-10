@@ -173,6 +173,19 @@ describe('transcription service', () => {
     expect(onProgress).toHaveBeenCalledWith({ phase: 'transcribing', position: 40, duration: 100 });
   });
 
+  it('reports the second pass as a phase of its own', async () => {
+    const onProgress = vi.fn<(progress: unknown) => void>();
+    const result = start().transcribe({ ...job(), onProgress }, 600);
+    await tick();
+    const [worker] = workers;
+    worker!.emit('message', { type: 'loaded', loadMs: 0, whisperVersion: '' });
+    worker!.emit('message', { type: 'progress', percent: 100 });
+    worker!.emit('message', { type: 'checking', percent: 25 });
+    worker!.emit('message', { type: 'done', stats });
+    await result;
+    expect(onProgress).toHaveBeenLastCalledWith({ phase: 'checking', position: 25, duration: 100 });
+  });
+
   it('cancelling a job that is waiting never starts it and leaves the running one alone', async () => {
     const svc = start();
     const first = svc.transcribe(job('a'), 10);

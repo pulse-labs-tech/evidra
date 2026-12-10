@@ -34,6 +34,8 @@ export type FromWorker =
   | { type: 'progress'; percent: number }
   /** how far the listening for the languages spoken has got, 0–100 */
   | { type: 'listening'; percent: number }
+  /** how far the second pass (the stretches the first lost, heard again) has got, 0–100 */
+  | { type: 'checking'; percent: number }
   | { type: 'segment'; segment: NativeSegment }
   /** the stretches the first pass lost, heard again: what came back for each (empty: nothing healthy) */
   | { type: 'redone'; redone: { stretch: Stretch; segments: Heard[] }[] }

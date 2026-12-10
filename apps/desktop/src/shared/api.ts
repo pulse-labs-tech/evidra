@@ -77,8 +77,12 @@ export type ModelDownloadFailure = {
 export type ModelDownloadResult = ModelStatus | ModelDownloadFailure;
 
 export type TranscribeProgress = {
-  /** `listening`: hearing which languages are spoken, before the transcript is made (language `auto` only) */
-  phase: 'loading' | 'listening' | 'transcribing';
+  /**
+   * `listening`: hearing which languages are spoken, before the transcript is made (language
+   * `auto` only). `checking`: after it, the stretches the first pass lost (or heard in another
+   * language) decoded again; its position is the share done, of a duration of 100.
+   */
+  phase: 'loading' | 'listening' | 'transcribing' | 'checking';
   /** seconds of audio transcribed (or listened to) so far */
   position: number;
   duration: number;

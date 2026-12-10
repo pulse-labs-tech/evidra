@@ -79,6 +79,7 @@ async function transcribe(job: Extract<ToWorker, { type: 'transcribe' }>) {
     onSegment: (segment) => send({ type: 'segment', segment: segment as NativeSegment }),
     onProgress: (percent) => send({ type: 'progress', percent }),
     onListen: (percent) => send({ type: 'listening', percent }),
+    onCheck: (percent) => send({ type: 'checking', percent }),
     onRedone: (redone) => send({ type: 'redone', redone }),
   });
   if (abortRequested) throw new Error(CANCELLED);

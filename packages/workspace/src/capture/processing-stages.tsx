@@ -7,7 +7,7 @@ import { captureMessages } from '../messages/capture';
 import { useMainLanguage, useSpokenIn } from '../shell/use-spoken-in';
 import type { CaptureMethod } from './capture-machine';
 
-/** On-device stages, each complete once progress passes `at`. */
+/** On-device stages, each complete once progress reaches `at`. */
 const deviceStages = (
   method: CaptureMethod,
   t: {
@@ -16,6 +16,7 @@ const deviceStages = (
     modelLoaded: string;
     listening: string;
     transcribing: (spokenIn: string) => string;
+    checking: string;
   },
   { spokenIn, listens }: { spokenIn: string; listens: boolean },
 ) => [
@@ -23,7 +24,9 @@ const deviceStages = (
   { label: t.modelLoaded, at: 5 },
   // with no main language chosen the recording is listened to for the languages spoken first
   ...(listens ? [{ label: t.listening, at: 10 }] : []),
-  { label: t.transcribing(spokenIn), at: 100 },
+  // the desktop's progress puts the end of the first pass at 90 and the second pass after it
+  { label: t.transcribing(spokenIn), at: 90 },
+  { label: t.checking, at: 100 },
 ];
 
 type StageState = 'complete' | 'active' | 'queued' | 'notConnected';

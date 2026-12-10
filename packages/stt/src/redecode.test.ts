@@ -297,6 +297,48 @@ describe('transcribeWithRetry', () => {
     expect(await run('en')).toEqual(['vi', 'vi', 'en']);
   });
 
+  it('stops at the first healthy try and reports the second pass as it goes', async () => {
+    const heard = engine();
+    const checks: number[] = [];
+    const progress: number[] = [];
+    await transcribeWithRetry({
+      engine: heard,
+      samples,
+      sampleRate,
+      options: { language: 'vi' },
+      attempts: [{ before: 8 }, { before: 15 }],
+      onProgress: (p) => progress.push(p),
+      onCheck: (p) => checks.push(p),
+    });
+    // the first try came back healthy: the second is never decoded
+    expect(heard.calls).toEqual([
+      { seconds: 100, language: 'vi' },
+      { seconds: 38, language: 'vi' },
+    ]);
+    expect(progress.at(-1)).toBe(100);
+    expect(checks[0]).toBe(0);
+    expect(checks.at(-1)).toBe(100);
+    expect(checks).toEqual(checks.toSorted((a, b) => a - b));
+  });
+
+  it('says nothing of a second pass when nothing was lost', async () => {
+    const checks: number[] = [];
+    await transcribeWithRetry({
+      engine: {
+        transcribe: async (_clip, _options, onSegment) => {
+          onSegment(seg(0, 5, 'Xin chào mọi người hôm nay chúng ta họp', 0.9));
+          return { language: 'vi' };
+        },
+      },
+      samples,
+      sampleRate,
+      options: { language: 'vi' },
+      attempts: [{ before: 8 }],
+      onCheck: (p) => checks.push(p),
+    });
+    expect(checks).toEqual([]);
+  });
+
   it('makes a single pass when there is nothing to try', async () => {
     const heard = engine();
     const result = await transcribeWithRetry({

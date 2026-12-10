@@ -29,12 +29,14 @@ export type Attempt = { before: number; language?: string };
 
 /**
  * Decodes a clip of the recording; the times of what it returns are relative to the clip. `stretch`
- * is the lost stretch the clip was cut for, in the times of the whole recording.
+ * is the lost stretch the clip was cut for, in the times of the whole recording; `onProgress` gets
+ * how far the decode of the clip has got, 0–100.
  */
 export type DecodeClip = (
   clip: Float32Array,
   language: string | undefined,
   stretch: Stretch,
+  onProgress?: (percent: number) => void,
 ) => Promise<Heard[]>;
 
 const fold = (text: string) =>
@@ -135,7 +137,8 @@ export function confidenceOf(segments: readonly Heard[]): number {
  * Decodes each lost stretch again, trying `attempts` in order, and keeps the healthy candidate the
  * decoder was surest of (with `firstHealthy`: the first healthy one, and no more tries). A stretch
  * nothing healthy came back for has no segments (the first pass's stay as they were). The segments
- * are in the times of the whole recording.
+ * are in the times of the whole recording. `onProgress` gets the share of the stretches done (0–1),
+ * moving inside a stretch as its decodes do.
  *
  * An attempt in a language of its own is made only where `spokenIn` says the stretch is in that
  * language (asked once per stretch and language): whisper asked for English on Vietnamese speech
@@ -149,6 +152,7 @@ export async function redecode({
   decode,
   spokenIn,
   firstHealthy = false,
+  onProgress = () => {},
   signal,
 }: {
   samples: Float32Array;
@@ -158,11 +162,12 @@ export async function redecode({
   decode: DecodeClip;
   spokenIn?: (stretch: Stretch, language: string) => Promise<boolean>;
   firstHealthy?: boolean;
+  onProgress?: (done: number) => void;
   signal?: { aborted: boolean };
 }): Promise<{ stretch: Stretch; segments: Heard[] }[]> {
   const seconds = samples.length / sampleRate;
   const result: { stretch: Stretch; segments: Heard[] }[] = [];
-  for (const stretch of stretches) {
+  for (const [index, stretch] of stretches.entries()) {
     let best: Heard[] = [];
     let bestConfidence = 0;
     const heardIn = new Map<string, boolean>();
@@ -176,7 +181,11 @@ export async function redecode({
       const from = Math.max(0, stretch.start - attempt.before);
       const to = Math.min(seconds, stretch.end);
       const clip = samples.subarray(Math.floor(from * sampleRate), Math.ceil(to * sampleRate));
-      const heard = (await decode(clip, attempt.language ?? stretch.language, stretch))
+      const heard = (
+        await decode(clip, attempt.language ?? stretch.language, stretch, (percent) =>
+          onProgress((index + percent / 100) / stretches.length),
+        )
+      )
         // only what falls in the stretch: the lead-in is there to move the window, not to be kept twice
         .map((s) => ({ ...s, start: s.start + from, end: s.end + from }))
         .filter(
@@ -191,6 +200,7 @@ export async function redecode({
       if (firstHealthy) break;
     }
     result.push({ stretch, segments: best });
+    onProgress((index + 1) / stretches.length);
   }
   return result;
 }
@@ -232,6 +242,11 @@ export const FOREIGN_ATTEMPTS: Attempt[] = [{ before: 0 }, { before: 6 }];
  * With `listen` the recording is listened to first (multilingual.ts): the first pass is in the
  * language most of it is in, whatever `options` say, and each stretch in another language is
  * decoded again in that language. `onListen` gets how far the listening has got, 0–100.
+ *
+ * The second pass is a decode of its own (each try at a stretch costs a window or two of the
+ * encoder), so it reports its own progress: `onCheck` gets how far it has got, 0–100, from 0 when
+ * it starts; with nothing to hear again it is never called. A lost stretch stops at its first
+ * healthy try: trying the others too, for a surer one, made the second pass longer than the first.
  */
 export async function transcribeWithRetry<
   Stats extends { language: string },
@@ -246,6 +261,7 @@ export async function transcribeWithRetry<
   onSegment = () => {},
   onProgress = () => {},
   onListen = () => {},
+  onCheck = () => {},
   onRedone = () => {},
   signal,
 }: {
@@ -266,6 +282,7 @@ export async function transcribeWithRetry<
   onSegment?: (segment: Heard) => void;
   onProgress?: (percent: number) => void;
   onListen?: (percent: number) => void;
+  onCheck?: (percent: number) => void;
   onRedone?: (redone: { stretch: Stretch; segments: Heard[] }[]) => void;
   signal?: { aborted: boolean };
 }) {
@@ -296,14 +313,20 @@ export async function transcribeWithRetry<
     },
     onProgress,
   );
-  const decode = async (clip: Float32Array, forLanguage: string | undefined) => {
+  // whisper reports a window as it starts it: the last one's end is said here
+  onProgress(100);
+  const decode = async (
+    clip: Float32Array,
+    forLanguage: string | undefined,
+    onClip: (percent: number) => void = () => {},
+  ) => {
     const clipHeard: Heard[] = [];
     // the language the first pass settled on: "auto" is not asked again for every clip
     await engine.transcribe(
       clip,
       { ...options, language: forLanguage ?? stats.language },
       (segment) => clipHeard.push(segment),
-      () => {},
+      onClip,
     );
     return clipHeard;
   };
@@ -325,6 +348,15 @@ export async function transcribeWithRetry<
     foreign.some((f) => (s.start + s.end) / 2 >= f.start && (s.start + s.end) / 2 <= f.end);
   const lost =
     attempts.length && !signal?.aborted ? lostStretches(heard).filter((s) => !inForeign(s)) : [];
+
+  // the second pass's progress: each stretch an equal share, never going back
+  const total = foreign.length + lost.length;
+  let checked = -1;
+  const check = (done: number, of: number) => (share: number) => {
+    const percent = Math.min(100, Math.floor(((done + share * of) / total) * 100));
+    if (percent > checked) onCheck((checked = percent));
+  };
+  if (total) check(0, 0)(0);
   const redone = [
     ...(foreign.length
       ? await redecode({
@@ -333,8 +365,9 @@ export async function transcribeWithRetry<
           stretches: foreign,
           attempts: FOREIGN_ATTEMPTS,
           firstHealthy: true,
+          onProgress: check(0, foreign.length),
           signal,
-          decode: (clip, forLanguage) => decode(clip, forLanguage),
+          decode: (clip, forLanguage, _stretch, onClip) => decode(clip, forLanguage, onClip),
         })
       : []),
     ...(lost.length
@@ -344,8 +377,10 @@ export async function transcribeWithRetry<
           stretches: lost,
           attempts,
           spokenIn,
+          firstHealthy: true,
+          onProgress: check(foreign.length, lost.length),
           signal,
-          decode: (clip, forLanguage) => decode(clip, forLanguage),
+          decode: (clip, forLanguage, _stretch, onClip) => decode(clip, forLanguage, onClip),
         })
       : []),
   ];

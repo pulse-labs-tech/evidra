@@ -124,6 +124,7 @@ export const captureMessages = defineMessages(
       modelLoaded: 'Speech model loaded',
       listening: 'Listening for the languages spoken',
       transcribing: (spokenIn: string) => `Transcribing ${spokenIn} (Evidra Voice)`,
+      checking: 'Hearing again the passages that came out wrong',
       later: 'Speakers, summary and action items',
       states: {
         complete: 'Complete',
@@ -255,6 +256,7 @@ export const captureMessages = defineMessages(
         modelLoaded: 'Đã nạp mô hình giọng nói',
         listening: 'Nghe xem những ngôn ngữ nào được nói',
         transcribing: (spokenIn) => `Đang chép lời ${spokenIn} (Evidra Voice)`,
+        checking: 'Nghe lại những đoạn bị chép hỏng',
         later: 'Người nói, bản tóm tắt và việc cần làm',
         states: {
           complete: 'Xong',

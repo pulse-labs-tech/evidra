@@ -46,12 +46,14 @@ function failureText(failure: Extract<TranscribeOutcome, { state: 'failed' }>) {
 
 /**
  * Loading is the first few percent, then (when no main language is chosen) listening for the
- * languages spoken up to 10; the rest follows the audio transcribed.
+ * languages spoken up to 10; the transcript follows the audio up to 90, and hearing again what it
+ * lost the rest (the stages in @evidra/workspace's ProcessingStages end at the same marks).
  */
 const percent = ({ phase, position, duration }: TranscribeProgress) => {
   if (phase === 'loading' || duration <= 0) return 2;
   if (phase === 'listening') return Math.min(10, Math.round(5 + (5 * position) / duration));
-  return Math.min(99, Math.round(10 + (89 * position) / duration));
+  if (phase === 'checking') return Math.min(99, Math.round(90 + (9 * position) / duration));
+  return Math.min(90, Math.round(10 + (80 * position) / duration));
 };
 
 export function createProcessMeeting({

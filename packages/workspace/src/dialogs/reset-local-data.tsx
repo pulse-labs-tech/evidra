@@ -1,5 +1,6 @@
 import { useMessages } from '@evidra/i18n';
 import { Button, HoldToConfirm } from '@evidra/ui';
+import { useForgetCaptureResult } from '../capture/capture-context';
 import { useResetLocalData } from '../data/queries';
 import { commonMessages } from '../messages/common';
 import { dialogMessages } from '../messages/dialogs';
@@ -12,6 +13,7 @@ export function ResetLocalDataDialog() {
   const errorText = useErrorText();
   const { closeDialog, notify } = useUiActions();
   const reset = useResetLocalData();
+  const forget = useForgetCaptureResult();
   return (
     <>
       <p className="text-sm leading-7 text-secondary">{t.body}</p>
@@ -27,6 +29,7 @@ export function ResetLocalDataDialog() {
           onConfirm={() =>
             reset.mutate(undefined, {
               onSuccess: () => {
+                forget();
                 closeDialog();
                 notify(t.toast);
               },

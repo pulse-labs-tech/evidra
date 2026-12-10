@@ -62,3 +62,17 @@ export const useCaptureError = () => CaptureContext.useSelector((s) => s.context
 
 /** Sends events; never re-renders the caller. */
 export const useCaptureSend = () => CaptureContext.useActorRef().send;
+
+/**
+ * Forgets the transcript just made once its meeting is deleted (`meetingId`) or every meeting is
+ * (none given): Home, the bell and the transcription dialog stop offering a meeting that is gone.
+ * Never re-renders the caller.
+ */
+export function useForgetCaptureResult() {
+  const actor = CaptureContext.useActorRef();
+  return (meetingId?: string) => {
+    const now = actor.getSnapshot();
+    if (now.matches('ready') && (!meetingId || now.context.result?.meetingId === meetingId))
+      actor.send({ type: 'DISMISS' });
+  };
+}

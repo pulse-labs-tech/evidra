@@ -63,6 +63,17 @@ prototype của Evidra ra 24,4 / 32,2 / 1415.
 
 Mốc lấy từ token timestamp của whisper (trung vị đoạn ~2 s). Không còn VAD, không còn gộp đoạn.
 Tiến độ lấy từ `progress_callback` của whisper (phần trăm âm thanh đã đi qua), không từ mốc đoạn.
+whisper báo một cửa sổ lúc **bắt đầu** nó, nên `transcribeWithRetry` tự báo 100 khi lượt 1 xong.
+
+## Lượt 2 (giải mã lại đoạn mất / đoạn ngôn ngữ khác) có tiến độ riêng
+
+Mỗi lần thử một đoạn tốn một hai lượt encoder (clip 30 s + 7 s đệm = 2 cửa sổ). Trước 0.9.16 mỗi đoạn
+mất chạy **hết** các lần thử để chọn lần "chắc nhất", và không báo tiến độ: trên bản 20 phút lượt 2 dài
+hơn lượt 1 (RTF 2,65 so với 1,0), người dùng thấy **đứng ở 99%** rất lâu. Từ 0.9.16:
+- Đoạn mất dừng ở **lần thử khỏe đầu tiên** (`firstHealthy`), như đoạn ngôn ngữ khác. Tập đoạn được cứu
+  không đổi (đoạn nào có lần khỏe thì vẫn được cứu), chỉ chữ được chọn có thể khác.
+- `onCheck` (0–100) → worker `checking` → pha `checking` của `TranscribeProgress` → thanh 90–99 %, bước
+  riêng "Nghe lại những đoạn bị chép hỏng" trong `ProcessingStages` (lượt 1 kết thúc ở 90 %).
 
 ## Đoạn bịa (`packages/stt/src/guard.ts`)
 
@@ -89,6 +100,8 @@ Intel i5-class, 6 luồng, chỉ CPU, bản ghi 20:06, qua `smoke.mjs` (lọc �
   và tắt fallback không giúp hoặc tệ hơn: `-mc` mặc định mất gần hết đoạn, bỏ `-sns` sinh vòng lặp).
   Chưa có WER nên đây là số từ và số cửa sổ bịa, không phải độ chính xác. Greedy cũng có thể sinh câu
   bịa không phải outro (guard không bắt); nghe lại trước khi nói nó "đúng hơn".
+- `best_of` 5 cho lượt fallback nhiệt độ (greedy vẫn `best_of` 1, nên cửa sổ fallback chỉ là một lần lấy mẫu):
+  thử 10/12/2026 trên clip 2 phút c-0, chữ **giống hệt từng chữ**, RSS 1575 → 2062 MB. Không giữ.
 - Trên máy chỉ có CPU, transcript là **xử lý sau buổi họp**, không phải live; copy phải nói thẳng điều
   này. PhoWhisper medium cũ có RTF 1,05.
 - Kết quả `whisper-cli` (beam 5) theo tài liệu: 352 đoạn / 3520 từ (tài liệu: 402 / 3718); giả thuyết là ~50
@@ -129,8 +142,13 @@ Phần Android Keystore (mục 5), JNI, Hilt, `ActivityManager`, `CMakeLists.txt
 
 Giới hạn (copy phải nói): chỉ nghe được đoạn đổi ngôn ngữ cỡ độ dài một probe trở lên; một hai câu xen
 giữa vẫn theo ngôn ngữ chính. Đo: mix.wav (Việt + 11 s JFK): ctx 500 → đoạn Anh `en` 0,96, đoạn Việt `vi`
-0,59–0,76. **Chưa đo RTF/RSS của chi phí probe trên bản ghi 20 phút** (lý thuyết +10–15 %); đo lại khi máy
-rảnh và app Evidra của người dùng không đang chép lời song song (làm mọi số đo vô nghĩa).
+0,59–0,76.
+
+Đo trên bản ghi tham chiếu 20:06 (10/12/2026, `lid/probes.mjs`, máy rảnh): 41 probe ctx 500 mất **204,8 s**
+(≈ +17 % thời lượng bản ghi, cộng vào RTF ~1,0 của lượt chép); ctx đầy đủ mất 670,9 s (gấp 3,3). ctx 500:
+mọi probe là `vi` trừ 720–730 s `km` 0,20 và 810–820 s `zh` 0,19 (dưới 0,6 nên không thành đoạn ngoại);
+`vi` thấp nhất 0,37 / 0,49 / 0,51. ctx đầy đủ: mọi probe `vi` ≥ 0,72. Không có đoạn Việt nào bị giải mã lại
+bằng ngôn ngữ khác; ngưỡng 0,6 cách xa probe lạc cao nhất (0,20), nên chưa cần thêm bước xác nhận.
 
 ## Thuật ngữ tiếng Anh trong câu tiếng Việt (code-switching trong câu)
 

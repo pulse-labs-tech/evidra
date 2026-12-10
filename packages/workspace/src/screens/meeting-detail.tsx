@@ -36,6 +36,7 @@ import { commonMessages } from '../messages/common';
 import { meetingMessages } from '../messages/meeting';
 import { rootRoute } from '../routes/root';
 import { useServices } from '../services';
+import { NotFound } from '../shell/route-fallbacks';
 import { useUiActions } from '../shell/ui-state';
 import { useWide } from '../shell/use-wide';
 
@@ -48,6 +49,9 @@ export const meetingRoute = createRoute({
     from: DetailTabSchema.optional().catch(undefined),
   }),
   search: { middlewares: [stripSearchParams({ tab: 'overview' })] },
+  // its own boundary: a meeting gone while its page is shown (the component throws) must not
+  // take the shell down with it, which the root's boundary would
+  notFoundComponent: NotFound,
   loader: async ({ context: { queryClient, services }, params }) => {
     const [meeting] = await prefetchMeeting(queryClient, services, params.meetingId);
     if (!meeting) throw notFound();
