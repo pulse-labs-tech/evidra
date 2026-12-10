@@ -1,6 +1,6 @@
 // Pinned speech model. Rules (see .claude/skills/desktop-stt-large-v3):
-// the URL is pinned (a commit SHA, or a release tag whose asset is never replaced), never a
-// branch; every byte is verified by SHA-256 before the file is used. Desktop ships one model.
+// the URL is pinned to a commit SHA, never a branch; every byte is verified by
+// SHA-256 before the file is used. Desktop ships one model.
 
 export type ModelSpec = {
   id: string;
@@ -10,28 +10,28 @@ export type ModelSpec = {
   bytes: number;
 };
 
-/**
- * whisper-large-v3-turbo-vi by HNguyen05 (MIT; commit ea71f700), OpenAI's whisper-large-v3-turbo
- * (MIT) fine-tuned for Vietnamese, converted with whisper.cpp's convert-h5-to-ggml.py and quantized
- * to q5_0 (whisper-quantize). Hosted as the `models-v1` release of this repository: the source
- * safetensors has SHA-256 52054e27fdbdfbbfda6e303a25c9b6686d9e3d5b4ab7caae9ee0d280f58c7b92.
- */
-export const WHISPER_TURBO_VI: ModelSpec = {
-  id: 'whisper-large-v3-turbo-vi-q5_0',
-  file: 'ggml-turbo-vi-q5_0.bin',
-  url: 'https://github.com/pulse-labs-tech/evidra/releases/download/models-v1/ggml-turbo-vi-q5_0.bin',
-  sha256: '834d21a8e4ca234091a63f241f4477ec5ac4ce423dcdec6e9eeab604d847dde8',
-  bytes: 574_041_195,
+const WHISPER_MODELS_COMMIT = '5359861c739e955e79d9a303bcbc70fb988958b1';
+
+/** OpenAI Whisper large-v3, ggml q5_0 (whisper.cpp's own conversion). */
+export const WHISPER_LARGE_V3: ModelSpec = {
+  id: 'whisper-large-v3-q5_0',
+  file: 'ggml-large-v3-q5_0.bin',
+  url: `https://huggingface.co/ggerganov/whisper.cpp/resolve/${WHISPER_MODELS_COMMIT}/ggml-large-v3-q5_0.bin`,
+  sha256: 'd75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1',
+  bytes: 1_081_140_203,
 };
 
 /** Everything the desktop app downloads before it can transcribe. */
-export const SPEECH_MODELS = [WHISPER_TURBO_VI] as const;
+export const SPEECH_MODELS = [WHISPER_LARGE_V3] as const;
 
-/** Files of earlier engines (PhoWhisper + Silero VAD, then Whisper large-v3); removed once the new model is ready. */
+/**
+ * Files of earlier engines, removed once the model is ready: PhoWhisper + Silero VAD, and the
+ * Vietnamese turbo fine-tune that desktop 0.10.0 shipped for one day (worse transcript, rolled back).
+ */
 export const LEGACY_MODEL_FILES = [
   'ggml-phowhisper-medium-q5_0.bin',
   'ggml-silero-v6.2.0.bin',
-  'ggml-large-v3-q5_0.bin',
+  'ggml-turbo-vi-q5_0.bin',
 ] as const;
 
 /**

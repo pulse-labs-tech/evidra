@@ -35,7 +35,7 @@ const repository = createLocalRepository({
   storage,
   profile: defaultProfile(window.evidra.userName),
 });
-// real capture: microphone (+ system audio on Windows) and uploaded files → on-device Whisper large-v3-turbo (Vietnamese fine-tune)
+// real capture: microphone (+ system audio on Windows) and uploaded files → on-device Whisper large-v3
 const recorder = createDesktopRecorder(window.evidra.capture);
 const router = createWorkspaceRouter({
   services: {

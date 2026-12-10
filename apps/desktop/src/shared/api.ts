@@ -95,7 +95,7 @@ export type TranscriptTiming = {
   /** model load, 0 when the worker already had it loaded */
   loadSeconds: number;
   decodeSeconds: number;
-  /** decode / audio; large-v3 on a 6-core i5 measured 1.67, turbo-vi 0.7-0.8 */
+  /** decode / audio; large-v3 on a 6-core i5 measured 1.67 */
   realTimeFactor: number;
   threads: number;
   whisperVersion: string;
@@ -169,7 +169,7 @@ export type DesktopApi = {
     finish(recordingId: string): Promise<{ seconds: number }>;
     discard(recordingId: string): Promise<void>;
   };
-  /** On-device transcription (Whisper large-v3-turbo (Vietnamese fine-tune), whisper.cpp v1.9.1) in a utility process. */
+  /** On-device transcription (Whisper large-v3, whisper.cpp v1.9.1) in a utility process. */
   transcription: {
     run(
       recordingId: string,

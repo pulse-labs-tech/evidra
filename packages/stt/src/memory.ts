@@ -1,13 +1,12 @@
-// The engine budget is 1.6 GB of memory (large-v3 q5_0 and its buffers peaked at 1550 MB resident on
-// the reference run; the turbo-vi model that replaced it peaked at 814 MB on 2-minute clips, and a long
-// recording was not measured, so the budget stays) plus the recording itself, which it holds as 16 kHz float32 and
+// The engine needs about 1.6 GB of memory (Whisper large-v3 q5_0 and its buffers: 1550 MB peak
+// resident on the reference run) plus the recording itself, which it holds as 16 kHz float32 and
 // copies once while preparing it. On Linux a utility process that cannot get that memory does not
 // fail with an error: Chromium's allocator crashes it on purpose (SIGTRAP, exit code 133), after
 // which the user sees only that it "stopped unexpectedly". Linux says how much is free, so we ask
 // first.
 
 const GIB = 1024 ** 3;
-/** The speech model with its context and compute buffers, plus the app's own headroom. */
+/** Whisper large-v3 q5_0 with its context and compute buffers, plus the app's own headroom. */
 export const ENGINE_MEMORY_BYTES = 1.6 * GIB;
 /** 16 kHz, 4 bytes a sample */
 const PCM_BYTES_PER_SECOND = 16_000 * 4;

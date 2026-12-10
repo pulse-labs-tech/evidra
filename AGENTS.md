@@ -82,12 +82,9 @@ rules.
   transcribed on device; AI (summaries, action items, answers), OAuth and meeting-link capture
   are not connected, so desktop hides those controls or says so. Never add sample data on desktop. The web app's one tagged sample meeting
   (`offerSampleMeeting`, offered once) is the only sample there is.
-  The on-device engine is called **Evidra Voice** in copy (Whisper large-v3-turbo fine-tuned for Vietnamese by
-  HNguyen05, q5_0, on whisper.cpp, with our own audio preparation and settings): Settings credits
-  Whisper (OpenAI), the fine-tune's author and whisper.cpp, and nothing says Evidra trained the model.
-  Its text has no capitals or full stops and often spells an English term as Vietnamese sounds
-  (SKILL.md, "Model"): never promise otherwise, and never claim it is more accurate than the
-  one before without a WER against a hand-typed reference. It runs after the meeting, not live: on CPU it takes
+  The on-device engine is called **Evidra Voice** in copy (Whisper large-v3 q5_0 on whisper.cpp,
+  with our own audio preparation and settings): Settings credits Whisper (OpenAI) and whisper.cpp, and
+  nothing says Evidra trained the model. It runs after the meeting, not live: on CPU it takes
   longer than the recording, and copy says so. Code, ids and file names keep the technical names.
   Never name a language in copy that the person did not choose: the engine hears Vietnamese, English
   or any of the languages in Settings, and with no main language it listens for the ones spoken
