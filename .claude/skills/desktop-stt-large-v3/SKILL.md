@@ -166,6 +166,8 @@ Cái người dùng thấy sai nhiều nhất trên bản ghi tham chiếu: "Bas
 
 | **PhoWhisper-large** (vinai, q5_0 1,08 GB từ bản ggml cộng đồng `Briansss/ggml-PhoWhisper-large`, SHA-256 gốc `99943fdd…0124`) thay large-v3 q5_0, cùng thông số giải mã (10/12/2026) | **tệ hơn rõ**: c-0 164 từ (large-v3 281), c-480 170 từ (464); dòng 30 s liền, câu bịa ("all characters"), mất cả đoạn thoại; RTF 1,07 / 1,48, RSS như nhau. Thông số `-mc 0`, `-ml 80`, `-nth` chỉnh cho large-v3, nhưng khác biệt lớn đến mức không đáng chỉnh lại để thử |
 
+| **whisper-large-v3-turbo-vi** (HNguyen05, MIT, commit `ea71f700`, safetensors SHA-256 `52054e27…7b92`; tự chuyển bằng `convert-h5-to-ggml.py` + `whisper-quantize q5_0`, 574 MB; vocab đã đối chiếu khớp 100 % với tokenizer của bản fine-tune) thay large-v3 q5_0, cùng thông số giải mã (10/12/2026, 3 clip 2 phút) | **nhanh và nhẹ hơn nhiều**: RTF 0,69–0,80 so với 0,96–1,09, RSS 814 MB so với 1579 MB. Số từ 376 / 438 / 491 so với 281 / 464 / 489; c-0 không còn cửa sổ bịa 30 s (large-v3: 30 s) mà có chữ thật. **Nhưng** không viết hoa, không dấu câu, và **phiên âm thuật ngữ Anh thành tiếng Việt** ("episode number" → "em sân âm bồ", "ABTV/ID" → "id tv", "collect" → "ông phallet"); chỉ số "foreign" 34/10/18 so với 37/32/32; dòng bị cắt vụn (mốc "4.80 → 4.80"). Chưa có WER, nên chưa dám nói đúng hơn hay kém hơn: cần bản gõ tay |
+
 Kết luận: với large-v3 q5_0 thì mô hình nghe những từ đó như vậy. Cùng một câu đổi chữ theo chỗ bắt đầu
 cửa sổ ("bây lai" / "Payline"), nên không có thông số chung nào sửa được. Hướng còn lại phải đo bằng WER có
 bản tham chiếu gõ tay (vài phút của bản ghi này): model fine-tune cho Việt–Anh, (f16 đã thử: không giúp, quá nặng). Không sửa chữ sau khi giải mã bằng từ điển: transcript là bằng chứng.
