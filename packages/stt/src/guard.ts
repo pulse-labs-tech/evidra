@@ -1,4 +1,4 @@
-// Whisper large-v3 sometimes fills a stretch it cannot decode with a sentence it
+// Whisper large-v3-turbo (Vietnamese fine-tune) sometimes fills a stretch it cannot decode with a sentence it
 // saw in its training data (video outros: "like, share and subscribe…"). The
 // text never occurred in the recording, so it must not reach a transcript.
 // A segment is dropped only when all three hold, so a person who really says

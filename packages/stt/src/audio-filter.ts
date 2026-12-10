@@ -1,4 +1,4 @@
-// Audio preparation before the decoder (Evidra Voice, large-v3): a zero-phase
+// Audio preparation before the decoder (Evidra Voice, large-v3-turbo-vi): a zero-phase
 // high shelf that lifts the consonant band, then loudness normalisation with a
 // soft clip. Both work in place on 16 kHz mono float32 and need no native code.
 //

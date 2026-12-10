@@ -99,15 +99,15 @@ Record now and Join meeting capture the microphone (plus system audio through lo
 Windows) as 16 kHz mono float32 in an AudioWorklet and stream it to main
 (`<userData>/recordings/<id>.f32`). Upload file decodes any audio or video Chromium can play
 (MP3, M4A, WAV, MP4, WebM; up to 1 GB and 4 hours) to the same 16 kHz mono file. On End or
-upload, a utility process prepares the audio (shelf + loudness) and runs Whisper large-v3 through the
+upload, a utility process prepares the audio (shelf + loudness) and runs Whisper large-v3-turbo (Vietnamese fine-tune) through the
 addon; segments keep whisper's own timestamps and invented text is dropped. The meeting id is the recording id. Playback streams the file as WAV through
 the `evidra-media://` scheme (byte ranges, so seeking works) and the waveform is computed from
 it. Meeting links are not captured: Join opens the link and records this computer.
 
-In the app the engine is called **Evidra Voice**: Whisper large-v3 (OpenAI's weights, unchanged,
-quantised to q5_0) on whisper.cpp v1.9.1, with Evidra's own audio preparation and decoding
-settings. Settings credits both; copy never claims a model trained by
-Evidra.
+In the app the engine is called **Evidra Voice**: Whisper large-v3-turbo (OpenAI), fine-tuned for
+Vietnamese by HNguyen05 (MIT) and quantised to q5_0, on whisper.cpp v1.9.1, with Evidra's own audio
+preparation and decoding settings. Settings credits all three; copy never claims a model trained by
+Evidra. The model file is the `models-v1` release of this repository (hash-checked on download).
 
 ```sh
 pnpm --filter @evidra/stt build:native   # once: clones whisper.cpp v1.9.1, builds the addon

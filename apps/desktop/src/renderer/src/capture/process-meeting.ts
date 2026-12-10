@@ -1,5 +1,5 @@
 // Desktop processMeeting: the recorded take, or the uploaded file decoded into
-// one, is transcribed on this device (Whisper large-v3 in main's utility
+// one, is transcribed on this device (Whisper large-v3-turbo (Vietnamese fine-tune) in main's utility
 // process) and saved as a new meeting with whisper-timed segments; the meeting
 // keeps the recording's id.
 

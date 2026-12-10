@@ -146,11 +146,11 @@ jobs:
       - name: Check that the installed app transcribes (Linux)
         if: runner.os == 'Linux'
         run: |
-          model="$RUNNER_TEMP/models/ggml-large-v3-q5_0.bin"
+          model="$RUNNER_TEMP/models/ggml-turbo-vi-q5_0.bin"
           mkdir -p "$(dirname "$model")"
           curl -fsSL --retry 3 --retry-delay 5 -o "$model" \
-            https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-q5_0.bin
-          echo "d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1  $model" | sha256sum -c -
+            https://github.com/pulse-labs-tech/evidra/releases/download/models-v1/ggml-turbo-vi-q5_0.bin
+          echo "834d21a8e4ca234091a63f241f4477ec5ac4ce423dcdec6e9eeab604d847dde8  $model" | sha256sum -c -
           free -m
           xvfb-run -a timeout 600 evidra --engine-check="$model" --disable-gpu
 
@@ -161,7 +161,7 @@ jobs:
         if: runner.os == 'Linux'
         continue-on-error: true
         run: |
-          model="$RUNNER_TEMP/models/ggml-large-v3-q5_0.bin"
+          model="$RUNNER_TEMP/models/ggml-turbo-vi-q5_0.bin"
           set +e
           sudo systemd-run --scope --quiet -p MemoryMax=1200M -p MemorySwapMax=0 --uid="$(id -u)" \
             env HOME="$HOME" DISPLAY="${DISPLAY:-}" xvfb-run -a timeout 300 evidra --engine-check="$model" --disable-gpu 2>&1 | tee "$RUNNER_TEMP/limited.txt"

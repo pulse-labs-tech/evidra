@@ -46,7 +46,20 @@ prototype của Evidra ra 24,4 / 32,2 / 1415.
 
 ## Model
 
-- **Chỉ dùng `ggml-large-v3-q5_0.bin`** (1 081 140 203 B). Desktop không có lựa chọn model.
+**Đổi model ngày 10/12/2026 (0.10.0): whisper-large-v3-turbo-vi q5_0 thay large-v3 q5_0.** Quyết định của người dùng
+("apply model mới"), **không có WER** (chưa có bản gõ tay; chỉ có số liệu ở bảng "Thuật ngữ tiếng Anh…" bên dưới).
+Được: RTF 0,7–0,8 (trước ~1,0), RSS ~0,8 GB (trước ~1,6 GB), tệp 574 MB (trước 1,08 GB), c-0 không còn cửa sổ bịa 30 s.
+Mất: **không viết hoa, không dấu câu**, thuật ngữ Anh bị phiên âm sang tiếng Việt ("episode number" → "em sân âm bồ"),
+dòng bị cắt vụn. Nếu có bản gõ tay cho thấy WER kém hơn, quay lại large-v3 (spec cũ: `ggerganov/whisper.cpp`
+commit `5359861c…`, `ggml-large-v3-q5_0.bin`, SHA-256 `d75795ec…8ad1`, 1 081 140 203 B).
+Tệp hiện tại: `ggml-turbo-vi-q5_0.bin`, 574 041 195 B, SHA-256 `834d21a8…dde8`, host ở release `models-v1` của repo
+(không bao giờ thay tệp của tag đó; bản mới = tag mới). Cách làm lại: tải `HNguyen05/whisper-large-v3-turbo-vi` đúng commit
+`ea71f700`, `vocab.json` + `added_tokens.json` từ `openai/whisper-large-v3-turbo` (đã đối chiếu khớp tokenizer của bản fine-tune),
+`mel_filters.npz` từ openai/whisper, `convert-h5-to-ggml.py` rồi `whisper-quantize q5_0` (whisper.cpp v1.9.1). Chế độ nghe
+trước ngôn ngữ vẫn chạy (JFK `en` 0,86). Phần dưới đây viết cho large-v3: số đo và quy tắc cũ vẫn là lịch sử.
+
+
+- **Chỉ dùng một model** (xem trên; trước 0.10.0 là `ggml-large-v3-q5_0.bin`, 1 081 140 203 B). Desktop không có lựa chọn model.
 - URL ghim theo **commit SHA**, không theo branch: `huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-q5_0.bin`.
 - SHA-256 bắt buộc: `d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1` (khớp `X-Linked-ETag` của Hugging Face và file Evidra đã tải).
 - Tải khi chạy lần đầu (không nhét ~1 GB vào installer). Lớp download có đủ 3 điểm: ghi vào `.part` → **hash trước khi đổi tên** → resume bằng `Range`; thêm retry và watchdog đứng hình (`model-store.ts`).

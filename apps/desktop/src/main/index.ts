@@ -25,7 +25,7 @@ import {
   createModelStore,
   LEGACY_MODEL_FILES,
   SPEECH_MODELS,
-  WHISPER_LARGE_V3,
+  WHISPER_TURBO_VI,
 } from '@evidra/stt';
 import { z } from 'zod';
 import {
@@ -204,7 +204,7 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
   const publicStatus = async (): Promise<ModelStatus> => {
     const states = await Promise.all(SPEECH_MODELS.map((m) => models.status(m)));
     if (states.every((s) => s.state === 'ready')) {
-      // the previous engine's files (~540 MB) are of no use once the new model is here
+      // the earlier engines' files (up to ~1.6 GB) are of no use once the new model is here
       if (!legacyRemoved) {
         legacyRemoved = true;
         for (const file of LEGACY_MODEL_FILES) {
@@ -332,7 +332,7 @@ function registerIpc(recordings: RecordingStore, workspace: WorkspaceFile) {
     jobs.set(recordingId, controller);
     try {
       if (!recordings.has(recordingId)) throw new TranscribeError('recording-missing');
-      const model = await models.status(WHISPER_LARGE_V3);
+      const model = await models.status(WHISPER_TURBO_VI);
       if (model.state !== 'ready') throw new TranscribeError('model-missing');
       const { seconds } = await recordings.finish(recordingId);
       const input = await recordings.transcriptionInput(recordingId);
@@ -438,7 +438,7 @@ if (engineCheck) {
     const userData = app.getPath('userData');
     const modelPath = engineCheck.includes('=')
       ? engineCheck.slice(engineCheck.indexOf('=') + 1)
-      : join(userData, 'models', WHISPER_LARGE_V3.file);
+      : join(userData, 'models', WHISPER_TURBO_VI.file);
     const lines: string[] = [];
     const service = createTranscriptionService({
       workerPath: join(__dirname, 'stt-worker.js'),
