@@ -13,7 +13,7 @@ export function MeetingLinkOpener() {
     const link = platform.meetingLink;
     if (!link) return;
     const open = ({ title, url }: { title?: string; url?: string }) =>
-      openDialog({ id: 'new-meeting', mode: 'record', title, url });
+      openDialog({ id: 'new-meeting', title, url });
     let active = true;
     void link.take().then((first) => {
       if (active && first) open(first);

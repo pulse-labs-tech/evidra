@@ -12,10 +12,14 @@ export const captureMessages = defineMessages(
     cancelled: 'Transcription stopped.',
     couldNotStart: 'Recording could not start',
     setup: {
-      /** `spokenIn`: "in Vietnamese", or "in every language spoken" when no main language is chosen */
-      body: (spokenIn: string) =>
-        `Evidra records on this computer. When you stop, Evidra Voice writes the transcript ${spokenIn} here, with the time of every passage. Nothing is uploaded.`,
-      checks: 'Before you start',
+      choose: 'Choose how to capture your conversation.',
+      modeLabel: 'How to capture',
+      methods: { record: 'Record now', join: 'Join meeting', upload: 'Upload file' },
+      titleLabel: 'Meeting title',
+      titlePlaceholder: 'e.g. Product team sync',
+      linkLabel: 'Meeting link',
+      linkHint: 'Opens in your browser when recording starts.',
+      quick: 'Quick settings',
       microphone: 'Microphone',
       mic: {
         checking: 'Checking…',
@@ -23,26 +27,21 @@ export const captureMessages = defineMessages(
         missing: 'None found',
         unknown: 'Checked when you start',
       },
-      consentLabel: 'Consent to record',
-      consent:
-        'I have told everyone in this meeting and have their permission to record and transcribe it.',
       languages: 'Languages',
       anyLanguage: 'Every language spoken',
       change: 'Change',
-      audio: 'Audio',
+      audio: 'Audio source',
       audioBoth: 'Microphone and this computer’s sound',
       audioMic: 'Microphone only',
-      topic: 'Topic or agenda (optional)',
-      topicPlaceholder: 'e.g. Q4 product planning',
-      link: 'Online meeting link (optional)',
-      linkHint: 'Opens in your browser when recording starts.',
-      fileHint: 'Already have a recording? Drop an audio or video file here to transcribe it.',
-      modeLabel: 'How to capture',
-      modes: { record: 'Record', upload: 'Audio file' },
+      privacy: 'Privacy & consent',
+      consent:
+        'I have informed participants and have permission to record or process this content.',
+      /** `spokenIn`: "in Vietnamese", or "in every language spoken" when no main language is chosen */
+      recordNote: (both: boolean, join: boolean, spokenIn: string) =>
+        `Records ${both ? 'your microphone and what this computer plays (the other participants)' : 'your microphone'} on this device${join ? '; the meeting link opens in your browser' : ''}. The transcript ${spokenIn} (Evidra Voice) is made here after the meeting; nothing is uploaded.`,
+      uploadNote: (spokenIn: string) =>
+        `The file is read and transcribed ${spokenIn} on this device (Evidra Voice); nothing is uploaded. Without a graphics card it takes about as long as the file itself. MP3, M4A, WAV, MP4 and WebM work.`,
       uploadTitle: 'Transcribe an audio file',
-      /** `spokenIn` as in `body` */
-      uploadBody: (spokenIn: string) =>
-        `Evidra Voice writes the transcript ${spokenIn} on this computer, with the time of every passage. Nothing is uploaded. Without a GPU it takes about as long as the file itself.`,
       chooseFile: 'Choose a file',
       dropHere: 'or drop it here',
       formats: 'MP3, M4A, WAV, FLAC, OGG, MP4 or WebM · up to 1 GB and 4 hours',
@@ -50,19 +49,18 @@ export const captureMessages = defineMessages(
       fileSize: (megabytes: string) => `${megabytes} MB`,
       tooLarge:
         'This file is larger than 1 GB. Export only its audio (M4A or MP3) and choose that.',
-      uploadConsentLabel: 'Consent to transcribe',
-      uploadConsent: 'The people in this recording know it is being transcribed and agreed to it.',
       needsFile: 'Choose a file to transcribe.',
-      needsUploadConsent: 'Confirm consent to transcribe.',
-      transcribe: 'Transcribe file',
-      needsConsent: 'Confirm consent to start.',
+      needsLink: 'Paste the meeting link (https://…) to join.',
+      needsConsent: 'Confirm consent to continue.',
       needsMic: 'Connect a microphone to record.',
       busyRecording: (title: string) =>
         `“${title}” is still being recorded. End it before you start another meeting.`,
       busyTranscribing: (title: string) =>
         `“${title}” is being transcribed. Start the next meeting when it is done, or stop it.`,
       viewProgress: 'View progress',
-      start: 'Start recording',
+      startRecording: 'Start recording',
+      joinRecording: 'Join and record',
+      transcribe: 'Transcribe file',
       needsApp:
         'Recording and transcribing happen on your computer, so they need the Evidra desktop app.',
       browserNote:
@@ -150,9 +148,14 @@ export const captureMessages = defineMessages(
       cancelled: 'Đã dừng chép lời.',
       couldNotStart: 'Không bắt đầu ghi âm được',
       setup: {
-        body: (spokenIn) =>
-          `Evidra ghi âm ngay trên máy tính này. Khi bạn dừng, Evidra Voice chép lời ${spokenIn} tại đây, kèm mốc thời gian của từng đoạn. Không có gì được tải lên.`,
-        checks: 'Trước khi bắt đầu',
+        choose: 'Chọn cách ghi lại cuộc trò chuyện của bạn.',
+        modeLabel: 'Cách ghi',
+        methods: { record: 'Ghi âm ngay', join: 'Tham gia cuộc họp', upload: 'Tải tệp lên' },
+        titleLabel: 'Tiêu đề cuộc họp',
+        titlePlaceholder: 'VD: Họp nhóm sản phẩm',
+        linkLabel: 'Liên kết cuộc họp',
+        linkHint: 'Mở trong trình duyệt khi bắt đầu ghi.',
+        quick: 'Cài đặt nhanh',
         microphone: 'Micro',
         mic: {
           checking: 'Đang kiểm tra…',
@@ -160,44 +163,39 @@ export const captureMessages = defineMessages(
           missing: 'Không tìm thấy',
           unknown: 'Kiểm tra khi bắt đầu',
         },
-        consentLabel: 'Đồng ý ghi âm',
-        consent: 'Tôi đã báo cho mọi người trong cuộc họp và được họ cho phép ghi âm và chép lời.',
         languages: 'Ngôn ngữ',
         anyLanguage: 'Mọi ngôn ngữ được nói',
         change: 'Đổi',
-        audio: 'Âm thanh',
+        audio: 'Nguồn âm thanh',
         audioBoth: 'Micro và âm thanh của máy tính này',
         audioMic: 'Chỉ micro',
-        topic: 'Chủ đề hoặc agenda (tùy chọn)',
-        topicPlaceholder: 'VD: Họp định hướng Q4',
-        link: 'Liên kết họp trực tuyến (tùy chọn)',
-        linkHint: 'Mở trong trình duyệt khi bắt đầu ghi.',
-        fileHint: 'Đã có bản ghi sẵn? Thả một file audio hoặc video vào đây để chép lời.',
-        modeLabel: 'Cách ghi',
-        modes: { record: 'Ghi âm', upload: 'File audio' },
-        uploadTitle: 'Chép lời một file audio',
-        uploadBody: (spokenIn) =>
-          `Evidra Voice chép lời ${spokenIn} ngay trên máy tính này, kèm mốc thời gian của từng đoạn. Không có gì được tải lên. Nếu máy không có GPU, thời gian chép lời xấp xỉ độ dài của file.`,
-        chooseFile: 'Chọn file',
+        privacy: 'Quyền riêng tư & đồng ý',
+        consent:
+          'Tôi đã thông báo cho những người tham gia và được phép ghi âm hoặc xử lý nội dung này.',
+        recordNote: (both, join, spokenIn) =>
+          `Ghi ${both ? 'micro của bạn và âm thanh máy tính này phát (những người tham gia khác)' : 'micro của bạn'} ngay trên thiết bị này${join ? '; liên kết cuộc họp được mở trong trình duyệt của bạn' : ''}. Bản chép lời ${spokenIn} (Evidra Voice) được tạo tại đây sau cuộc họp; không có gì được tải lên.`,
+        uploadNote: (spokenIn) =>
+          `Tệp được đọc và chép lời ${spokenIn} ngay trên thiết bị này (Evidra Voice); không có gì được tải lên. Máy không có card đồ hoạ sẽ mất xấp xỉ độ dài của tệp. Dùng được MP3, M4A, WAV, MP4 và WebM.`,
+        uploadTitle: 'Chép lời một tệp âm thanh',
+        chooseFile: 'Chọn tệp',
         dropHere: 'hoặc thả vào đây',
         formats: 'MP3, M4A, WAV, FLAC, OGG, MP4 hoặc WebM · tối đa 1 GB và 4 giờ',
-        changeFile: 'Đổi file',
+        changeFile: 'Đổi tệp',
         fileSize: (megabytes) => `${megabytes} MB`,
         tooLarge:
-          'File này lớn hơn 1 GB. Hãy xuất riêng phần âm thanh (M4A hoặc MP3) rồi chọn file đó.',
-        uploadConsentLabel: 'Đồng ý chép lời',
-        uploadConsent: 'Những người trong bản ghi này biết và đồng ý cho chép lời.',
-        needsFile: 'Chọn một file để chép lời.',
-        needsUploadConsent: 'Xác nhận đồng ý để chép lời.',
-        transcribe: 'Chép lời file',
-        needsConsent: 'Xác nhận đồng ý để bắt đầu.',
+          'Tệp này lớn hơn 1 GB. Hãy xuất riêng phần âm thanh (M4A hoặc MP3) rồi chọn tệp đó.',
+        needsFile: 'Chọn một tệp để chép lời.',
+        needsLink: 'Dán liên kết cuộc họp (https://…) để tham gia.',
+        needsConsent: 'Xác nhận đã được đồng ý để tiếp tục.',
         needsMic: 'Hãy cắm micro để ghi âm.',
         busyRecording: (title) =>
           `“${title}” vẫn đang được ghi âm. Hãy kết thúc trước khi bắt đầu cuộc họp khác.`,
         busyTranscribing: (title) =>
           `“${title}” đang được chép lời. Hãy bắt đầu cuộc họp tiếp theo khi xong, hoặc dừng lại.`,
         viewProgress: 'Xem tiến độ',
-        start: 'Bắt đầu ghi',
+        startRecording: 'Bắt đầu ghi',
+        joinRecording: 'Tham gia và ghi',
+        transcribe: 'Chép lời tệp',
         needsApp:
           'Việc ghi âm và chép lời diễn ra trên máy tính của bạn, nên cần ứng dụng Evidra cho máy tính.',
         browserNote:
