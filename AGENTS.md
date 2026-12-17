@@ -41,8 +41,9 @@ rules.
 ## Rules
 
 - Server data: TanStack Query only. URL state: TanStack Router search params with Zod schemas
-  (`.default().catch()`, and `stripSearchParams` for defaults). Client UI state: local state or
-  `useUiState`. No global stores.
+  (`.default().catch()`, and `stripSearchParams` for defaults). Client UI state: local state, or
+  the shell's dialog and toast through `useUiActions` (`packages/workspace/src/shell/ui-state.tsx`).
+  No global stores.
 - Don't call setState inside effects to mirror props; adjust state during render instead.
 - Class names: `cn()` (tailwind-merge) whenever a component accepts `className`.
 - Colours: tokens only (`bg-surface`, `text-secondary`…). Light values live in `@theme`, dark in
@@ -77,8 +78,8 @@ rules.
   gaudy, pastel washed out): light fill is the aubergine `#4c2a85`, dark fill the violet
   `#7655cc`, dark text/icons the lavender `#c4b0f5`. Never hardcode `text-white` on `bg-action`:
   use `text-on-action`.
-- Copy must be honest about what is simulated. The web app is the demo (`platform.demo`, sample
-  data, simulated capture). Desktop shows real data only: Record, Join and Upload are captured and
+- Copy must be honest about what is simulated. The web app is the demo (`platform.kind === 'web'`):
+  it cannot record, and capture says the desktop app is needed. Desktop shows real data only: Record, Join and Upload are captured and
   transcribed on device; AI (summaries, action items, answers), OAuth and meeting-link capture
   are not connected, so desktop hides those controls or says so. Never add sample data on desktop. The web app's one tagged sample meeting
   (`offerSampleMeeting`, offered once) is the only sample there is.
