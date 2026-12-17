@@ -46,6 +46,16 @@ const fold = (text: string): string =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
+/**
+ * The text has a known invented outro in it, whatever its length. Not enough to drop a first-pass line
+ * (a short line may be real speech that happens to say "đăng ký"), only to refuse a second pass's
+ * answer (redecode.ts `isHealthy`).
+ */
+export const soundsLikeOutro = (text: string): boolean => {
+  const folded = fold(text);
+  return OUTRO_PHRASES.some((phrase) => folded.includes(phrase));
+};
+
 export function isFabricated(segment: TimedText): boolean {
   const span = segment.end - segment.start;
   if (span < MIN_SPAN_SECONDS) return false;

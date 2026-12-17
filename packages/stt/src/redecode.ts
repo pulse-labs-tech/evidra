@@ -8,7 +8,7 @@
 // the decode time.
 
 // with its extension: native/bench.mjs runs this file under plain Node
-import { isFabricated, type TimedText } from './guard.ts';
+import { isFabricated, soundsLikeOutro, type TimedText } from './guard.ts';
 import {
   foreignStretches,
   isSpokenIn,
@@ -113,9 +113,14 @@ export function lostStretches(segments: readonly TimedText[]): Stretch[] {
   return merged.filter((s) => s.end - s.start >= MIN_STRETCH_SECONDS);
 }
 
-/** Heard, and not itself a lost stretch: not invented, not said twice, not nearly empty. */
+/**
+ * Heard, and not itself a lost stretch: not invented, not said twice, not nearly empty. A known outro
+ * is never what a lost stretch said, however short: the guard drops one only from 10 s, and a second
+ * pass that came back with a 7 s "đăng kí cho kênh…" would write it over real speech (STT-1 E8).
+ */
 export function isHealthy(segments: readonly Heard[], stretch: Stretch): boolean {
   if (!segments.length || segments.some(isFabricated)) return false;
+  if (segments.some((s) => soundsLikeOutro(s.text))) return false;
   if (lostStretches(segments).length) return false;
   const words = segments.reduce((n, s) => n + s.text.split(/\s+/).filter(Boolean).length, 0);
   return words / (stretch.end - stretch.start) >= MIN_WORDS_PER_SECOND;

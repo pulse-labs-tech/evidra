@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { isFabricated } from './guard';
 import {
   applyRedecoded,
   confidenceOf,
@@ -486,5 +487,51 @@ describe('redecodeAttempts', () => {
   it('adds the second language when the meeting has one', () => {
     expect(redecodeAttempts('none').some((a) => a.language)).toBe(false);
     expect(redecodeAttempts('en').at(-1)).toMatchObject({ language: 'en' });
+  });
+});
+
+describe('isHealthy refuses an outro', () => {
+  const outro = [
+    {
+      start: 658,
+      end: 665.84,
+      text: 'Các bạn hãy đăng kí cho kênh lalaschool Để không bỏ lỡ những video hấp dẫn',
+      confidence: 0.6,
+    },
+  ];
+  it('a short invented outro, too short for the guard, is not a healthy candidate', () => {
+    expect(isFabricated(outro[0]!)).toBe(false);
+    expect(isHealthy(outro, { start: 658, end: 666 })).toBe(false);
+  });
+});
+
+describe('a second pass that comes back with an outro', () => {
+  it('keeps the first pass’s words', async () => {
+    const first = [
+      { start: 650, end: 657, text: 'ID chương trình ID chapter', confidence: 0.7 },
+      {
+        start: 657,
+        end: 666,
+        text: 'Có cái trường hợp mà người ta map sai hay gì đó thì',
+        confidence: 0.7,
+      },
+    ];
+    const redone = await redecode({
+      samples: new Float32Array(16_000 * 700),
+      sampleRate: 16_000,
+      stretches: [{ start: 657, end: 666 }],
+      attempts: [{ before: 7 }, { before: 15 }],
+      decode: async (clip, _language, stretch) => [
+        {
+          // in the clip's own times: the clip ends where the stretch does
+          start: stretch.start - (stretch.end - clip.length / 16_000),
+          end: stretch.start - (stretch.end - clip.length / 16_000) + 8.84,
+          text: 'Các bạn hãy đăng kí cho kênh lalaschool Để không bỏ lỡ những video hấp dẫn',
+          confidence: 0.6,
+        },
+      ],
+    });
+    expect(redone[0]!.segments).toEqual([]);
+    expect(applyRedecoded(first, redone)).toEqual(first);
   });
 });

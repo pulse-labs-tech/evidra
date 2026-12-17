@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropFabricated, isFabricated, suppressedSeconds } from './guard';
+import { dropFabricated, isFabricated, soundsLikeOutro, suppressedSeconds } from './guard';
 
 const seg = (start: number, end: number, text: string) => ({ start, end, text });
 
@@ -60,5 +60,22 @@ describe('dropFabricated', () => {
     expect(kept).toEqual([real]);
     expect(suppressed).toEqual([fake]);
     expect(suppressedSeconds(suppressed)).toBe(30);
+  });
+});
+
+describe('soundsLikeOutro', () => {
+  it('knows an invented outro however short, and not ordinary speech', () => {
+    expect(
+      soundsLikeOutro('Các bạn hãy đăng kí cho kênh lalaschool Để không bỏ lỡ những video hấp dẫn'),
+    ).toBe(true);
+    expect(soundsLikeOutro('Hãy subscribe cho kênh Ghiền Mì Gõ')).toBe(true);
+    expect(soundsLikeOutro('Anh ấy sẽ cho thông báo khi bấm lưu')).toBe(false);
+    expect(
+      isFabricated({
+        start: 658,
+        end: 665.84,
+        text: 'Các bạn hãy đăng kí cho kênh lalaschool Để không bỏ lỡ những video hấp dẫn',
+      }),
+    ).toBe(false);
   });
 });

@@ -96,6 +96,13 @@ Guard bỏ đoạn khi **đủ cả ba**: văn bản là câu outro đã biết,
 lời thật ~2–3). Số giây bị bỏ được báo cho người dùng (`suppressedSeconds` → dòng hoạt động). Thêm câu
 vào `OUTRO_PHRASES` kèm test khi gặp câu bịa mới; đừng nới ngưỡng thời lượng.
 
+Lượt 2 không bao giờ nhận câu outro (`isHealthy` → `soundsLikeOutro`, mọi độ dài). Đo 16/12/2026 (STT-1 E8):
+lượt 2 có lúc thay **lời thật** bằng câu outro ngắn hơn 10 s ("Các bạn hãy đăng kí cho kênh lalaschool…" ở
+10:58, nơi lượt 1 đã chép đúng lời thật), vì guard không bắt câu dưới 10 s nên lần
+thử được coi là khỏe. Giờ lần thử đó bị loại và chữ của lượt 1 được giữ. Trên cả bản 20:06 chữ không đổi;
+trên clip lệch điểm đầu thì đổi. Không dùng `soundsLikeOutro` để **xoá** dòng của lượt 1: dòng ngắn có thể là
+lời thật nhắc "đăng ký".
+
 ## Hiệu năng và bộ nhớ (số của Evidra, 08/12/2026)
 
 Intel i5-class, 6 luồng, chỉ CPU, bản ghi 20:06, qua `smoke.mjs` (lọc → addon → guard):
