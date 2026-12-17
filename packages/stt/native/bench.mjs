@@ -255,22 +255,26 @@ if (argv[0] === '--one') {
   }
   const run = {
     chunks: plan?.chunks,
+    // undefined, not false, when off: transcribeWithRetry calls it as suspects?.(heard)
     suspects:
-      (share || outro) &&
-      ((heard) =>
-        [
-          ...(share
-            ? vadSuspects(heard, plan.chunks, share, evidence === true ? {} : evidence)
-            : []),
-          ...(outro
-            ? heard.filter((h) => soundsLikeOutro(h.text)).map(({ start, end }) => ({ start, end }))
-            : []),
-        ].map((s) => {
-          console.error(
-            `suspect ${(s.start + offset).toFixed(2)} → ${(s.end + offset).toFixed(2)}`,
-          );
-          return s;
-        })),
+      share || outro
+        ? (heard) =>
+            [
+              ...(share
+                ? vadSuspects(heard, plan.chunks, share, evidence === true ? {} : evidence)
+                : []),
+              ...(outro
+                ? heard
+                    .filter((h) => soundsLikeOutro(h.text))
+                    .map(({ start, end }) => ({ start, end }))
+                : []),
+            ].map((s) => {
+              console.error(
+                `suspect ${(s.start + offset).toFixed(2)} → ${(s.end + offset).toFixed(2)}`,
+              );
+              return s;
+            })
+        : undefined,
     engine: transcriber,
     samples,
     sampleRate: WHISPER_DECODE.sampleRate,
