@@ -74,6 +74,14 @@ export interface NativeTranscriber {
 
 export type WhisperAddon = {
   Transcriber: new (options: { model: string; threads?: number }) => NativeTranscriber;
+  /**
+   * Silero VAD over `samples` (16 kHz mono): the probability of speech in each 32 ms frame
+   * (`VAD_FRAME` samples). Nothing is cut or decoded; `model` is the Silero ggml file.
+   */
+  speechProbabilities?(
+    samples: Float32Array,
+    options: { model: string; threads?: number },
+  ): Promise<Float32Array>;
   whisperVersion: string;
   systemInfo: string;
 };

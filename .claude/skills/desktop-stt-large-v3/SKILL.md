@@ -103,6 +103,11 @@ thử được coi là khỏe. Giờ lần thử đó bị loại và chữ củ
 trên clip lệch điểm đầu thì đổi. Không dùng `soundsLikeOutro` để **xoá** dòng của lượt 1: dòng ngắn có thể là
 lời thật nhắc "đăng ký".
 
+VAD chia khúc (Silero, không ghép lời; `chunks.ts`, chỉ có trong bench) đã đo 16/12/2026 và **không dùng**:
+trên bản ghi tham chiếu không có quãng lặng chắc chắn ≥ 2 s nên không bỏ được giây nào; RTF 1,82 so với 1,63;
+câu bịa lọt 68 s so với 26 s, vì khúc ngắn làm câu bịa ngắn và dày chữ hơn ngưỡng của guard. Chi tiết:
+`docs/sdlc/STT-1/ket-qua-2026-12-16.md`.
+
 ## Hiệu năng và bộ nhớ (số của Evidra, 08/12/2026)
 
 Intel i5-class, 6 luồng, chỉ CPU, bản ghi 20:06, qua `smoke.mjs` (lọc → addon → guard):

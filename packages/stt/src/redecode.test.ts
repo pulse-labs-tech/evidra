@@ -490,6 +490,73 @@ describe('redecodeAttempts', () => {
   });
 });
 
+describe('transcribeWithRetry with chunks', () => {
+  it('decodes each chunk on its own and shifts its times to the recording', async () => {
+    const seen: number[] = [];
+    const engine = {
+      async transcribe(
+        clip: Float32Array,
+        _options: { language: string },
+        onSegment: (s: { start: number; end: number; text: string; confidence: number }) => void,
+        onProgress: (p: number) => void,
+      ) {
+        seen.push(clip.length / 16_000);
+        onSegment({ start: 1, end: 2, text: `câu ${seen.length}`, confidence: 0.9 });
+        onProgress(100);
+        return { language: 'vi', audioSeconds: clip.length / 16_000, decodeMs: 10, segments: 1 };
+      },
+    };
+    const progress: number[] = [];
+    const { stats, segments } = await transcribeWithRetry({
+      engine,
+      samples: new Float32Array(16_000 * 100),
+      sampleRate: 16_000,
+      options: { language: 'vi' },
+      attempts: [],
+      chunks: [
+        { start: 0, end: 20 },
+        { start: 50, end: 70 },
+      ],
+      onProgress: (p) => progress.push(p),
+    });
+    expect(seen).toEqual([20, 20]);
+    expect(segments.map((s) => [s.start, s.end])).toEqual([
+      [1, 2],
+      [51, 52],
+    ]);
+    expect(stats.audioSeconds).toBe(100);
+    expect(progress).toEqual([...progress].sort((a, b) => a - b));
+    expect(progress.at(-1)).toBe(100);
+  });
+});
+
+describe('transcribeWithRetry with suspects', () => {
+  it('hears a suspect stretch again even when it is shorter than a lost one', async () => {
+    const clips: number[] = [];
+    const engine = {
+      async transcribe(
+        clip: Float32Array,
+        _options: { language: string },
+        onSegment: (s: { start: number; end: number; text: string; confidence: number }) => void,
+      ) {
+        clips.push(clip.length / 16_000);
+        if (clips.length === 1) onSegment({ start: 10, end: 12, text: 'ừ', confidence: 0.5 });
+        return { language: 'vi', audioSeconds: clip.length / 16_000, decodeMs: 1, segments: 1 };
+      },
+    };
+    const { redone } = await transcribeWithRetry({
+      engine,
+      samples: new Float32Array(16_000 * 60),
+      sampleRate: 16_000,
+      options: { language: 'vi' },
+      attempts: [{ before: 7 }],
+      suspects: () => [{ start: 10, end: 12 }],
+    });
+    expect(redone.map((r) => r.stretch)).toEqual([{ start: 10, end: 12 }]);
+    expect(clips).toEqual([60, 9]);
+  });
+});
+
 describe('isHealthy refuses an outro', () => {
   const outro = [
     {
@@ -533,5 +600,33 @@ describe('a second pass that comes back with an outro', () => {
     });
     expect(redone[0]!.segments).toEqual([]);
     expect(applyRedecoded(first, redone)).toEqual(first);
+  });
+});
+
+describe('transcribeWithRetry with chunks, aborted', () => {
+  it('stops between chunks once aborted', async () => {
+    const signal = { aborted: false };
+    let calls = 0;
+    const engine = {
+      async transcribe(clip: Float32Array) {
+        calls++;
+        signal.aborted = true;
+        return { language: 'vi', audioSeconds: clip.length / 16_000, decodeMs: 1, segments: 0 };
+      },
+    };
+    await transcribeWithRetry({
+      engine,
+      samples: new Float32Array(16_000 * 60),
+      sampleRate: 16_000,
+      options: { language: 'vi' },
+      attempts: [],
+      chunks: [
+        { start: 0, end: 20 },
+        { start: 20, end: 40 },
+        { start: 40, end: 60 },
+      ],
+      signal,
+    });
+    expect(calls).toBe(1);
   });
 });

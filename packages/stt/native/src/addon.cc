@@ -3,7 +3,8 @@
 //   - the model context is loaded once and reused for every whisper_full
 //   - the whole recording goes to one whisper_full call: whisper keeps its own
 //     30 s windows and carries the timeline, so there is no VAD and no
-//     hand-made chunking (a VAD cut sentences and dropped quiet speech)
+//     hand-made chunking (a VAD cut sentences and dropped quiet speech). speechProbabilities
+//     (Silero) is there for the bench's experiments only (src/chunks.ts); the app does not call it
 //   - greedy decoding (beam 1, best_of 1; beam 5 lost more windows to invented text),
 //     token timestamps with a segment length of 80 characters
 //     split on word, no previous-text context (n_max_text_ctx = 0, so one bad
@@ -579,8 +580,83 @@ void TranscribeWorker::OnError(const Napi::Error& error) {
   deferred_.Reject(error.Value());
 }
 
+// Silero VAD over a recording: the probability of speech in each 32 ms frame (512 samples), nothing
+// cut and nothing decoded. Where to cut the recording into decode chunks is decided in TypeScript
+// (src/chunks.ts), from these probabilities. The VAD model (~0.9 MB) is loaded for the call and freed.
+class SpeechWorker : public Napi::AsyncWorker {
+ public:
+  SpeechWorker(Napi::Env env, Napi::Float32Array samples, std::string model, int threads)
+      : Napi::AsyncWorker(env, "evidra:speech"),
+        deferred_(Napi::Promise::Deferred::New(env)),
+        samplesRef_(Napi::Persistent(samples.As<Napi::Object>())),
+        samples_(samples.Data()),
+        sampleCount_(samples.ElementLength()),
+        model_(std::move(model)),
+        threads_(threads) {}
+
+  Napi::Promise Promise() { return deferred_.Promise(); }
+
+  void Execute() override {
+    auto cparams = whisper_vad_default_context_params();
+    cparams.n_threads = threads_;
+    cparams.use_gpu = false;
+    whisper_vad_context* vctx = whisper_vad_init_from_file_with_params(model_.c_str(), cparams);
+    if (!vctx) {
+      SetError("Could not load the voice activity model");
+      return;
+    }
+    const bool ok = whisper_vad_detect_speech(vctx, samples_, static_cast<int>(sampleCount_));
+    if (ok) {
+      const int n = whisper_vad_n_probs(vctx);
+      const float* p = whisper_vad_probs(vctx);
+      probs_.assign(p, p + std::max(0, n));
+    }
+    whisper_vad_free(vctx);
+    if (!ok) SetError("Voice activity detection failed");
+  }
+
+  void OnOK() override {
+    auto out = Napi::Float32Array::New(Env(), probs_.size());
+    std::copy(probs_.begin(), probs_.end(), out.Data());
+    deferred_.Resolve(out);
+  }
+
+  void OnError(const Napi::Error& error) override { deferred_.Reject(error.Value()); }
+
+ private:
+  Napi::Promise::Deferred deferred_;
+  Napi::ObjectReference samplesRef_;
+  const float* samples_;
+  size_t sampleCount_;
+  std::string model_;
+  int threads_;
+  std::vector<float> probs_;
+};
+
+// speechProbabilities(samples: Float32Array, { model, threads? }) => Promise<Float32Array>
+Napi::Value SpeechProbabilities(const Napi::CallbackInfo& info) {
+  Napi::Env env = info.Env();
+  if (!info[0].IsTypedArray() ||
+      info[0].As<Napi::TypedArray>().TypedArrayType() != napi_float32_array || !info[1].IsObject() ||
+      !info[1].As<Napi::Object>().Get("model").IsString()) {
+    Napi::TypeError::New(env, "speechProbabilities(Float32Array, { model })")
+        .ThrowAsJavaScriptException();
+    return env.Undefined();
+  }
+  const auto o = info[1].As<Napi::Object>();
+  const int threads =
+      std::max(1, o.Get("threads").IsNumber() ? o.Get("threads").As<Napi::Number>().Int32Value() : 4);
+  whisper_log_set(QuietLog, nullptr);
+  auto* worker = new SpeechWorker(env, info[0].As<Napi::Float32Array>(),
+                                  o.Get("model").As<Napi::String>().Utf8Value(), threads);
+  auto promise = worker->Promise();
+  worker->Queue();
+  return promise;
+}
+
 Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("Transcriber", Transcriber::Init(env));
+  exports.Set("speechProbabilities", Napi::Function::New(env, SpeechProbabilities));
   exports.Set("whisperVersion", Napi::String::New(env, whisper_version()));
   exports.Set("systemInfo", Napi::String::New(env, whisper_print_system_info()));
   return exports;

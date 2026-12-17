@@ -113,6 +113,17 @@ export function lostStretches(segments: readonly TimedText[]): Stretch[] {
   return merged.filter((s) => s.end - s.start >= MIN_STRETCH_SECONDS);
 }
 
+/** Overlapping stretches as one, sorted. */
+function mergeStretches(stretches: readonly Stretch[]): Stretch[] {
+  const merged: Stretch[] = [];
+  for (const s of stretches.toSorted((a, b) => a.start - b.start)) {
+    const last = merged.at(-1);
+    if (last && s.start <= last.end) last.end = Math.max(last.end, s.end);
+    else merged.push({ ...s });
+  }
+  return merged;
+}
+
 /**
  * Heard, and not itself a lost stretch: not invented, not said twice, not nearly empty. A known outro
  * is never what a lost stretch said, however short: the guard drops one only from 10 s, and a second
@@ -240,6 +251,65 @@ export function redecodeAttempts(subLanguage: string): Attempt[] {
 export const FOREIGN_ATTEMPTS: Attempt[] = [{ before: 0 }, { before: 6 }];
 
 /**
+ * The first pass, one decode per chunk: times shifted to the recording's, progress over the audio
+ * decoded, stats for the whole recording (its length, so an RTF stays comparable with one call).
+ * Every chunk is decoded in `options.language`: with `auto` each chunk would detect its own, and the
+ * language reported (which the second pass follows) would be the last chunk's, so chunks want a
+ * fixed language or `listen` first. Stops between chunks once `signal` is aborted (the addon clears
+ * its own abort flag when a decode starts).
+ */
+async function transcribeChunks<Stats extends { language: string }, Options>(
+  engine: {
+    transcribe(
+      samples: Float32Array,
+      options: Options,
+      onSegment: (segment: Heard) => void,
+      onProgress: (percent: number) => void,
+    ): Promise<Stats>;
+  },
+  samples: Float32Array,
+  sampleRate: number,
+  chunks: readonly { start: number; end: number }[],
+  options: Options,
+  onSegment: (segment: Heard) => void,
+  onProgress: (percent: number) => void,
+  signal?: { aborted: boolean },
+): Promise<Stats> {
+  const total = chunks.reduce((n, c) => n + c.end - c.start, 0) || 1;
+  let done = 0;
+  let last: Stats | undefined;
+  let decodeMs = 0;
+  let segments = 0;
+  for (const chunk of chunks) {
+    if (signal?.aborted) break;
+    const clip = samples.subarray(
+      Math.floor(chunk.start * sampleRate),
+      Math.min(samples.length, Math.ceil(chunk.end * sampleRate)),
+    );
+    last = await engine.transcribe(
+      clip,
+      options,
+      (s) => {
+        segments++;
+        onSegment({ ...s, start: s.start + chunk.start, end: s.end + chunk.start });
+      },
+      (percent) =>
+        onProgress(
+          Math.floor(((done + (percent / 100) * (chunk.end - chunk.start)) / total) * 100),
+        ),
+    );
+    decodeMs += (last as { decodeMs?: number }).decodeMs ?? 0;
+    done += chunk.end - chunk.start;
+  }
+  return {
+    ...(last ?? ({ language: (options as { language?: string }).language ?? '' } as Stats)),
+    segments,
+    decodeMs,
+    audioSeconds: samples.length / sampleRate,
+  } as Stats;
+}
+
+/**
  * One pass over the recording, then a second over the stretches it lost. `onRedone` gets what
  * came back before the end, for a caller that streams; the segments returned are the whole
  * transcript: the first pass with each healthy stretch replaced.
@@ -269,7 +339,19 @@ export async function transcribeWithRetry<
   onCheck = () => {},
   onRedone = () => {},
   signal,
+  chunks,
+  suspects,
 }: {
+  /**
+   * Decode the first pass chunk by chunk (chunks.ts: stretches cut in pauses, the surely silent ones
+   * between them left out) instead of in one call. The second pass still hears the whole recording.
+   */
+  chunks?: readonly { start: number; end: number }[];
+  /**
+   * More stretches to hear again, from evidence outside the transcript (chunks.ts `vadSuspects`). Unlike
+   * what the guard finds, they need no minimum length; a stretch that comes back no better is kept.
+   */
+  suspects?: (heard: readonly Heard[]) => Stretch[];
   engine: {
     transcribe(
       samples: Float32Array,
@@ -309,15 +391,29 @@ export async function transcribeWithRetry<
   }
 
   const heard: Heard[] = [];
-  const stats = await engine.transcribe(
-    samples,
-    { ...options, language },
-    (segment) => {
-      heard.push(segment);
-      onSegment(segment);
-    },
-    onProgress,
-  );
+  const stats = chunks
+    ? await transcribeChunks(
+        engine,
+        samples,
+        sampleRate,
+        chunks,
+        { ...options, language },
+        (segment) => {
+          heard.push(segment);
+          onSegment(segment);
+        },
+        onProgress,
+        signal,
+      )
+    : await engine.transcribe(
+        samples,
+        { ...options, language },
+        (segment) => {
+          heard.push(segment);
+          onSegment(segment);
+        },
+        onProgress,
+      );
   // whisper reports a window as it starts it: the last one's end is said here
   onProgress(100);
   const decode = async (
@@ -352,7 +448,11 @@ export async function transcribeWithRetry<
   const inForeign = (s: Stretch) =>
     foreign.some((f) => (s.start + s.end) / 2 >= f.start && (s.start + s.end) / 2 <= f.end);
   const lost =
-    attempts.length && !signal?.aborted ? lostStretches(heard).filter((s) => !inForeign(s)) : [];
+    attempts.length && !signal?.aborted
+      ? mergeStretches([...lostStretches(heard), ...(suspects?.(heard) ?? [])]).filter(
+          (s) => !inForeign(s),
+        )
+      : [];
 
   // the second pass's progress: each stretch an equal share, never going back
   const total = foreign.length + lost.length;
